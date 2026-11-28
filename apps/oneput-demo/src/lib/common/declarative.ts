@@ -55,7 +55,7 @@ export function declarativeAppWith<
   Event extends { type: string },
   Builders extends RowBuilders,
   Snapshot extends AppSnapshot<Source, List, Event, Builders>,
-  // Last, with defaults: content that omits a registry gives no inference.
+  // Placed last with defaults so callers can omit content.slot or content.menu.
   Source = Record<never, never>,
   List extends string = never
 >(

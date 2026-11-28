@@ -4,49 +4,39 @@ import type { Pull } from '../../lib/pull.js';
 import type { AppLayoutParams, Menu, MenuItem, UIFlags, UILayout } from '../../types.js';
 import { err, ok, Result } from 'neverthrow';
 
-/** The names of the sources whose value fits `T`. */
 type SourceFor<Source, T> = {
   [Name in keyof Source]: Source[Name] extends T ? Name : never;
 }[keyof Source] &
   string;
 
 /**
- * The members of `T` that can be literals: those with no `$from` key, not even
- * an optional one, which would read as a source name. A type with an index
- * signature can have any key, so it is not a literal; give it from a source.
+ * Excludes types that have a `$from` key (including index signatures) so they
+ * can't be confused with `{ $from: name }` source references.
  */
 type Literal<T> = T extends unknown ? ('$from' extends keyof T ? never : T) : never;
 
-/**
- * A value of type `T`: a literal, or `{ $from: name }` for a source whose value
- * fits `T`. The `$` keeps data with a `from` field, such as a chat message,
- * a literal.
- */
+/** Either a literal `T` or `{ $from: name }` referencing a compatible slot source. */
 type Fill<T, Source> = Literal<T> | { $from: SourceFor<Source, T> };
 
-/** Text: a string, or the name of a source whose value is a string. */
 type Text<Source> = Fill<string, Source>;
 
-/** True for `{ $from: name }`: the other values of a {@link Fill} are literals. */
 function isFrom(value: unknown): value is { $from: string } {
   return typeof value === 'object' && value !== null && '$from' in value;
 }
 type RowEvent = { type: string };
 
 /**
- * A view's action: what `AppObject.actions` declares, with an event in place
- * of the function. The adapter sends the event when the machine can take it
- * (`snapshot.can`); otherwise the action declines, so the key does what the
- * browser does by default. With no `send`, the action always declines: a
- * state can give a key back to the browser, for example `DO_ACTION` (Enter)
- * to a textarea.
+ * Declarative equivalent of an `AppObject.actions` entry.
+ * Sends `send` if the machine accepts it (`snapshot.can`); otherwise declines so
+ * the browser handles the key normally. Omit `send` to explicitly decline (e.g.
+ * letting Enter insert a newline in a textarea).
  */
 export type ViewAction<Event extends RowEvent> = {
   send?: Event;
-  /** The key. With no binding, the action uses the key its ID already has, such as SUBMIT's. */
+  /** Key binding override. If omitted, keeps the action ID's existing binding (e.g. SUBMIT). */
   binding?: ActionBinding;
 };
-/** Where a view wants native focus: in the input, or out of it. */
+
 type InputFocus = 'focused' | 'blurred';
 
 type ViewSettings = Pick<
@@ -54,46 +44,34 @@ type ViewSettings = Pick<
   'enableFilter' | 'enableInputElement' | 'enableMenuItemFocus' | 'clearInputAfterAction'
 >;
 
-/** The row fields that the interpreter reads. The builder's params are apart, in `params`. */
 type RowFields<Event extends RowEvent> = {
   id: string;
-  /**
-   * The row's event. The builder gets a function that sends it, and decides
-   * which element raises it.
-   */
+  /** Event sent when the row is activated. */
   send?: Event;
 };
 
-/** The name of the row builder that draws each row with no `build` name. */
 type DefaultRow = 'default';
 const defaultRow: DefaultRow = 'default';
 
-/** The names whose type allows `undefined`. */
 type OptionalName<Types> = {
   [Name in keyof Types]: undefined extends Types[Name] ? Name : never;
 }[keyof Types];
 
-/** `Types` with a key optional where its type allows `undefined`, and required elsewhere. */
+/** Makes keys whose type includes `undefined` optional. */
 type OptionalUndefined<Types> = {
   [Name in Exclude<keyof Types, OptionalName<Types>>]: Types[Name];
 } & { [Name in OptionalName<Types>]?: Types[Name] };
 
-/**
- * Each param value of a row: a literal or `{ $from: name }` of the param's
- * type. A param is required unless its type allows `undefined`.
- */
 type ParamValues<Types, Source> = OptionalUndefined<{
   [Name in keyof Types]: Fill<Types[Name], Source>;
 }>;
 
-/** A row's `params`: required when the builder has a required param. */
+/** Requires `params` only when the builder has at least one required param. */
 type ParamsField<Values> = {} extends Values ? { params?: Values } : { params: Values };
 
 /**
- * A menu row: the builder that draws it (`build`), its activation, and the
- * builder's params in `params`. A row with no `build` uses the `default`
- * builder. `Rows` gives the param types of each builder by name (see
- * {@link RowParams}).
+ * A menu row in `meta.view`. Uses the named `build` builder, or `'default'`
+ * when `build` is omitted.
  */
 export type ViewRow<Rows extends TypesByName, Source, Event extends RowEvent> =
   | {
@@ -109,29 +87,22 @@ export type ViewRow<Rows extends TypesByName, Source, Event extends RowEvent> =
           >
       : never);
 
-/**
- * The names in any entry of a registry: the param names of all builders, or
- * the slot names of all layouts. A row with no `build` cannot take the other
- * builders' params: with no builder name, TypeScript checks its params against
- * all the builders.
- */
+/** Union of all param/slot keys across every entry in a registry. */
 type AllNames<Rows> = Rows[keyof Rows] extends infer Params
   ? Params extends unknown
     ? keyof Params
     : never
   : never;
 
-/** A row as the interpreter merges and draws it: any builder name and params. */
 type AnyRow<Event extends RowEvent> = RowFields<Event> & {
   build?: string;
   params?: Record<string, unknown>;
 };
 
 /**
- * Merge a later fixed row into the earlier fixed row with its ID. The row's
- * own fields merge key by key. Its params merge key by key while the later
- * row keeps the builder; when it names another builder (no `build` names the
- * default), the later row's params replace them.
+ * Merges a child state's fixed row into a parent's row with the same ID.
+ * Keeps and merges `params` when both use the same builder; replaces `params`
+ * if the child switches builders.
  */
 function mergeRow<Event extends RowEvent>(
   earlier: AnyRow<Event> | undefined,
@@ -151,16 +122,12 @@ type ViewError =
   | 'Expected a complete active view'
   | 'Expected only slots that the layout declares';
 
-/** Slot values by slot name, with no prototype, so any slot name is safe as a key. */
+/** Null-prototype map so arbitrary slot names can't collide with `Object.prototype`. */
 function slotRecord<Value>(): Record<string, Value | undefined> {
   return Object.create(null) as Record<string, Value | undefined>;
 }
 
-/**
- * The values that are not `undefined`: a child gives `undefined` to clear a
- * value. Applied to read values, so a source that gives `undefined` clears it
- * as a literal `undefined` does.
- */
+/** Strips `undefined` entries so a child state can clear a parent's value. */
 function filledOf(record: Record<string, unknown>) {
   const filled = slotRecord<unknown>();
   for (const name of Object.keys(record)) {
@@ -169,12 +136,10 @@ function filledOf(record: Record<string, unknown>) {
   return filled;
 }
 
-/** Find a named source. A widened view type can name a source that is not there. */
 function named<Name extends string, Source>(
   registry: Record<Name, Source>,
   name: Name
 ): Result<Source, NameError> {
-  // Own enumerable names only, as Object.keys lists them.
   return Object.prototype.propertyIsEnumerable.call(registry, name)
     ? ok(registry[name])
     : err('Expected a source for each name');
@@ -182,59 +147,32 @@ function named<Name extends string, Source>(
 
 declare const slotType: unique symbol;
 
-/** The type of the value that one layout slot or row param takes. Make it with {@link slot}. */
+/** Phantom type marker for a layout slot or row param. Create with {@link slot}. */
 export type Slot<T> = { readonly [slotType]?: T };
 
-/**
- * Declare a layout slot or a row builder param that takes a value of type
- * `T`, for example `slot<string>()` for text, `slot<boolean>()` for a flag,
- * or a builder function type for any content. Only the type has an effect;
- * the value is empty.
- */
+/** Declares the type of a layout slot or row builder param (e.g. `slot<string>()`). */
 export function slot<T>(): Slot<T> {
   return {};
 }
 
-/** Slot declarations by slot name. */
 type SlotMap = Record<string, Slot<unknown>>;
-
-/** The value type of each slot in a slot map. */
 type SlotTypes<Slots> = { [Name in keyof Slots]: Slots[Name] extends Slot<infer T> ? T : never };
 
-/**
- * A layout that a view names: its slots and their types, the layout component
- * that shows it, and how the resolved slot values become that component's
- * params. Make one with {@link viewLayout}. Register layouts once and share
- * them across AppObjects.
- */
+/** A registered layout: its typed slots, layout factory, and slot-to-params mapper. */
 export type ViewLayout<
   Slots extends SlotMap = SlotMap,
   Params extends AppLayoutParams = AppLayoutParams
 > = {
   slots: Slots;
   create(ctl: Controller, params: Params): UILayout<Params>;
-  /** Make the params from the values of the filled slots. The layout decides how to show them. */
   params(values: Partial<SlotTypes<Slots>>): Params;
 };
 
-/** A slot name that an object inherits, such as `toString`, would clash with it. */
 type InheritedName = keyof typeof Object.prototype | '__proto__';
 
 /**
- * Make a {@link ViewLayout}. The slot declarations type the values that
- * `params` gets and the values that views can fill. Slots are for what this
- * layout adds; the params that every layout takes come from the view's
- * `params`:
- *
- * ```ts
- * viewLayout({
- *   slots: { status: slot<string>(), compact: slot<boolean>() },
- *   create: MyLayout.create,
- *   params: ({ status, compact }) => ({ statusText: status, compact })
- * });
- * ```
- *
- * Slot names from `Object.prototype` are type errors.
+ * Defines a {@link ViewLayout}. Slot declarations type both `params` and the
+ * `slots` object in `meta.view`. Rejects `Object.prototype` keys at the type level.
  */
 export function viewLayout<Slots extends SlotMap, Params extends AppLayoutParams>(
   layout: ViewLayout<Slots, Params> & {
@@ -244,27 +182,18 @@ export function viewLayout<Slots extends SlotMap, Params extends AppLayoutParams
   return layout;
 }
 
-/** Layouts by name. */
 export type ViewLayouts = Record<string, ViewLayout>;
 
-/** The value type of each slot of each layout in a registry, by layout name. */
 export type LayoutSlots<Layouts extends ViewLayouts> = {
   [Name in keyof Layouts]: SlotTypes<Layouts[Name]['slots']>;
 };
 
 /**
- * Code that draws one kind of menu row: its params and their types, and how
- * the resolved params become a menu item. Make one with {@link rowBuilder}
- * and register it in `sources.menuItem`.
+ * Defines a menu row builder registered under `sources.menuItem`.
+ * `activate` is passed when the row declares `send`.
  */
 export type RowBuilder<Params extends SlotMap = SlotMap> = {
   params: Params;
-  /**
-   * Make the item from the row's ID and the values of its params. Return the
-   * item with the row's ID. `activate`, present when the row has `send`,
-   * sends the row's event; the builder decides which element raises it, for
-   * example as the item's action, or none.
-   */
   build(
     row: { id: string; params: OptionalUndefined<SlotTypes<Params>> },
     activate?: () => void
@@ -272,21 +201,8 @@ export type RowBuilder<Params extends SlotMap = SlotMap> = {
 };
 
 /**
- * Make a {@link RowBuilder}. The param declarations type the values that
- * `build` gets and the values that rows give, as slots do for a layout. A row
- * must give each param unless its type allows `undefined`
- * (`slot<string | undefined>()`):
- *
- * ```ts
- * rowBuilder({
- *   params: { label: slot<string>(), count: slot<number>() },
- *   build: ({ id, params: { label, count } }, activate) =>
- *     menuItem({ id, action: activate, children: (b) => [b.fchild({ textContent: `${label}: ${count}` })] })
- * });
- * ```
- *
- * Param names from `Object.prototype` are type errors. Any other name is
- * free: the params are apart from the row's own fields.
+ * Defines a {@link RowBuilder}. Params are required on rows unless their type
+ * includes `undefined` (e.g. `slot<string | undefined>()`).
  */
 export function rowBuilder<Params extends SlotMap>(
   builder: RowBuilder<Params> & {
@@ -296,30 +212,19 @@ export function rowBuilder<Params extends SlotMap>(
   return builder;
 }
 
-/** Row builders by name. The `default` builder draws each row with no `build` name. */
 export type RowBuilders = Record<string, RowBuilder>;
 
-/** The value type of each param of each row builder in a registry, by builder name. */
 export type RowParams<Builders extends RowBuilders> = {
   [Name in keyof Builders]: SlotTypes<Builders[Name]['params']>;
 };
 
-/** Value types by slot or param name, for each layout or row builder name. */
 type TypesByName = Record<string, object>;
 
-/**
- * Each slot's value: a literal or `{ $from: name }` of the slot's type, or
- * `undefined` (also from a source) to leave the slot to the layout. A layout
- * with no slots takes none.
- */
 type SlotValues<Types, Source> = [keyof Types] extends [never]
   ? Record<string, never>
   : { [Name in keyof Types]?: Fill<Types[Name] | undefined, Source> };
 
-/**
- * The type that fits slot `Name` in every layout that declares it: the
- * intersection of their types, `never` when they conflict.
- */
+/** Intersection of a slot's types across all layouts that declare it. */
 type InheritedType<Layouts extends TypesByName, Name> = {
   [Layout in keyof Layouts]: Name extends keyof Layouts[Layout]
     ? (value: Layouts[Layout][Name]) => void
@@ -328,21 +233,14 @@ type InheritedType<Layouts extends TypesByName, Name> = {
   ? T
   : never;
 
-/**
- * The slots that a view with no layout can fill: any registered layout's,
- * each with a value that fits every layout declaring that slot, since a parent
- * may name any of them.
- */
 type InheritedSlots<Layouts extends TypesByName, Source> = [AllNames<Layouts>] extends [never]
   ? Record<string, never>
   : { [Name in AllNames<Layouts>]?: Fill<InheritedType<Layouts, Name> | undefined, Source> };
 
 /**
- * A view that names a layout fills only that layout's slots, each with a value
- * of the slot's type. A view that does not name one fills the slots of the
- * layout a parent names; the type allows the slots of any registered layout
- * there, each with a value that fits every layout that declares it, and
- * rendering checks the names.
+ * When `layout` is set, `slots` is checked against that layout. When omitted,
+ * `slots` allows any registered layout's slots (checked against the inherited
+ * parent layout at render time).
  */
 type LayoutChoice<Layouts extends TypesByName, Source> =
   | {
@@ -357,20 +255,12 @@ type NoLayouts = Record<never, never>;
 type NoRows = Record<never, never>;
 type NoSources = Record<never, never>;
 
-/**
- * The layout params that every layout takes ({@link AppLayoutParams}), as a
- * view gives them. The affordances are left out, because their functions
- * cannot be in a machine config.
- */
+/** Shared `AppLayoutParams` allowed in machine metadata (excludes callback affordances). */
 type SharedParams = Omit<AppLayoutParams, 'inputSend' | 'inputAccept' | 'inputReject'>;
 
 /**
- * Metadata for one state's contribution to the view. Use named sources for
- * changing data. `Source` gives the value type of each slot source by name
- * (see {@link SourceTypes}). `params` gives the layout params that every
- * layout takes, such as `menuTitle` and `busy`. `layout` names a registered
- * layout, and `slots` fill what that layout adds. `Rows` gives the param
- * types of each row builder by name (see {@link RowParams}).
+ * One state's contribution to the active view (`meta.view`).
+ * Child states merge over parent states; use `{ $from: name }` for dynamic values.
  */
 export type ViewDef<
   Source = NoSources,
@@ -379,66 +269,39 @@ export type ViewDef<
   Rows extends TypesByName = NoRows,
   Layouts extends TypesByName = NoLayouts
 > = LayoutChoice<Layouts, Source> & {
-  /** Each shared layout param: a literal or `{ $from: name }` of the param's type. */
+  /** Shared layout params (e.g. `menuTitle`, `busy`, `input`). */
   params?: { [Name in keyof SharedParams]?: Fill<SharedParams[Name], Source> };
   menu?: {
     id?: string;
     focusBehaviour?: Menu['focusBehaviour'];
-    /**
-     * The ID of the row to give menu focus. The adapter focuses it when the
-     * value changes and when the rows change, not on each redraw, so the
-     * user's keyboard and pointer moves stay until the view asks again.
-     */
+    /** Row ID to focus when this value or the row list changes. */
     focusItem?: string;
-    /** Fixed rows. A child can override a parent's fixed row with the same ID. */
+    /** Fixed rows; a child state can override a parent row by ID. */
     items?: readonly ViewRow<Rows, Source, Event>[];
-    /**
-     * The `menu` source whose rows to show, named with `$from` as every source is.
-     * Its rows appear in source order before the fixed rows.
-     */
+    /** Dynamic `menu` source whose rows render before `items`. */
     $from?: List;
   };
-  /** The input placeholder: text, or a source that gives text. */
   placeholder?: Text<Source>;
   /**
-   * The input text, when the machine controls it: text, or a source that
-   * gives text. When it is not the input's text, the adapter sets the input. Keep it equal to the text that `INPUT_CHANGED` gives,
-   * and change it to change the input, for example to clear it after a
-   * submit. With no value, the user alone controls the input.
+   * Controlled input text. When set, the adapter syncs the input whenever this
+   * differs from the current value. Omit to leave input uncontrolled.
    */
   inputValue?: Text<Source>;
   /**
-   * Native focus for the input: `'focused'` focuses it, `'blurred'` blurs it.
-   * The adapter applies it when the value changes, not on each redraw, so a
-   * state can say where focus goes when the machine enters it. With no
-   * value, the adapter does not move input focus.
+   * Native input focus (`'focused'` or `'blurred'`), applied when the value
+   * changes rather than on every redraw.
    */
   inputFocus?: InputFocus;
-  /**
-   * Actions by action ID, as `AppObject.actions` declares them. Merged by ID;
-   * a child's action replaces its parent's.
-   */
+  /** Actions by ID; merged with parent states (child overrides parent). */
   actions?: { [actionId: string]: ViewAction<Event> };
-  /**
-   * The layout's send control (`inputSend`) and the event that it sends. It
-   * is enabled while the machine can take the event.
-   */
+  /** Layout send button (`inputSend`), enabled while the machine accepts `send`. */
   inputSend?: { send: Event };
   settings?: ViewSettings;
 };
 
-/** A source registry of some content. Content that omits it has no sources. */
 type RegistryOf<Content, Key> = Key extends keyof Content ? NonNullable<Content[Key]> : NoSources;
 
-/**
- * The {@link ViewDef} for an AppObject's content (its `slot`, `menu` and
- * `menuItem` registries, see {@link ViewSources}), its layouts and the events
- * that its rows, actions and `inputSend` send, for the machine's `meta` type:
- *
- * ```ts
- * type SearchView = ViewFor<SearchContent, typeof viewLayouts, RowEvent>;
- * ```
- */
+/** Helper to type a machine's `meta.view` from its content, layouts, and events. */
 export type ViewFor<
   Content extends { slot?: object; menu?: object; menuItem: RowBuilders },
   Layouts extends ViewLayouts,
@@ -451,7 +314,7 @@ export type ViewFor<
   LayoutSlots<Layouts>
 >;
 
-/** The views in a snapshot's metadata. Views typed `any` give none, so they are not checked. */
+/** Extracts view types from a snapshot's metadata, ignoring `any`-typed views. */
 type ViewsOf<Snapshot> = Snapshot extends { getMeta(): infer Meta }
   ? Meta[keyof Meta] extends infer Entry
     ? Entry extends { view?: infer View }
@@ -462,11 +325,6 @@ type ViewsOf<Snapshot> = Snapshot extends { getMeta(): infer Meta }
     : never
   : never;
 
-/**
- * The slot names that a view fills and its layout does not declare, or that
- * no layout declares for a view with no layout. Slots typed with an index
- * signature name no slot, so they are not checked.
- */
 type UndeclaredSlots<View, Layouts extends ViewLayouts> = View extends { slots?: infer Slots }
   ? string extends keyof NonNullable<Slots>
     ? never
@@ -479,10 +337,8 @@ type UndeclaredSlots<View, Layouts extends ViewLayouts> = View extends { slots?:
   : never;
 
 /**
- * Nothing when the snapshot's views fill only declared slots. Otherwise a
- * field that names the others, which the layouts lack: TypeScript has no
- * exact object types, so a view inferred from a literal can carry a slot
- * beside the declared ones.
+ * Type-level guard catching extra/misspelt slot names that TypeScript would
+ * otherwise allow because object types aren't exact.
  */
 export type DeclaredSlots<Snapshot, Layouts extends ViewLayouts> = [
   UndeclaredSlots<ViewsOf<Snapshot>, Layouts>
@@ -490,7 +346,6 @@ export type DeclaredSlots<Snapshot, Layouts extends ViewLayouts> = [
   ? unknown
   : { 'Expected only slots that the layout declares': UndeclaredSlots<ViewsOf<Snapshot>, Layouts> };
 
-/** The metadata read from an actor snapshot. */
 export type ViewSnapshot<
   Source,
   List extends string,
@@ -502,16 +357,10 @@ export type ViewSnapshot<
   getMeta(): Record<string, { view?: ViewDef<Source, List, Event, Rows, Layouts> } | undefined>;
 };
 
-/**
- * A value that a source reads, and a way to hear that it changed. A computed
- * from a signals library fits through a small adapter.
- */
+/** Reactive external source (`get` + `subscribe`), e.g. an adapted signal. */
 export type ReadableSource<T> = Required<Pull<T>>;
 
-/**
- * A source marked as readable. Only {@link readable} makes one: the private
- * field means no other object has this type.
- */
+/** Branded wrapper for external reactive sources. Create with {@link readable}. */
 export class Readable<T> {
   readonly #source: ReadableSource<T>;
 
@@ -519,7 +368,6 @@ export class Readable<T> {
     this.#source = source;
   }
 
-  /** Use {@link readable}. */
   static mark<T>(source: ReadableSource<T>): Readable<T> {
     return new Readable(source);
   }
@@ -530,18 +378,13 @@ export class Readable<T> {
 }
 
 /**
- * Mark a source as readable: data that something else owns, for example a
- * signal of the host. The interpreter reads it with `get`, and the adapter
- * subscribes to it, so a change redraws the view with no new snapshot.
+ * Wraps an external reactive source (`get` + `subscribe`) for use in `ViewSources`.
+ * The adapter subscribes to it and redraws the view whenever it changes.
  */
 export function readable<T>(source: ReadableSource<T>): Readable<T> {
   return Readable.mark(source);
 }
 
-/**
- * True for a source made by {@link readable} around a source with `get` and
- * `subscribe`. Reads and subscriptions both use it, so they always agree.
- */
 function isReadable(source: unknown): source is Readable<unknown> {
   return (
     source instanceof Readable &&
@@ -550,14 +393,12 @@ function isReadable(source: unknown): source is Readable<unknown> {
   );
 }
 
-/** Each registry's sources, in the same way that {@link named} finds them. */
 function sourcesOf(registry: object): unknown[] {
   return Object.keys(registry).map((name) => (registry as Record<string, unknown>)[name]);
 }
 
 type ReadError = 'Expected each source to read without an error';
 
-/** Read a source. A source that throws gives the typed error, not an exception. */
 function attempt<T>(read: () => T): Result<T, ReadError> {
   return Result.fromThrowable(
     read,
@@ -565,29 +406,19 @@ function attempt<T>(read: () => T): Result<T, ReadError> {
   )();
 }
 
-/**
- * What a `slot` source can read besides the snapshot. The adapter reads it
- * from its owner when the view renders, and redraws when it changes, thus a
- * source keeps no copy.
- */
+/** Read-only ambient context passed as the second argument to `slot` source functions. */
 export type ViewContext = {
-  /** The first key of action `actionId` in the active bindings. `undefined` when it has none. */
+  /** First active key binding for `actionId`, or `undefined` if unbound. */
   readonly bindingOf: (actionId: string) => string | undefined;
 };
 
 /**
- * Named code that a view refers to by name, so the view stays data.
- * `slot` gives changing values for slots and row params, `menu` gives
- * changing rows, and `menuItem` holds the row builders (see {@link rowBuilder}).
- * Omit `slot` or `menu` only when its type declares no names.
- * A `slot` source gives a value of the type that the slot or param declares,
- * and the input placeholder takes only sources that give a string. A row names
- * its builder in `build`; the `default` builder draws each row with no `build`.
+ * Runtime registries referenced by name from `meta.view`:
+ * - `slot`: dynamic values for layout slots, shared params, and row params
+ * - `menu`: dynamic row lists referenced via `menu.$from`
+ * - `menuItem`: row builders referenced via `build` (`default` is used when omitted)
  *
- * A plain function reads the actor snapshot: use it for data that the machine
- * owns in its context. A `slot` function also gets the {@link ViewContext},
- * for example to show the key of an action. A source marked with {@link readable} reads data that
- * something else owns. One registry can hold both kinds.
+ * Each `slot`/`menu` entry can be either a snapshot function or a {@link readable} source.
  */
 export type ViewSources<
   Snapshot,
@@ -609,18 +440,11 @@ export type ViewSources<
   menuItem: Builders;
 } & RequiredRegistries<Source, List>;
 
-/**
- * Makes `slot` or `menu` required when its type declares names. This is apart
- * from the fields of {@link ViewSources}, thus TypeScript still infers
- * `Source` and `List` from them. `{}` also rejects `undefined`.
- */
+/** Requires `slot` or `menu` whenever `Source` or `List` declares names (kept separate so inference still works). */
 type RequiredRegistries<Source, List> = ([keyof Source] extends [never] ? unknown : { slot: {} }) &
   ([List] extends [never] ? unknown : { menu: {} });
 
-/**
- * The value type of each source in a `slot` registry, by name: the `Source`
- * of a {@link ViewDef}. For example `SourceTypes<typeof content.slot>`.
- */
+/** Extracts the value types of a `slot` registry for use as `ViewDef`'s `Source` parameter. */
 export type SourceTypes<Sources> = {
   [Name in keyof Sources]: Sources[Name] extends Readable<infer T>
     ? T
@@ -629,11 +453,11 @@ export type SourceTypes<Sources> = {
       : never;
 };
 
-/** The readable sources in a registry, to subscribe to, so that their changes redraw the view. */
+/** Collects all {@link readable} sources from `slot` and `menu` so the adapter can subscribe to them. */
 export function sourceSubscriptions(sources: {
   slot?: object;
   menu?: object;
-  // Not read. With it, content that has only `menuItem` fits this type.
+  // Keeps callers that only pass `{ menuItem }` compatible without triggering TS weak-type errors.
   menuItem?: unknown;
 }): ReadableSource<unknown>[] {
   return [sources.slot ?? {}, sources.menu ?? {}]
@@ -642,13 +466,12 @@ export function sourceSubscriptions(sources: {
     .map(({ source }) => source);
 }
 
-/** A snapshot as {@link activeViews} reads it. */
 type MetaSnapshot<View> = {
   machine: { getStateNodeById(id: string): { path: readonly string[] } };
   getMeta(): Record<string, { view?: View } | undefined>;
 };
 
-/** The views of the active states, with parents first. */
+/** Active state views sorted shallowest-first (parent before child). */
 function activeViews<View>(snapshot: MetaSnapshot<View>): View[] {
   return Object.entries(snapshot.getMeta())
     .flatMap(([id, meta]) =>
@@ -660,11 +483,7 @@ function activeViews<View>(snapshot: MetaSnapshot<View>): View[] {
     .map(({ view }) => view);
 }
 
-/**
- * The active view's `inputFocus`: the deepest state's value, and `undefined`
- * clears it. It is a literal, thus it reads no source, and the adapter can
- * read it before a refresh.
- */
+/** Resolves `inputFocus` directly from active state metadata without evaluating sources. */
 export function activeInputFocus(
   snapshot: MetaSnapshot<{ inputFocus?: InputFocus }>
 ): InputFocus | undefined {
@@ -676,44 +495,27 @@ export function activeInputFocus(
 }
 
 export type OneputView<Event extends RowEvent = RowEvent> = {
-  /** The named layout and its params. */
   layout: { name: string; create: ViewLayout['create']; params: AppLayoutParams };
   menu: Menu;
   settings: ViewSettings;
   placeholder?: string;
   inputValue?: string;
   inputFocus?: InputFocus;
-  /** The row to give menu focus (`menu.focusItem`). */
+  /** Row ID to focus (`menu.focusItem`). */
   focusItem?: string;
   actions: Record<string, ViewAction<Event>>;
   inputSend?: { send: Event };
 };
 
 /**
- * Resolve the active states' metadata, with parents first.
- * A child's `layout` replaces its parent's; when it names a different layout,
- * the parent's slots do not apply, and its `params` still do. Params, slots,
- * settings and menu fields merge by key, and a child clears a param with
- * `undefined`; a child's `input` param replaces its parent's whole input kind.
- * A child's `placeholder`, `inputValue`, `inputFocus` and `inputSend` replace its parent's,
- * and `undefined` clears them. Actions merge by ID. The layout gets the view's params over its own. List rows keep
- * their order and IDs, including repeats. Fixed rows follow in order of
- * first declaration, with same-ID overrides (see {@link mergeRow}).
- * A name with no source, builder or layout, or a slot that the active layout
- * does not declare, gives an error.
+ * Merges active states' `meta.view` declarations (parent before child) and
+ * resolves all `{ $from }` references into a renderable {@link OneputView}.
  *
- * The registry `layouts` types the layout names and slots that the views can
- * use, and `sources.menuItem` types the row builder names and params. The
- * snapshot's views are checked against them by the constraint on `Snapshot`,
- * not intersected with them: an intersection would let a view fill a slot
- * that the layout does not declare, such as a misspelt one, and
- * {@link DeclaredSlots} on `layouts` catches one beside declared slots. `snapshot`
- * decides `Snapshot` and `activate` decides `Event`; `context` is what the
- * `slot` functions read besides the snapshot; `NoInfer` keeps the
- * source functions' parameter types and the list rows' `send` from deciding
- * them. A layout
- * or row builder gets each filled value as the source or literal gives it,
- * and decides how to show it.
+ * Merge rules:
+ * - Switching `layout` clears inherited parent `slots` (shared `params` still merge).
+ * - `params`, `slots`, `settings`, `actions`, and `menu` merge by key; `undefined` clears.
+ * - `placeholder`, `inputValue`, `inputFocus`, and `inputSend` replace the parent's value.
+ * - Dynamic `menu.$from` rows render first, followed by fixed `menu.items` (merged by ID).
  */
 export function renderActiveView<
   Event extends RowEvent,
@@ -729,7 +531,6 @@ export function renderActiveView<
   { activate, context }: { activate: (event: Event) => void; context: ViewContext }
 ): Result<OneputView<Event>, ViewError> {
   const views = activeViews(snapshot);
-  // An omitted registry has no sources, thus `named` finds no name in it.
   const slotSources = sources.slot ?? ({} as NonNullable<typeof sources.slot>);
   const menuSources = sources.menu ?? ({} as NonNullable<typeof sources.menu>);
   let layoutName: string | undefined;
@@ -737,7 +538,7 @@ export function renderActiveView<
   let inputValue: ViewDef<Source>['inputValue'];
   let inputSend: ViewDef<Source, List, Event>['inputSend'];
   let actions: Record<string, ViewAction<Event>> = {};
-  // The rows are merged by ID below, not with the other menu fields.
+  // `items` are merged separately by ID below.
   let menu: Omit<NonNullable<ViewDef<Source, List>['menu']>, 'items'> = {};
   let settings: ViewSettings = {};
   let slots = slotRecord<unknown>();
@@ -762,17 +563,12 @@ export function renderActiveView<
   }
   const found = named(layouts, layoutName);
   if (found.isErr()) return err(found.error);
-  // The values come from the merged slots, so they are keyed by any slot name.
   const layout: ViewLayout = found.value;
   const declared = Object.keys(layout.slots);
   if (Object.keys(slots).some((slot) => !declared.includes(slot))) {
     return err('Expected only slots that the layout declares');
   }
 
-  /**
-   * A literal as it is, or the value of the named source. The view type names
-   * only sources that fit, so the value is not checked; `named` checks the name.
-   */
   const read = (value: unknown): Result<unknown, NameError | ReadError> =>
     isFrom(value)
       ? named(slotSources, value.$from as keyof Source & string).andThen((source) =>
@@ -780,7 +576,6 @@ export function renderActiveView<
         )
       : ok(value);
 
-  /** Read each value of a record, keyed as the record is. */
   const readAll = (record: Record<string, unknown>) =>
     Result.combine(
       Object.keys(record).map((name) => read(record[name]).map((value) => [name, value] as const))
@@ -790,7 +585,6 @@ export function renderActiveView<
       return values;
     });
 
-  // The rows that the view types allow, as the interpreter merges and draws them.
   let listRows: readonly AnyRow<Event>[] = [];
   if (menu.$from !== undefined) {
     const list = named(menuSources, menu.$from).andThen((source) =>
@@ -817,7 +611,6 @@ export function renderActiveView<
   return Result.combine([
     Result.combine([...listRows, ...fixedRows.values()].map(renderRow)),
     readAll(slots).map(filledOf),
-    // The view types give each param a value of its type.
     readAll(params).map(filledOf) as Result<SharedParams, NameError | ReadError>,
     read(placeholder) as Result<string | undefined, NameError | ReadError>,
     read(inputValue) as Result<string | undefined, NameError | ReadError>

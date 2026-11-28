@@ -135,7 +135,6 @@ export function appObjectActor<
   Builders extends RowBuilders,
   Layouts extends ViewLayouts,
   Snapshot extends ViewSnapshot<Source, List, Event, RowParams<Builders>, LayoutSlots<Layouts>>,
-  // Placed last with defaults so callers can omit sources.slot or sources.menu.
   Source = Record<never, never>,
   List extends string = never
 >(
@@ -185,7 +184,6 @@ export function attachAppObjectActor<
   Builders extends RowBuilders,
   Layouts extends ViewLayouts,
   Snapshot extends ViewSnapshot<Source, List, Event, RowParams<Builders>, LayoutSlots<Layouts>>,
-  // Placed last with defaults so callers can omit sources.slot or sources.menu.
   Source = Record<never, never>,
   List extends string = never
 >(
@@ -223,7 +221,6 @@ function createAppObjectActor<
   Builders extends RowBuilders,
   Layouts extends ViewLayouts,
   Snapshot extends ViewSnapshot<Source, List, Event, RowParams<Builders>, LayoutSlots<Layouts>>,
-  // Placed last with defaults so callers can omit sources.slot or sources.menu.
   Source = Record<never, never>,
   List extends string = never
 >(

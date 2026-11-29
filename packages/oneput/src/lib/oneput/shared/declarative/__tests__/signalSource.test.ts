@@ -1,6 +1,6 @@
 import { notifier } from '../../../lib/pull.js';
 import { waitFor } from '../../test/index.js';
-import { Signal } from 'signal-polyfill';
+import { Signal } from '@oneput/signals';
 import { describe, expect, test } from 'vitest';
 import { signalSource } from '../signalSource.js';
 

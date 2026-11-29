@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, test } from 'vitest';
-import { cell, notifier } from './pull.js';
+import { sanitiseHtml } from '@oneput/safe-html';
+import { cell, currentValue, isPull, notifier } from './pull.js';
 
 describe('cell', () => {
   test('get returns the initial value', () => {
@@ -95,5 +97,69 @@ describe('notifier', () => {
 
     // assert
     expect(result).toBeUndefined();
+  });
+});
+
+class CountSource {
+  count = 1;
+  get(): number {
+    return this.count;
+  }
+}
+
+describe('isPull', () => {
+  test.each<[string, unknown]>([
+    ['get only', { get: () => 1 }],
+    ['cell', cell(1)],
+    ['class instance', new CountSource()]
+  ])('pull: %s', (_name, value) => {
+    // act
+    const result = isPull(value);
+
+    // assert
+    expect(result).toBe(true);
+  });
+
+  test.each<[string, unknown]>([
+    ['undefined', undefined],
+    ['null', null],
+    ['string', 'get'],
+    ['boolean', true],
+    ['function', () => {}],
+    ['function with get', Object.assign(() => {}, { get: () => 1 })],
+    ['array', ['get']],
+    ['array with get', Object.assign([], { get: () => 1 })],
+    ['SafeHtml', sanitiseHtml('<b>x</b>')._unsafeUnwrap()],
+    ['attributes', { title: 'x', disabled: true, onclick: () => {} }],
+    ['get attribute', { get: 'x' }],
+    ['subscribe not a function', { get: () => 1, subscribe: 'x' }]
+  ])('not a pull: %s', (_name, value) => {
+    // act
+    const result = isPull(value);
+
+    // assert
+    expect(result).toBe(false);
+  });
+});
+
+describe('currentValue', () => {
+  test('static value', () => {
+    // act
+    const result = currentValue('a');
+
+    // assert
+    expect(result).toBe('a');
+  });
+
+  test('class instance', () => {
+    // arrange
+    const source = new CountSource();
+    source.count = 2;
+
+    // act
+    const result = currentValue(source);
+
+    // assert
+    expect(result).toBe(2);
   });
 });

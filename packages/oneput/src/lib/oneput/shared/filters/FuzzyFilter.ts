@@ -1,5 +1,6 @@
 import { safeHtmlText } from '@oneput/safe-html';
 import uFuzzy from '@leeoniya/ufuzzy';
+import { currentValue, isPull } from '../../lib/pull.js';
 import { walk } from '../../lib/utils.js';
 import type { FChildParams, MenuItemAny, MenuItemsFilterFn } from '../../types.js';
 
@@ -25,29 +26,31 @@ function getHaystack(menuItems: MenuItemAny[]) {
   const haystackInfo: HaystackData[] = [];
   menuItems.forEach((item, index) => {
     walk(item, (child) => {
-      if (child.type === 'fchild' && child.textContent !== undefined)
-        child.textSegments = undefined;
-      if (child.type === 'fchild' && child.htmlContent) {
+      if (child.type !== 'fchild') return;
+      if (child.textContent !== undefined) child.textSegments = undefined;
+      const htmlContent = currentValue(child.htmlContent);
+      const textContent = currentValue(child.textContent);
+      if (htmlContent) {
         haystackInfo.push({
           type: 'html',
           menuItemIndex: index,
           menuItem: item,
           fchild: child,
-          htmlContent: safeHtmlText(child.htmlContent)
+          htmlContent: safeHtmlText(htmlContent)
         });
-        haystack.push(safeHtmlText(child.htmlContent));
-      } else if (child.type === 'fchild' && child.textContent) {
+        haystack.push(safeHtmlText(htmlContent));
+      } else if (textContent) {
         haystackInfo.push({
           type: 'plainText',
           menuItemIndex: index,
           menuItem: item,
           fchild: child,
-          textContent: child.textContent,
+          textContent,
           get tokens() {
-            return child.textContent?.split(/\b/) ?? [];
+            return textContent.split(/\b/);
           }
         });
-        haystack.push(child.textContent);
+        haystack.push(textContent);
       }
     });
   });
@@ -61,6 +64,9 @@ function getHaystack(menuItems: MenuItemAny[]) {
  * It highlights matches in `textContent` children by setting `textSegments`,
  * with the matched parts in `b`. Every search first clears the old highlights,
  * also when the query is empty.
+ *
+ * For a `Pull`, it searches the current value and does not highlight it. A
+ * highlight is a copy of the text, so it would hide later values.
  */
 export class FuzzyFilter {
   static create() {
@@ -127,7 +133,7 @@ export class FuzzyFilter {
     for (let i = 0; i < order.length; i++) {
       const infoIdx = order[i];
       const item = haystackInfo[info.idx[infoIdx]];
-      if (item.type === 'plainText') {
+      if (item.type === 'plainText' && !isPull(item.fchild.textContent)) {
         // Put all pieces in one `textSegments` list, so they render in one
         // inline span and the spaces between them stay.
         const segments: NonNullable<FChildParams['textSegments']> = [];

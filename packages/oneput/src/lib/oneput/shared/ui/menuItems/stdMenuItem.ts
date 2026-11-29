@@ -2,8 +2,9 @@ import { sanitiseHtml } from '@oneput/safe-html';
 import type { SafeHtml } from '@oneput/safe-html';
 import type { Controller } from '../../../controllers/controller.js';
 import { vflex, type FlexChildBuilder } from '../../../lib/builder.js';
+import type { MaybePull } from '../../../lib/pull.js';
 import { randomId } from '../../../lib/utils.js';
-import type { FlexChildren, MenuItem, MountContext } from '../../../types.js';
+import type { AttrParams, FlexChildren, MenuItem, MountContext } from '../../../types.js';
 import { bindingToKbdHtml } from '../kbd.js';
 
 /**
@@ -56,7 +57,7 @@ export type StdMenuItem = MenuItem & { ids: StdMenuItemIds };
  */
 export type StdMenuItemParams<D extends Record<string, unknown> = Record<string, unknown>> = {
   tag?: string;
-  attr?: Record<string, string | boolean | ((event: Event) => void)>;
+  attr?: AttrParams;
   id?: string;
   action?: (ctl: Controller) => void;
   /**
@@ -70,8 +71,8 @@ export type StdMenuItemParams<D extends Record<string, unknown> = Record<string,
   canFilter?: boolean;
   classes?: Array<string | false | undefined>;
   style?: Partial<CSSStyleDeclaration>;
-  htmlContent?: SafeHtml | null;
-  textContent?: string;
+  htmlContent?: MaybePull<SafeHtml | null>;
+  textContent?: MaybePull<string>;
   left?: false | ((b: FlexChildBuilder) => FlexChildren);
   right?: false | ((b: FlexChildBuilder) => FlexChildren);
   /**
@@ -82,8 +83,8 @@ export type StdMenuItemParams<D extends Record<string, unknown> = Record<string,
   bottom?: {
     left?: false | ((b: FlexChildBuilder) => FlexChildren);
     right?: false | ((b: FlexChildBuilder) => FlexChildren);
-    htmlContent?: SafeHtml | null;
-    textContent?: string;
+    htmlContent?: MaybePull<SafeHtml | null>;
+    textContent?: MaybePull<string>;
   };
   onMount?: (node: HTMLElement, ctx: MountContext) => void | (() => void);
   data?: D;

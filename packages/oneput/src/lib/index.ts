@@ -17,8 +17,11 @@ export { registerIcon, registerIcons, checkIconGeometry } from './oneput/lib/ico
 export { DOMUpdater } from './oneput/lib/DOMUpdater.js';
 export {
   cell,
+  currentValue,
+  isPull,
   notifier,
   type Cell,
+  type MaybePull,
   type Notifier,
   type Pull,
   type Subscribable

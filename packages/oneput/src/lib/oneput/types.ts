@@ -6,7 +6,7 @@ import type { KeysController } from './controllers/KeysController.js';
 import type { MenuController } from './controllers/MenuController.js';
 import type { UIController } from './controllers/UIController.js';
 import type { ActionBinding } from './lib/bindings.js';
-import type { Notifier, Subscribable } from './lib/pull.js';
+import type { MaybePull, Notifier, Subscribable } from './lib/pull.js';
 
 /**
  * What Oneput gives an `onMount` handler, in addition to the node.
@@ -203,6 +203,14 @@ export type OneputProps = {
   replaceAnimationDuration?: number;
 };
 
+/**
+ * Attributes and event handlers of a builder element. An attribute value can
+ * be a `Pull`, which updates the attribute without a rebuild. Use a boolean for
+ * boolean attributes, such as `disabled`. An event handler is always a
+ * function, not a `Pull`.
+ */
+export type AttrParams = Record<string, MaybePull<string | boolean> | ((event: Event) => void)>;
+
 export type FlexChildren = Array<FlexParams | FChildParams | undefined | null | false | ''>;
 
 export type FlexRealChild = FlexParams | FChildParams;
@@ -216,7 +224,7 @@ export const isFlexRealChild = (c: FlexChildren[number]): c is FlexRealChild => 
  */
 export type FlexParams = {
   tag?: string;
-  attr?: Record<string, string | boolean | ((event: Event) => void)>;
+  attr?: AttrParams;
   id: string;
   classes?: Array<string | false | undefined>;
   style?: Partial<CSSStyleDeclaration>;
@@ -355,22 +363,21 @@ export type MenuUpdateCause = 'set-menu' | 'invalidate' | 'input-change' | 'open
 export type FChildParams = {
   id: string;
   tag?: string;
-  /**
-   * Use boolean for boolean attributes, like `disabled`, `checked`, etc.
-   */
-  attr?: Record<string, string | boolean | ((event: Event) => void)>;
+  attr?: AttrParams;
   /**
    * This is optional.  It also makes satisfying the type-checker easier.
    */
   type: 'fchild';
   classes?: Array<string | false | undefined>;
   style?: Partial<CSSStyleDeclaration>;
-  textContent?: string;
+  /** Text, or a `Pull` of text that updates without a rebuild. */
+  textContent?: MaybePull<string>;
   /**
    * HTML from `sanitiseHtml`. Pass `null` when sanitising failed; it shows
-   * "Content unavailable". A string is a type error.
+   * "Content unavailable". A string is a type error. A `Pull` of these values
+   * updates without a rebuild.
    */
-  htmlContent?: SafeHtml | null;
+  htmlContent?: MaybePull<SafeHtml | null>;
   /**
    * Name of a registered icon to render.
    * Use registerIcon() or registerIcons() to register icons before use.
@@ -380,7 +387,8 @@ export type FChildParams = {
   /**
    * Text in pieces, each shown as text in a `b` (`emphasis`) or a `span` (with
    * `classes`). Menu filters set it to highlight matches, and clear it on the
-   * next search.
+   * next search. They do not set it when `textContent` is a `Pull`, because it
+   * would hide later values.
    */
   textSegments?: Array<{ text: string; emphasis?: boolean; classes?: string[] }>;
   onMount?: (node: HTMLElement, ctx: MountContext) => void | (() => void);

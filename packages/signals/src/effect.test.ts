@@ -55,6 +55,24 @@ describe("effect", () => {
     expect(cleanups).toBe(1);
   });
 
+  test("stopped by an earlier effect in the same flush", async () => {
+    // arrange
+    const count = new Signal.State(0);
+    const seen: number[] = [];
+    let stopLater = () => {};
+    effect(() => {
+      if (count.get() === 1) stopLater();
+    });
+    stopLater = effect(() => void seen.push(count.get()));
+
+    // act
+    count.set(1);
+    await settle();
+
+    // assert
+    expect(seen).toEqual([0]);
+  });
+
   test("calling stop twice runs cleanup only once", () => {
     // arrange
     const count = new Signal.State(1);

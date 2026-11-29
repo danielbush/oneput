@@ -40,6 +40,8 @@ task # see tasks
   - a word-based edit that uses oneput
 - `packages/safe-html`
   - inserts untrusted display HTML with a defined sanitizer policy
+- `packages/signals`
+  - `effect` for TC39 signals, and test helpers in `@oneput/signals/testing`
 
 ## Developing
 

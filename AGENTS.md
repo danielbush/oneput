@@ -13,6 +13,8 @@ This is a pnpm workspace.
   - a UI that can handle a large subset of user inputs and interactions in a compact unified way
 - packages/jsed
   - an editor that lets you edit html using oneput
+- packages/signals
+  - `effect` for TC39 signals (`src/index.ts`); test helpers (`src/testing/index.ts`)
 - packages/oneput-native-container (deprecated)
   
 There are applications which are used mostly to demo the code in packages/.

@@ -73,6 +73,21 @@ export class KeysController {
   /** The last event whose action set bindings. */
   private reboundEvent?: KeyboardEvent;
   private keysDisabled = false;
+  private attachmentTrackers: Array<(keys: string[]) => void> = [];
+
+  /** Track each time a `tinykeys` window listener is attached. */
+  trackAttachments() {
+    const data: string[][] = [];
+    const listener = (keys: string[]) => data.push(keys);
+    this.attachmentTrackers.push(listener);
+    return {
+      data,
+      stop: () => {
+        const index = this.attachmentTrackers.indexOf(listener);
+        if (index !== -1) this.attachmentTrackers.splice(index, 1);
+      }
+    };
+  }
 
   private matchesWhen(when?: WhenCondition): boolean {
     if (when?.menuOpen !== undefined && when.menuOpen !== this.ctl.menu.isMenuOpen) return false;
@@ -124,6 +139,8 @@ export class KeysController {
       handlers[key] = (evt: KeyboardEvent) => this.dispatch(evt, key);
     }
     this.unsubscribe = tinykeys(window, handlers);
+    const keys = [...next.keys()];
+    for (const notify of this.attachmentTrackers) notify(keys);
   }
 
   private detachKeys() {

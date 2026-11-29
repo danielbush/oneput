@@ -160,6 +160,33 @@ describe('window listener', () => {
     TEST: { bindings, description: 'Test', action }
   });
 
+  test('same keys - does not re-attach window listener', () => {
+    // arrange
+    const ctl = createNull();
+    ctl.keys.setBindings(bind(['y'], () => {}));
+    const attachments = ctl.keys.trackAttachments();
+
+    // act
+    ctl.keys.setBindings(bind(['y'], () => {}));
+
+    // assert
+    expect(attachments.data).toEqual([]);
+  });
+
+  test('changed keys - re-attaches window listener', () => {
+    // arrange
+    const ctl = createNull();
+    ctl.keys.setBindings(bind(['y'], () => {}));
+    const attachments = ctl.keys.trackAttachments();
+
+    // act
+    ctl.keys.setBindings(bind(['y', 'z'], () => {}));
+
+    // assert
+    expect(attachments.data).toHaveLength(1);
+    expect(attachments.data[0]).toContain('z');
+  });
+
   test('same keys - sequence in progress runs the new action', async () => {
     // arrange
     const ctl = createNull();

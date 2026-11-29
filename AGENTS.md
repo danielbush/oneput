@@ -14,7 +14,7 @@ This is a pnpm workspace.
 - packages/jsed
   - an editor that lets you edit html using oneput
 - packages/signals
-  - `effect` for TC39 signals (`src/index.ts`); test helpers (`src/test/index.ts`)
+  - `effect` and `subscribe` for TC39 signals (`src/index.ts`); test helpers (`src/test/index.ts`)
 - packages/oneput-native-container (deprecated)
   
 There are applications which are used mostly to demo the code in packages/.

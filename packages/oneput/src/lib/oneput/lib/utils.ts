@@ -1,5 +1,6 @@
 import type { Attachment } from 'svelte/attachments';
 import { mount, type Component } from 'svelte';
+import { currentValue } from './pull.js';
 import type { FChildParams, FlexParams, MenuItemAny } from '../types.js';
 
 /**
@@ -72,7 +73,8 @@ export function walk(
 /**
  * Used by menu controller to determine if the menu item is focusable.
  *
- * Handles ignored and disabled attribute for buttons/form controls.
+ * Handles ignored and disabled attribute for buttons/form controls. If
+ * `disabled` is a `Pull`, it uses the current value.
  *
  * For convenience, you can pass undefined - helps with indexed optional chained
  * access to a menu item.
@@ -81,7 +83,7 @@ export function isFocusable(item?: MenuItemAny) {
   if (!item) {
     return false;
   }
-  return !item.ignored && !('disabled' in (item.attr ?? {}) && item.attr?.disabled);
+  return !item.ignored && !currentValue(item.attr?.disabled);
 }
 
 export function mountSvelte<P extends Record<string, unknown>>(

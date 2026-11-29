@@ -43,7 +43,7 @@ export const exceptions = [
   {
     path: "packages/oneput/src/lib/oneput/shared/components/FChild.svelte",
     kind: "@html",
-    source: "{@html checkedRichContent(props.htmlContent)}",
+    source: "{@html checkedRichContent(htmlContent)}",
     reason:
       "SafeHtml provenance and div context checked before Svelte insertion.",
   },

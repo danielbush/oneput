@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Controller, type MenuItem } from '@oneput/oneput';
+import { Controller, currentValue, type MenuItem } from '@oneput/oneput';
 import { appObjectActor } from '@oneput/oneput/shared/declarative/appObjectActor.js';
 import { swapInputElement, waitForState } from '@oneput/oneput/shared/test/index.js';
 import type { FChildParams } from '@oneput/oneput';
@@ -75,7 +75,7 @@ function childById(node: unknown, id: string): FChildParams | undefined {
 
 /** The text of the key hint that row `id` shows. */
 function hint(ctl: Controller, id: string) {
-  const html = childById(row(ctl, id), `${id}-binding-hint`)?.htmlContent;
+  const html = currentValue(childById(row(ctl, id), `${id}-binding-hint`)?.htmlContent);
   return html ? safeHtmlText(html) : undefined;
 }
 

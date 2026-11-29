@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { Controller } from '../../../controllers/controller.js';
 import { hflex } from '../../../lib/builder.js';
 import { walk } from '../../../lib/utils.js';
+import { currentValue } from '../../../lib/pull.js';
 import type { FChildParams, FlexParams } from '../../../types.js';
 import { StandardLayout, type StandardLayoutParams } from './StandardLayout.js';
 
@@ -185,7 +186,7 @@ describe('menuTitle', () => {
     let found: string | undefined;
     walk(layout.menuUI.layoutHeader as FlexParams, (child) => {
       if (child.type === 'fchild' && child.classes?.includes('oneput__menu-item-header')) {
-        found = (child as FChildParams).textContent;
+        found = currentValue((child as FChildParams).textContent);
       }
     });
     return found;

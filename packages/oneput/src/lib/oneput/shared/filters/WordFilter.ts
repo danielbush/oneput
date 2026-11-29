@@ -1,4 +1,5 @@
 import { safeHtmlText } from '@oneput/safe-html';
+import { currentValue, isPull } from '../../lib/pull.js';
 import { walk } from '../../lib/utils.js';
 import type { FChildParams, MenuItemAny, MenuItemsFilterFn } from '../../types.js';
 
@@ -39,6 +40,9 @@ function getHaystack(menuItems: MenuItemAny[]): HaystackInfo {
  *
  * It highlights the matched prefixes in `textContent` children by setting
  * `textSegments`, with the prefix in `b`. The text is never parsed as HTML.
+ *
+ * For a `Pull`, it searches the current value and does not highlight it. A
+ * highlight is a copy of the text, so it would hide later values.
  */
 export class WordFilter {
   static create() {
@@ -77,19 +81,19 @@ export class WordFilter {
       for (const word of words) {
         let wordMatchesSomething = false;
         for (const child of menuItemData.children) {
-          if (child.htmlContent) {
+          const htmlContent = currentValue(child.htmlContent);
+          const textContent = currentValue(child.textContent);
+          if (htmlContent) {
             // For a given menu item and a given word, try to match on non-svg html...
-            const matches = safeHtmlText(child.htmlContent)
-              .toLowerCase()
-              .includes(word.toLowerCase());
+            const matches = safeHtmlText(htmlContent).toLowerCase().includes(word.toLowerCase());
             if (matches) {
               wordMatchesSomething = true;
               break;
             }
-          } else if (child.textContent) {
+          } else if (textContent) {
             // For a given menu item and a given word, try to match on text...
             if (!tokenInfo[child.id]) {
-              const tokens = child.textContent.split(/\b/);
+              const tokens = textContent.split(/\b/);
               tokenInfo[child.id] = { tokens, derived: Array(tokens.length).fill(null) };
             }
             let matches = false;
@@ -106,9 +110,11 @@ export class WordFilter {
             if (matches) {
               wordMatchesSomething = true;
               // This now sits on the menu item and could become stale very quickly showing unwanted highlight.
-              child.textSegments = tinfo.tokens.flatMap(
-                (text, index) => tinfo.derived[index] || [{ text }]
-              );
+              if (!isPull(child.textContent)) {
+                child.textSegments = tinfo.tokens.flatMap(
+                  (text, index) => tinfo.derived[index] || [{ text }]
+                );
+              }
               break;
             }
           }

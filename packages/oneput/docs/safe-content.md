@@ -118,6 +118,10 @@ every update. `checkElement(params)` returns the checked `tag`, `attr` and
 When a value changes or is removed, the new checked values
 replace the old attributes and styles.
 
+An `attr` value or `htmlContent` can be a `Pull`. FChild and Flex read the
+`Pull` first. Then they check the value that it gives, on the first render and
+on each update.
+
 Tags must be in an allow-list. Other tags become `div`. This includes
 `script`, `style` and `textarea`; the input component writes its own
 `textarea`. Attributes must be in a common or a per-element allow-list. These

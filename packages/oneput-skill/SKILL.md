@@ -446,6 +446,27 @@ Rules:
   (`oneput__toggle-value`). The widget owns only that right-hand node, so the
   title stays filterable.
 
+### Pull values in `textContent`, `htmlContent` and `attr`
+
+`b.fchild` and `stdMenuItem` take a `Pull` as `textContent`, `htmlContent` or
+one `attr` value. `b.hflex`, `b.vflex` and `menuItem` take one as an `attr`
+value. The element updates without a menu rebuild:
+
+```typescript
+const status = cell("Saved");
+const busy = cell(false);
+
+b.fchild({ tag: "button", textContent: status, attr: { disabled: busy } });
+```
+
+- If the `Pull` has no `subscribe`, call `ctl.pull.notify()` after a change.
+- A rebuild can pass a new `Pull`. The element then follows the new one.
+- Event handlers, such as `onclick`, must be functions, not a `Pull`.
+- The same safety checks apply to each new value.
+- Filters search the current text of a `Pull`, but do not highlight it.
+- In an object literal, do not use `this` in `get` or `subscribe`. Use a
+  closure.
+
 ### Setting menus programmatically
 
 ```typescript

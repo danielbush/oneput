@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { Controller } from '../../../controllers/controller.js';
 import { walk } from '../../../lib/utils.js';
+import { currentValue } from '../../../lib/pull.js';
 import type { FChildParams, MenuItem } from '../../../types.js';
 import { toggleMenuItem } from './toggleMenuItem.js';
 
@@ -22,7 +23,7 @@ function texts(item: MenuItem): string[] {
   const found: string[] = [];
   walk(item, (child) => {
     if (child.type === 'fchild' && (child as FChildParams).textContent) {
-      found.push((child as FChildParams).textContent!);
+      found.push(currentValue((child as FChildParams).textContent!));
     }
   });
   return found;

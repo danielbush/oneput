@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { describe, expect, test } from 'vitest';
 import { fchild, menuItem } from '../../lib/builder.js';
+import { cell } from '../../lib/pull.js';
 import { WordFilter } from '../filters/WordFilter.js';
 import { FuzzyFilter } from '../filters/FuzzyFilter.js';
 import { Controller } from '../../controllers/controller.js';
@@ -38,6 +39,29 @@ describe('text rendering', () => {
 
       // assert
       expect(child.textSegments).toBeUndefined();
+      unmount(component);
+    });
+
+    test(`${Filter.name}: Pull text, no highlight`, () => {
+      // arrange
+      const text = cell('apple');
+      const child = fchild({ textContent: text });
+      const item = menuItem({ children: [child] });
+      const filter = new Filter();
+      const target = document.createElement('div');
+      text.set('banana');
+
+      // act
+      const oldText = filter.filter('apple', [item]);
+      const newText = filter.filter('banana', [item]);
+      const component = mount(FChild, { target, props: child });
+      text.set('cherry');
+      flushSync();
+
+      // assert
+      expect(oldText?.items).toEqual([]);
+      expect(newText?.items).toEqual([item]);
+      expect(target.textContent).toBe('cherry');
       unmount(component);
     });
   }

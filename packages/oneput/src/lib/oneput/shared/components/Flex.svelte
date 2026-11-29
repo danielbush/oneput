@@ -2,7 +2,9 @@
   /**
    * Renders a builder `hflex` or `vflex` and its children. Each element's tag,
    * attributes and styles pass through `checkedElement`, and its attachments
-   * through `checkedAttachments`, before Svelte writes them.
+   * through `checkedAttachments`, before Svelte writes them. `pullReader` reads
+   * each `Pull` in `attr` before `checkedElement`, for the root and for nested
+   * flexes. Each `FChild` reads its own.
    */
   import FChild from './FChild.svelte';
   import { checkedElement, checkedAttachments } from '../../lib/domSafety.js';
@@ -15,6 +17,7 @@
     type MountContext
   } from '../../types.js';
   import { getMountContext } from './mountContext.js';
+  import { pullReader } from './reactivePull.js';
 
   type Props = { class: string } & FlexParams;
   let { class: topLevelClass, ...props }: Props = $props();
@@ -24,6 +27,7 @@
     { node: HTMLElement; onMount?: (node: HTMLElement, ctx: MountContext) => void | (() => void) }
   >;
   const mountContext = getMountContext();
+  const { readElement } = pullReader(mountContext.pull);
   const mounts: Mountables = new Map();
   onMount(() => {
     const unmounts: (() => void)[] = [];
@@ -42,7 +46,7 @@
 </script>
 
 {#snippet flex(params: FlexParams, nested: boolean = false)}
-  {@const checked = checkedElement(params)}
+  {@const checked = checkedElement(readElement(params))}
   {#if defaultVoidElements.has(checked.tag)}
     <svelte:element
       this={checked.tag}

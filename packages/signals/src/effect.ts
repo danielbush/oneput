@@ -25,19 +25,13 @@ const watcher = new Signal.subtle.Watcher(() => {
 });
 
 /**
- * Run `fn` immediately, and again in a microtask after a signal that it reads
- * changes.
+ * Run `fn` immediately, then re-run it in a microtask whenever any signal it
+ * reads changes. `fn` may return a cleanup function (runs before each re-run
+ * and on stop). Returns a `stop` function.
  *
- * - The effect tracks all the signals that `fn` reads. You do not list them.
- * - A synchronous write from `fn` to a signal that it reads does not run `fn`
- *   again.
- *
- * `fn` can return a cleanup function, which runs before the next run and on stop.
- * Returns a function that stops the effect.
- *
- * `subscribe(signal, onChange)` is different: it watches one specified signal,
- * does not call `onChange` at the start, and calls `onChange` after each change,
- * which includes a write that `onChange` makes.
+ * Ignores synchronous writes back to signals `fn` is currently reading.
+ * Use `subscribe(signal, onChange)` instead when you want a plain change
+ * listener on one specific signal (silent on startup, notifies on every write).
  */
 export function effect(fn: () => void | (() => void)): () => void {
   let cleanup: void | (() => void);

@@ -132,54 +132,54 @@ There's 2 reactivity systems we've used at this point:
 - ctl.pull is one notifier() held by `Controller` (public pull = notifier()), with two things added on top:
   - Delivery: OneputController.svelte puts it in MountContext, so each onMount(node, ctx) gets the right instance's channel.
   - A convention:
-    - a row calls ctl.pull.notify() after its own action, which the checkbox defers to a new task;
+    - a row calls `ctl.pull.notify()` after its own action;
     - pull objects subscribe to it and paint again.
-- designed to help you build widgets like checkboxMenuItem .
-- it exists because
-  - (1) A controlled input's deferred paint. This goes away without CONTROLLED_PATTERN.
-    - A checkbox is controlled, so its click is cancelled. After a cancelled click, the browser puts the old tick back. That happens after our code has run, so a paint at click time gets undone. The row therefore waits a moment with setTimeout, then rings ctl.pull. The checkbox then paints, and this time the paint stays. Without CONTROLLED_PATTERN: the browser toggles the box itself and puts nothing back, so there is nothing to wait for.
-  - (2) A repaint after a row's own action when the source cannot notify. This goes away if every source is SUBSCRIBABLE, for example a store.
-    - An example is the BindingsEditor toggle, whose state is a plain let whenIndex. The click changes the variable, but a plain variable cannot tell anyone it changed. So the row rings ctl.pull itself, and the toggle repaints.
-      - COMMENT: maybe we need to convert BindingsEditor to REFRESH_PATTERN
-    - If the source can notify (a store or a cell): the source tells the toggle directly, so the row does not need to ring.
-- "checkboxMenuItem is controlled (CONTROLLED_PATTERN). It paints through a PULL_OBJECT (PullCheckbox), which listens to CTL_PULL and to the source."
-- PULL_OBJECT is fine-grained. It paints one DOM node with no rebuild, which matters for controls whose DOM state can disagree with the model (checked, focus, caret).
-- REACTIVE_PROP (proposal only) is an alternative to PULL_OBJECT that doesn't use CTL_PULL or ONEPUT_NOTIFIER; it avoids writing a PULL_OBJECT (onMount + paint code) for each kind of control, because FChild props would follow the state by themselves.
+- designed to help you build pull-backed widgets like `checkboxMenuItem` (in `source` mode) and `pullToggleMenuItem`.
+- it exists so a row can repaint after its own action when its `Pull` source has no `subscribe` (for example a plain `let` variable):
+  - An example is the BindingsEditor toggle, whose state is a plain `let whenIndex`. The click changes the variable, but a plain variable cannot notify listeners. So the row calls `ctl.pull.notify()`, and the pull object repaints.
+    - COMMENT: maybe we need to convert BindingsEditor to REFRESH_PATTERN
+  - If the source can notify (a store, signal, or cell), the source notifies the pull object directly.
+- "`checkboxMenuItem` is controlled (`CONTROLLED_PATTERN`). In `source` mode it paints `aria-checked` through a `PULL_OBJECT` (`PullCheckbox`), which listens to `CTL_PULL` and to the source. In `checked` mode Svelte writes `aria-checked` directly on each rebuild."
+- PULL_OBJECT is fine-grained. It paints one DOM node with no rebuild.
+- REACTIVE_PROP (proposal only) is an alternative to PULL_OBJECT that doesn't use CTL_PULL or ONEPUT_NOTIFIER; it avoids writing a PULL_OBJECT (`onMount` + paint code) for each kind of control, because FChild props would follow the state by themselves.
 
 ### CONTROLLED_PATTERN / ctl.pull
 
-COMMENT: The checkbox below is controlled, and it also uses a PULL_OBJECT (step 4) to
-update the box. These are two separate ideas; see INPUT_STATE_TERMS.
+COMMENT: The checkbox below is controlled, and in `source` mode it uses a PULL_OBJECT to
+update `aria-checked`. These are two separate ideas; see INPUT_STATE_TERMS.
 
-A controlled input only shows state. It never changes itself, so the input and
+A controlled control only shows state. It never mutates itself, so the DOM and
 the state cannot disagree. The state is the only truth.
 
-To do this, call `preventDefault` on the input's click. The browser then does
-not change the input. Our code writes the state, then sets the input from it.
+`checkboxMenuItem` renders the row `<button>` with `role="checkbox"` and
+`aria-checked`, plus a purely visual indicator (`aria-hidden="true"`). Because
+there is no nested native `<input type="checkbox">`, the browser never toggles
+or reverts the box on its own — no `preventDefault` or deferred `setTimeout`
+paint is needed.
 
-Checkbox example (`checkboxMenuItem`). What one click on the box does:
+Checkbox example (`checkboxMenuItem` in `source` mode). What one click does:
 
-1. The browser starts to toggle the box. `onclick` calls `preventDefault`.
-2. The click goes up to the row. The row reads `source.get()` and calls
+1. The click runs the row's `action`. The row reads `source.get()` and calls
    `action(ctl, !value)`. The app writes its state.
-3. The click ends. Because it was cancelled, the browser puts back the old
-   value.
-4. In a new task, the row calls `ctl.pull.notify()`. `PullCheckbox` sets
-   `input.checked = source.get()`.
+2. The row calls `ctl.pull.notify()` synchronously. `PullCheckbox` sets
+   `aria-checked` on the row `<button>` from `source.get()`.
+
+In `checked` mode (snapshot-driven), Svelte writes `aria-checked` directly on
+each menu rebuild; no `PullCheckbox` or `ctl.pull.notify()` is used.
 
 Parts:
 
 - `checkboxMenuItem`
   - returns `MenuItem` built with `stdMenuItem` that is a row description (plain data)
-  - it runs again each time menu() runs, which is on every invalidate.
+  - it runs again each time `menu()` runs, which is on every invalidate.
   - In this case, we've created one and shared it; but the consumer could create their own using the language of oneput
-- `PullCheckbox` - An object attached to the real `<input>`
+- `PullCheckbox` - An object attached to the row `<button role="checkbox">` (in `source` mode)
   - one per DOM node, lives as long as the node does (up to a svelte destroy)
-  - stores the node and the pull source - source.get
-  - subscribes to source.subscribe (if present) and to ctl.pull
-  - it is the only code that writes checked.
+  - stores the node and the pull source - `source.get`
+  - subscribes to `source.subscribe` (if present) and to `ctl.pull`
+  - it is the only code that writes `aria-checked` in `source` mode.
     - COMMENT: important link to CONTROLLED_PATTERN
-  - created by `onMount` that `checkboxMenuItem` supplies (FChild (Svelte) calls it when the node mounts)
+  - created by `onMount` that `checkboxMenuItem` supplies when the row mounts
     - COMMENT: svelte only does this once per node even though there are multiple invalidations because the id stays the same
 - `Pull`
   - pull source; it is HOW the row reads the state `({ get, subscribe? })`.
@@ -221,8 +221,9 @@ Oneput instance, so two instances on a page do not update each other.
 
 Rows:
 
-- `checkboxMenuItem` — `PullCheckbox` owns the `checked` property. The box is
-  also controlled (CONTROLLED_PATTERN).
+- `checkboxMenuItem` — in `source` mode, `PullCheckbox` owns `aria-checked` on
+  the row `<button role="checkbox">`; in `checked` mode, Svelte writes
+  `aria-checked` on each rebuild. Both modes are controlled (`CONTROLLED_PATTERN`).
 - `pullToggleMenuItem` — `PullToggleValue` owns an fchild on the right that
   shows the value. The title stays the label, so the row still filters.
 - `toggleMenuItem` — not a pull object. It is snapshot-based, for callers that
@@ -257,9 +258,8 @@ What it changes, compared with PULL_OBJECT:
 
 What it does not change:
 
-- The checkbox is still controlled and ONE_WAY. It still needs
-  `preventDefault` and a deferred re-read (CONTROLLED_PATTERN). REACTIVE_PROPS
-  only changes how the DOM is updated.
+- The checkbox is still controlled and ONE_WAY. REACTIVE_PROPS only changes how
+  the DOM is updated.
 - A plain `{ get }` source has no `subscribe`, so something must still say
   "read again" after a click. That could still be `ctl.pull`, used inside
   `FChild`.

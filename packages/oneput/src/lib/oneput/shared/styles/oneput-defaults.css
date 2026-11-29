@@ -664,6 +664,35 @@
     margin: 7.5px 0;
   }
 
+  /* Visual checkbox indicator inside a `role="checkbox"` row. */
+  .oneput__checkbox-indicator {
+    display: grid;
+    flex: 0 0 var(--oneput-std-width);
+    place-items: center;
+  }
+
+  .oneput__checkbox-indicator::before,
+  .oneput__checkbox-indicator::after {
+    grid-area: 1 / 1;
+  }
+
+  .oneput__checkbox-indicator::before {
+    content: '';
+    width: 1rem;
+    height: 1rem;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+  }
+
+  [aria-checked='true'] .oneput__checkbox-indicator::after {
+    content: '';
+    width: 0.3rem;
+    height: 0.6rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+
   /* #endregion */
 
   /* #region icons and icon-buttons */

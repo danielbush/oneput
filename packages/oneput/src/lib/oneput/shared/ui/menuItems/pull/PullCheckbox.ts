@@ -2,10 +2,10 @@ import type { Notifier, Pull } from '../../../../lib/pull.js';
 import type { MountContext } from '../../../../types.js';
 
 /**
- * Keeps the `checked` property of an input in step with a pull source.
+ * Keeps `aria-checked` of a `checkbox` row in step with a pull source.
  *
- * The widget writes the DOM property, not the Svelte `checked` attribute, so a
- * menu rebuild cannot put a stale tick back.
+ * The menu item does not set `aria-checked`, so a menu rebuild cannot put a
+ * stale value back.
  *
  * It paints on mount, when `source` notifies, and when the instance's `pull`
  * notifier fires. The row never holds the widget: a rebuilt row is a new
@@ -13,16 +13,16 @@ import type { MountContext } from '../../../../types.js';
  * reaches it through `ctl.pull`.
  */
 export class PullCheckbox {
-  /** `onMount` handler for the input. The cleanup it returns unsubscribes. */
+  /** `onMount` handler for the row. The cleanup it returns unsubscribes. */
   static onMount(source: Pull<boolean>) {
     return (node: HTMLElement, ctx: MountContext) =>
-      new PullCheckbox(node as HTMLInputElement, source, ctx.pull).destroy;
+      new PullCheckbox(node, source, ctx.pull).destroy;
   }
 
   private unsubscribes: (() => void)[] = [];
 
   constructor(
-    private input: HTMLInputElement,
+    private row: HTMLElement,
     private source: Pull<boolean>,
     pull: Notifier
   ) {
@@ -33,7 +33,7 @@ export class PullCheckbox {
   }
 
   paint = () => {
-    this.input.checked = this.source.get();
+    this.row.setAttribute('aria-checked', String(this.source.get()));
   };
 
   destroy = () => {

@@ -54,16 +54,17 @@ function mountToggle(item: MenuItem, id: string, ctl: Controller) {
   return mountChild(item, `${id}-value`, 'div', ctl);
 }
 
-/** The checkbox paints in a new task after a click (see checkboxMenuItem). */
-function nextTask() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
-function mountCheckbox(item: MenuItem, id: string, ctl: Controller) {
-  return mountChild(item, `${id}-input`, 'input', ctl) as {
-    node: HTMLInputElement;
-    unmount: () => void;
+/** Mount the checkbox row itself, the way Flex does. */
+function mountCheckbox(item: MenuItem, ctl: Controller) {
+  const node = document.createElement('button');
+  document.body.appendChild(node);
+  const cleanup = item.onMount?.(node, { pull: ctl.pull });
+  const unmount = () => {
+    if (typeof cleanup === 'function') cleanup();
+    node.remove();
   };
+  mounted.push(unmount);
+  return { node, unmount };
 }
 
 describe('pullToggleMenuItem', () => {
@@ -257,13 +258,13 @@ describe('checkboxMenuItem', () => {
     });
 
     // act
-    const { node } = mountCheckbox(item, 'box', ctl);
+    const { node } = mountCheckbox(item, ctl);
 
     // assert
-    expect(node.checked).toBe(true);
+    expect(node.getAttribute('aria-checked')).toBe('true');
   });
 
-  test('click flips the state and repaints', async () => {
+  test('click flips the state and repaints', () => {
     // arrange
     const ctl = createNull();
     const checked = cell(false);
@@ -273,15 +274,14 @@ describe('checkboxMenuItem', () => {
       source: { get: checked.get },
       action: (_, next) => checked.set(next)
     });
-    const { node } = mountCheckbox(item, 'box', ctl);
+    const { node } = mountCheckbox(item, ctl);
 
     // act
     item.action?.(ctl);
-    await nextTask();
 
     // assert
     expect(checked.get()).toBe(true);
-    expect(node.checked).toBe(true);
+    expect(node.getAttribute('aria-checked')).toBe('true');
   });
 
   test('a write elsewhere moves the box when the source notifies', () => {
@@ -294,16 +294,16 @@ describe('checkboxMenuItem', () => {
       source: checked,
       action: (_, next) => checked.set(next)
     });
-    const { node } = mountCheckbox(item, 'box', ctl);
+    const { node } = mountCheckbox(item, ctl);
 
     // act
     checked.set(true);
 
     // assert
-    expect(node.checked).toBe(true);
+    expect(node.getAttribute('aria-checked')).toBe('true');
   });
 
-  test('a rebuilt row paints the widget that is mounted', async () => {
+  test('a rebuilt row paints the widget that is mounted', () => {
     // arrange
     const ctl = createNull();
     const checked = cell(false);
@@ -314,20 +314,19 @@ describe('checkboxMenuItem', () => {
         source: { get: checked.get },
         action: (_, next) => checked.set(next)
       });
-    const { node } = mountCheckbox(build(), 'box', ctl);
+    const { node } = mountCheckbox(build(), ctl);
     // This is the Katex shape: the click invalidates, so the row that gets
     // clicked next is a later build whose widget never mounted.
     const rebuilt = build();
 
     // act
     rebuilt.action?.(ctl);
-    await nextTask();
 
     // assert
-    expect(node.checked).toBe(true);
+    expect(node.getAttribute('aria-checked')).toBe('true');
   });
 
-  test('a rebuilt row does nothing once the host is unmounted', async () => {
+  test('a rebuilt row does nothing once the host is unmounted', () => {
     // arrange
     const ctl = createNull();
     const checked = cell(false);
@@ -338,17 +337,16 @@ describe('checkboxMenuItem', () => {
         source: { get: checked.get },
         action: (_, next) => checked.set(next)
       });
-    const { node, unmount } = mountCheckbox(build(), 'box', ctl);
+    const { node, unmount } = mountCheckbox(build(), ctl);
     const rebuilt = build();
 
     // act
     unmount();
     rebuilt.action?.(ctl);
-    await nextTask();
 
     // assert
     expect(checked.get()).toBe(true);
-    expect(node.checked).toBe(false);
+    expect(node.getAttribute('aria-checked')).toBe('false');
   });
 
   test('unmount stops listening', () => {
@@ -361,17 +359,17 @@ describe('checkboxMenuItem', () => {
       source: checked,
       action: (_, next) => checked.set(next)
     });
-    const { node, unmount } = mountCheckbox(item, 'box', ctl);
+    const { node, unmount } = mountCheckbox(item, ctl);
 
     // act
     unmount();
     checked.set(true);
 
     // assert
-    expect(node.checked).toBe(false);
+    expect(node.getAttribute('aria-checked')).toBe('false');
   });
 
-  test('a click in one instance does not paint another', async () => {
+  test('a click in one instance does not paint another', () => {
     // arrange
     const ctlA = createNull();
     const ctlB = createNull();
@@ -389,59 +387,30 @@ describe('checkboxMenuItem', () => {
       source: { get: () => checkedB },
       action: (_, next) => (checkedB = next)
     });
-    mountCheckbox(itemA, 'box', ctlA);
-    const { node: nodeB } = mountCheckbox(itemB, 'box', ctlB);
+    mountCheckbox(itemA, ctlA);
+    const { node: nodeB } = mountCheckbox(itemB, ctlB);
     // Change B's state without a click on B, so only a paint can show it.
     checkedB = true;
 
     // act
     itemA.action?.(ctlA);
-    await nextTask();
 
     // assert
-    expect(nodeB.checked).toBe(false);
+    expect(nodeB.getAttribute('aria-checked')).toBe('false');
   });
 });
 
 describe('checkboxMenuItem with checked', () => {
-  test.each([true, false])('checked: %s - box state', (checked) => {
+  test.each([true, false])('checked: %s - row state', (checked) => {
     // arrange
-    const item = checkboxMenuItem({
-      id: 'box',
-      textContent: 'Display mode',
-      checked,
-      action: () => {}
-    });
+    const params = { id: 'box', textContent: 'Display mode', action: () => {} };
 
     // act
-    const input = findChild(item, 'box-input');
+    const item = checkboxMenuItem({ ...params, checked });
 
     // assert
-    expect(input.attr?.checked).toBe(checked);
-  });
-
-  test('a click repaints the rebuilt value', async () => {
-    // arrange
-    const ctl = createNull();
-    const build = (checked: boolean) =>
-      checkboxMenuItem({
-        id: 'box',
-        textContent: 'Display mode',
-        checked,
-        action: () => {}
-      });
-    const { node } = mountCheckbox(build(false), 'box', ctl);
-    const rebuilt = findChild(build(true), 'box-input');
-
-    // act
-    build(false).action?.(ctl);
-    // The rebuild writes the attributes; then the browser reverts the box.
-    node.dataset.checked = String(rebuilt.attr?.['data-checked']);
-    node.checked = false;
-    await nextTask();
-
-    // assert
-    expect(node.checked).toBe(true);
+    expect(item.attr?.role).toBe('checkbox');
+    expect(item.attr?.['aria-checked']).toBe(String(checked));
   });
 
   test.each([true, false])('checked: %s - click reports the opposite', (checked) => {

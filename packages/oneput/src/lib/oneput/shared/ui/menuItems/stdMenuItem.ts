@@ -3,7 +3,7 @@ import type { SafeHtml } from '@oneput/safe-html';
 import type { Controller } from '../../../controllers/controller.js';
 import { vflex, type FlexChildBuilder } from '../../../lib/builder.js';
 import { randomId } from '../../../lib/utils.js';
-import type { FlexChildren, MenuItem } from '../../../types.js';
+import type { FlexChildren, MenuItem, MountContext } from '../../../types.js';
 import { bindingToKbdHtml } from '../kbd.js';
 
 /**
@@ -85,7 +85,7 @@ export type StdMenuItemParams<D extends Record<string, unknown> = Record<string,
     htmlContent?: SafeHtml | null;
     textContent?: string;
   };
-  onMount?: (node: HTMLElement) => void | (() => void);
+  onMount?: (node: HTMLElement, ctx: MountContext) => void | (() => void);
   data?: D;
 };
 

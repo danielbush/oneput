@@ -41,7 +41,7 @@ task # see tasks
 - `packages/safe-html`
   - inserts untrusted display HTML with a defined sanitizer policy
 - `packages/signals`
-  - `effect` for TC39 signals, and test helpers in `@oneput/signals/testing`
+  - `effect` for TC39 signals, and test helpers in `@oneput/signals/test`
 
 ## Developing
 

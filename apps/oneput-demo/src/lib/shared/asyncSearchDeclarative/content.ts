@@ -1,6 +1,6 @@
 import { menuItem } from '@oneput/oneput';
 import { readable, rowBuilder, slot } from '@oneput/oneput/shared/declarative/interpreter.js';
-import { Signal } from 'signal-polyfill';
+import { Signal } from '@oneput/signals';
 import type { Online } from '../../common/online.js';
 import { signalSource } from '@oneput/oneput/shared/declarative/signalSource.js';
 import { infoRow, standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';

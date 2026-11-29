@@ -19,9 +19,9 @@
     "@oneput/eliza": "workspace:",
     "@oneput/oneput": "workspace:",
     "@oneput/safe-html": "workspace:*",
+    "@oneput/signals": "workspace:*",
     "lucide": "^1.70.0",
     "neverthrow": "catalog:",
-    "signal-polyfill": "0.2.3",
     "xstate": "^5.0.0"
   },
   "devDependencies": {

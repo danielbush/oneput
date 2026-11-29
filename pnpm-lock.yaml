@@ -176,15 +176,15 @@ importers:
       '@oneput/safe-html':
         specifier: workspace:*
         version: link:../../packages/safe-html
+      '@oneput/signals':
+        specifier: workspace:*
+        version: link:../../packages/signals
       lucide:
         specifier: ^1.70.0
         version: 1.70.0
       neverthrow:
         specifier: 'catalog:'
         version: 8.2.0
-      signal-polyfill:
-        specifier: 0.2.3
-        version: 0.2.3
       xstate:
         specifier: ^5.0.0
         version: 5.33.4
@@ -315,6 +315,9 @@ importers:
       '@oneput/safe-html':
         specifier: workspace:*
         version: link:../safe-html
+      '@oneput/signals':
+        specifier: workspace:*
+        version: link:../signals
       debounce:
         specifier: ^2.2.0
         version: 2.2.0
@@ -388,9 +391,6 @@ importers:
       publint:
         specifier: ^0.3.2
         version: 0.3.17
-      signal-polyfill:
-        specifier: 0.2.3
-        version: 0.2.3
       svelte:
         specifier: 'catalog:'
         version: 5.58.0(@typescript-eslint/types@8.54.0)

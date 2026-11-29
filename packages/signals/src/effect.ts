@@ -37,13 +37,17 @@ export function effect(fn: () => void | (() => void)): () => void {
     cleanup = undefined;
     current?.();
   };
+  let stopped = false;
   const computed = new Signal.Computed(() => {
+    // A flush can still read an effect that an earlier effect stopped.
+    if (stopped) return;
     runCleanup();
     cleanup = fn();
   });
   watcher.watch(computed);
   computed.get();
   return () => {
+    stopped = true;
     watcher.unwatch(computed);
     runCleanup();
   };

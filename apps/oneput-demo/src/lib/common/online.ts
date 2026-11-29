@@ -1,4 +1,4 @@
-import { Signal } from 'signal-polyfill';
+import { Signal } from '@oneput/signals';
 
 type OnlineEvents = {
   readonly onLine: boolean;

@@ -25,6 +25,10 @@ const watcher = new Signal.subtle.Watcher(() => {
 });
 
 /**
+ * Signals (State and Computed) are purely lazy — they never do anything until someone reads them.
+ * effect(fn) is the bridge from signals to the outside world: it runs a side effect (eg updating a DOM node)
+ * immediately and re-runs it automatically whenever any signal it read changes.
+ *
  * Run `fn` immediately, then re-run it in a microtask whenever any signal it
  * reads changes. `fn` may return a cleanup function (runs before each re-run
  * and on stop). Returns a `stop` function.

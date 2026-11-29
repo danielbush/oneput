@@ -154,3 +154,169 @@ describe('bindings-change', () => {
     expect(changes).toHaveLength(1);
   });
 });
+
+describe('window listener', () => {
+  const bind = (bindings: string[], action: () => void = () => {}) => ({
+    TEST: { bindings, description: 'Test', action }
+  });
+
+  test('same keys - sequence in progress runs the new action', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    ctl.keys.setBindings(bind(['y z'], () => void ran.push('first')));
+    await ctl.simulateKey('y');
+
+    // act
+    ctl.keys.setBindings(bind(['y z'], () => void ran.push('second')));
+    await ctl.simulateKey('z');
+
+    // assert
+    expect(ran).toEqual(['second']);
+  });
+
+  test('modal opens - sequence in progress is discarded', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    ctl.keys.setDefaultBindings(bind(['y z'], () => void ran.push('app')));
+    await ctl.simulateKey('y');
+
+    // act
+    ctl.keys.replaceBindings(bind(['y z'], () => void ran.push('modal')));
+    await ctl.simulateKey('z');
+
+    // assert
+    expect(ran).toEqual([]);
+  });
+
+  test('modal closes - sequence in progress is discarded', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    ctl.keys.setDefaultBindings(bind(['y z'], () => void ran.push('app')));
+    const restore = ctl.keys.replaceBindings(bind(['y z'], () => void ran.push('modal')));
+    await ctl.simulateKey('y');
+
+    // act
+    restore();
+    await ctl.simulateKey('z');
+
+    // assert
+    expect(ran).toEqual([]);
+  });
+
+  test('added key', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    ctl.keys.setBindings(bind(['y'], () => void ran.push('run')));
+
+    // act
+    ctl.keys.setBindings(bind(['y', 'z'], () => void ran.push('run')));
+    await ctl.simulateKey('y');
+    await ctl.simulateKey('z');
+
+    // assert
+    expect(ran).toEqual(['run', 'run']);
+  });
+
+  test('removed key', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    ctl.keys.setBindings(bind(['y', 'z'], () => void ran.push('run')));
+
+    // act
+    ctl.keys.setBindings(bind(['y'], () => void ran.push('run')));
+    const removed = await ctl.simulateKey('z');
+    await ctl.simulateKey('y');
+
+    // assert
+    expect(removed.defaultPrevented).toBe(false);
+    expect(ran).toEqual(['run']);
+  });
+
+  test('cleared, then bound again', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    ctl.keys.setDefaultBindings(bind(['y'], () => void ran.push('first')));
+
+    // act
+    ctl.keys.setDefaultBindings({});
+    const cleared = await ctl.simulateKey('y');
+    ctl.keys.setDefaultBindings(bind(['y'], () => void ran.push('second')));
+    await ctl.simulateKey('y');
+
+    // assert
+    expect(cleared.defaultPrevented).toBe(false);
+    expect(ran).toEqual(['second']);
+  });
+
+  test('destroy, then the same keys', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    ctl.keys.setBindings(bind(['y'], () => void ran.push('first')));
+
+    // act
+    ctl.keys.destroy();
+    const destroyed = await ctl.simulateKey('y');
+    ctl.keys.setBindings(bind(['y'], () => void ran.push('second')));
+    await ctl.simulateKey('y');
+
+    // assert
+    expect(destroyed.defaultPrevented).toBe(false);
+    expect(ran).toEqual(['second']);
+  });
+
+  test('modal opened by an earlier action for the same event', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    const modal = {
+      OK: { bindings: ['KeyY'], description: 'OK', action: () => void ran.push('modal') }
+    };
+    ctl.keys.setDefaultBindings({
+      OPEN: {
+        bindings: ['y'],
+        description: 'Open',
+        action: () => {
+          ran.push('open');
+          ctl.keys.replaceBindings(modal);
+        }
+      },
+      OTHER: { bindings: ['KeyY'], description: 'Other', action: () => void ran.push('other') }
+    });
+
+    // act
+    await ctl.simulateKey('y', { code: 'KeyY' });
+
+    // assert
+    expect(ran).toEqual(['open']);
+  });
+
+  test('key removed by an earlier action for the same event', async () => {
+    // arrange
+    const ctl = createNull();
+    const ran: string[] = [];
+    ctl.keys.setDefaultBindings({
+      FIRST: {
+        bindings: ['y'],
+        description: 'First',
+        action: () => {
+          ran.push('first');
+          ctl.keys.setDefaultBindings({});
+        }
+      },
+      SECOND: { bindings: ['KeyY'], description: 'Second', action: () => void ran.push('second') }
+    });
+
+    // act
+    await ctl.simulateKey('y', { code: 'KeyY' });
+
+    // assert
+    expect(ran).toEqual(['first']);
+  });
+});

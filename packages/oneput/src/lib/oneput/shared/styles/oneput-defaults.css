@@ -667,7 +667,10 @@
   /* Visual checkbox indicator inside a `role="checkbox"` row. */
   .oneput__checkbox-indicator {
     display: grid;
-    flex: 0 0 var(--oneput-std-width);
+    flex: 0 0 var(--oneput-icon-width);
+    min-width: var(--oneput-icon-width);
+    min-height: var(--oneput-icon-width);
+    place-content: center;
     place-items: center;
   }
 

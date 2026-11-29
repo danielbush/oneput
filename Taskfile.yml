@@ -23,6 +23,9 @@ includes:
   safe-html:
     taskfile: ./packages/safe-html/Taskfile.yml
     dir: ./packages/safe-html
+  signals:
+    taskfile: ./packages/signals/Taskfile.yml
+    dir: ./packages/signals
 
 tasks:
   default:
@@ -45,6 +48,7 @@ tasks:
     cmds:
       - task: jsed:format
       - task: safe-html:format
+      - task: signals:format
       - task: oneput:format
       - task: oneput-demo:format
       - task: jsed-demo:format
@@ -53,6 +57,7 @@ tasks:
     deps:
       - task: jsed:format:check
       - task: safe-html:format:check
+      - task: signals:format:check
       - task: oneput:format:check
       - task: oneput-demo:format:check
       - task: jsed-demo:format:check
@@ -70,6 +75,7 @@ tasks:
       - task: oneput-demo:check
       - task: jsed:check
       - task: safe-html:check
+      - task: signals:check
       - task: jsed-demo:check
 
   test:
@@ -77,6 +83,7 @@ tasks:
     cmds:
       - task: jsed:test
       - task: safe-html:test
+      - task: signals:test
       - task: oneput:test
       - task: oneput-demo:test
 

@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+tasks:
+  test:
+    desc: Test @oneput/signals
+    cmds:
+      - pnpm run test
+  check:
+    desc: Type-check @oneput/signals
+    cmds:
+      - pnpm run typecheck
+  format:
+    desc: Format @oneput/signals
+    cmds:
+      - pnpm run format
+  format:check:
+    desc: Check @oneput/signals formatting
+    cmds:
+      - pnpm run format:check

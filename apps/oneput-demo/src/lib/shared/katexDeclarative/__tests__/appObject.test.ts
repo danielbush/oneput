@@ -38,9 +38,9 @@ function preview(ctl: Controller) {
   return row(ctl, 'katex-preview')?.children?.[0] as FChildParams | undefined;
 }
 
-/** True when the display mode row's checkbox is checked. */
+/** The `aria-checked` value of the display mode row. */
 function modeChecked(ctl: Controller) {
-  return childById(row(ctl, 'katex-display-mode'), 'katex-display-mode-input')?.attr?.checked;
+  return row(ctl, 'katex-display-mode')?.attr?.['aria-checked'];
 }
 
 function help(ctl: Controller) {
@@ -188,17 +188,17 @@ describe('declarative KaTeX AppObject', () => {
   it('toggles display mode from its row and from $mod+d', async () => {
     // arrange
     const { ctl } = await runKatex();
-    const on = viewShows(ctl, 'display mode on', () => modeChecked(ctl) === true);
+    const on = viewShows(ctl, 'display mode on', () => modeChecked(ctl) === 'true');
     ctl.simulateMenuItemClick('katex-display-mode');
     await on;
-    const off = viewShows(ctl, 'display mode off', () => modeChecked(ctl) === false);
+    const off = viewShows(ctl, 'display mode off', () => modeChecked(ctl) === 'false');
 
     // act
     await ctl.simulateKey('d', mod);
     await off;
 
     // assert
-    expect(modeChecked(ctl)).toBe(false);
+    expect(modeChecked(ctl)).toBe('false');
   });
 
   it('inserts a display formula with $mod+Enter and clears the input', async () => {

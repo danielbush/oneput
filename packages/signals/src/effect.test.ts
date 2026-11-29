@@ -54,4 +54,53 @@ describe("effect", () => {
     expect(seen).toEqual([1]);
     expect(cleanups).toBe(1);
   });
+
+  test("calling stop twice runs cleanup only once", () => {
+    // arrange
+    const count = new Signal.State(1);
+    let cleanups = 0;
+    const stop = effect(() => {
+      count.get();
+      return () => cleanups++;
+    });
+
+    // act
+    stop();
+    stop();
+
+    // assert
+    expect(cleanups).toBe(1);
+  });
+
+  test("one throwing effect does not block other effects in the same flush", async () => {
+    // arrange
+    const count = new Signal.State(0);
+    const seen: number[] = [];
+    const caught: unknown[] = [];
+    const existing = process.listeners("uncaughtException");
+    process.removeAllListeners("uncaughtException");
+    const onUncaught = (err: unknown) => caught.push(err);
+    process.on("uncaughtException", onUncaught);
+    const stopBad = effect(() => {
+      if (count.get() === 1) throw new Error("boom");
+    });
+    const stopGood = effect(() => void seen.push(count.get()));
+
+    try {
+      // act
+      count.set(1);
+      await settle();
+
+      // assert
+      expect(seen).toEqual([0, 1]);
+      expect(caught).toHaveLength(1);
+    } finally {
+      stopBad();
+      stopGood();
+      process.off("uncaughtException", onUncaught);
+      for (const listener of existing) {
+        process.on("uncaughtException", listener);
+      }
+    }
+  });
 });

@@ -9,16 +9,12 @@ import { OneputActionProvider } from '../shared/actions/OneputActionProvider.js'
  *
  * Bindings declare when they apply via `when` ({@link WhenCondition}).
  *
- * Dispatch strategy: all bindings are registered on a single target (window)
- * via one tinykeys call. The listener stays while the layer and its set of key
- * strings are the same, thus a key sequence in progress is kept. A sequence
- * never continues from one layer into another. When the same key string is
- * bound to multiple actions under different `when` conditions, candidates are
- * collected per key. Each handler reads them at dispatch time, and
- * matchesWhen() selects the right one.
- *
- * One event can match two key strings (e.g. "y" and "KeyY"). If the first
- * action sets bindings, the event does no more actions.
+ * Dispatch strategy: all bindings are registered on window via one tinykeys
+ * call. The listener is reused when the active layer and key set haven't
+ * changed (preserving in-progress sequences) and re-attached on layer or key
+ * changes (clearing sequences across modal boundaries). Handlers look up
+ * candidates per key at dispatch time and pick the first matching `when`.
+ * If an action rebinds keys, no further matching chords run for that event.
  *
  * Because the target is window, a binding would also fire while a button has
  * the true (DOM) focus. isNativeActivation() prevents this: unmodified Enter /
@@ -66,11 +62,8 @@ export class KeysController {
   /** The open modals' bindings, innermost last. */
   private modalLayers: { bindings: KeyBindingMap }[] = [];
   private unsubscribe: () => void = () => {};
-  /** The candidates for each registered key string. */
   private candidatesByKey: KeyEventBindings['candidatesByKey'] = new Map();
-  /** The modal layer that the listener serves; undefined is the app layer. */
   private registeredLayer?: { bindings: KeyBindingMap };
-  /** The last event whose action set bindings. */
   private reboundEvent?: KeyboardEvent;
   private keysDisabled = false;
   private attachmentTrackers: Array<(keys: string[]) => void> = [];
@@ -115,7 +108,6 @@ export class KeysController {
           ? match.kb.action?.(this.ctl, { source: 'keyboard', event: evt })
           : this.ctl.app.handleKeyAction(match.actionId, evt, match.kb.action);
       // });
-      // Each registration makes a new map.
       if (this.candidatesByKey !== registered) this.reboundEvent = evt;
       if (handled !== false && (match.kb.preventDefault ?? true)) {
         evt.preventDefault();
@@ -123,7 +115,7 @@ export class KeysController {
     }
   }
 
-  /** Attach a new window listener only if the set of key strings changes. */
+  /** Re-attach the window listener only when the set of key chords changes. */
   private registerKeys(bindings: KeyBindingMap) {
     const next = KeyEventBindings.create(bindings).candidatesByKey;
     const sameKeys =
@@ -210,13 +202,9 @@ export class KeysController {
   private lastEmitted?: string;
 
   /**
-   * Register the innermost modal layer, or the app layer when no modal is
-   * open. New action functions always take effect. The window listener is
-   * attached again when the active layer or its set of key strings changes. A
-   * layer change thus discards a key sequence in progress.
-   * `bindings-change` goes out only when what a user sees changes (see
-   * {@link bindingsKey}): an AppObject sets its bindings again on each
-   * refresh, and a listener that redraws on the event must not loop.
+   * Apply the innermost modal layer, or the app layer if no modal is open.
+   * Re-attaches the window listener on layer or key-set changes, and emits
+   * `bindings-change` only when visible bindings change ({@link bindingsKey}).
    */
   private applyBindings() {
     const layer = this.modalLayers[this.modalLayers.length - 1];

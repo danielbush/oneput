@@ -90,4 +90,33 @@ describe("reach", () => {
     // assert
     expect(listeners).toBe(0);
   });
+
+  test("formats bigint and cyclic values on timeout instead of throwing", async () => {
+    // arrange
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+
+    // act & assert
+    await expect(
+      reach(
+        "count",
+        () => 1n,
+        () => () => {},
+        2n,
+        20,
+      ),
+    ).rejects.toThrow("count never reached 2n (last: 1n)");
+
+    await expect(
+      reach(
+        "cyclic",
+        () => cyclic,
+        () => () => {},
+        () => false,
+        20,
+      ),
+    ).rejects.toThrow(
+      "never reached: cyclic (last: <ref *1> { self: [Circular *1] })",
+    );
+  });
 });

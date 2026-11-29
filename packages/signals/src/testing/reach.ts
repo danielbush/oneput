@@ -1,5 +1,13 @@
 import { effect } from "../effect.js";
-import { isDeepStrictEqual } from "node:util";
+import { inspect, isDeepStrictEqual } from "node:util";
+
+function formatValue(value: unknown): string {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return inspect(value);
+  }
+}
 
 /** The value to wait for, or a test for it. */
 export type Want<T> = T | ((value: T) => boolean);
@@ -38,10 +46,10 @@ export function reach<T>(
     const timer = setTimeout(() => {
       done();
       const wanted =
-        typeof want === "function" ? `: ${name}` : ` ${JSON.stringify(want)}`;
+        typeof want === "function" ? `: ${name}` : ` ${formatValue(want)}`;
       reject(
         new Error(
-          `${typeof want === "function" ? "never reached" : `${name} never reached`}${wanted} (last: ${JSON.stringify(last)})`,
+          `${typeof want === "function" ? "never reached" : `${name} never reached`}${wanted} (last: ${formatValue(last)})`,
         ),
       );
     }, timeoutMs);

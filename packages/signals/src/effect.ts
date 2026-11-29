@@ -9,7 +9,18 @@ const watcher = new Signal.subtle.Watcher(() => {
     pending = false;
     // Re-arm first: an effect that sets a signal must notify the watcher again.
     watcher.watch();
-    for (const signal of watcher.getPending()) signal.get();
+    const errors: unknown[] = [];
+    for (const signal of watcher.getPending()) {
+      try {
+        signal.get();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) {
+      throw new AggregateError(errors, "Multiple effects threw during flush");
+    }
   });
 });
 
@@ -21,14 +32,19 @@ const watcher = new Signal.subtle.Watcher(() => {
  */
 export function effect(fn: () => void | (() => void)): () => void {
   let cleanup: void | (() => void);
+  const runCleanup = () => {
+    const current = cleanup;
+    cleanup = undefined;
+    current?.();
+  };
   const computed = new Signal.Computed(() => {
-    cleanup?.();
+    runCleanup();
     cleanup = fn();
   });
   watcher.watch(computed);
   computed.get();
   return () => {
     watcher.unwatch(computed);
-    cleanup?.();
+    runCleanup();
   };
 }

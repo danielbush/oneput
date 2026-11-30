@@ -379,7 +379,10 @@ export class Readable<T> {
 
 /**
  * Wraps an external reactive source (`get` + `subscribe`) for use in `ViewSources`.
- * The adapter subscribes to it and redraws the view whenever it changes.
+ * The adapter subscribes to it. A change rebuilds the menu only when the menu
+ * reads this source; otherwise it updates only the layout and the input.
+ * Give a new object for a new value: the adapter does not see a change inside
+ * the same object when it updates the layout.
  */
 export function readable<T>(source: ReadableSource<T>): Readable<T> {
   return Readable.mark(source);
@@ -419,6 +422,8 @@ export type ViewContext = {
  * - `menuItem`: row builders referenced via `build` (`default` is used when omitted)
  *
  * Each `slot`/`menu` entry can be either a snapshot function or a {@link readable} source.
+ * Functions and row builders must not read a readable source directly: the adapter
+ * cannot see that read. Refer to the source by name in the view or the row.
  */
 export type ViewSources<
   Snapshot,
@@ -494,12 +499,30 @@ export function activeInputFocus(
   return inputFocus;
 }
 
-export type OneputView<Event extends RowEvent = RowEvent> = {
-  layout: { name: string; create: ViewLayout['create']; params: AppLayoutParams };
-  menu: Menu;
-  settings: ViewSettings;
+/** The parts of a view that can change without a menu rebuild. */
+export type ViewValues = {
+  layout: {
+    name: string;
+    create: ViewLayout['create'];
+    params: AppLayoutParams;
+    /**
+     * The slot and shared param values that `params` comes from, in an order
+     * that is fixed for the view. Compare these to find a change: a layout can
+     * make new functions in `params` each time.
+     */
+    inputs: readonly unknown[];
+  };
   placeholder?: string;
   inputValue?: string;
+};
+
+export type OneputView<Event extends RowEvent = RowEvent> = ViewValues & {
+  menu: Menu;
+  /** The readable sources that the menu list and the row params read. */
+  menuReadables: ReadonlySet<ReadableSource<unknown>>;
+  /** Reads the {@link ViewValues} again for the same snapshot. Does not build rows. */
+  readValues: () => Result<ViewValues, ViewError>;
+  settings: ViewSettings;
   inputFocus?: InputFocus;
   /** Row ID to focus (`menu.focusItem`). */
   focusItem?: string;
@@ -569,27 +592,58 @@ export function renderActiveView<
     return err('Expected only slots that the layout declares');
   }
 
-  const read = (value: unknown): Result<unknown, NameError | ReadError> =>
+  const menuReadables = new Set<ReadableSource<unknown>>();
+
+  /** Reads one value. Adds the readable source that it reads, if any, to `used`. */
+  const read = (
+    value: unknown,
+    used?: Set<ReadableSource<unknown>>
+  ): Result<unknown, NameError | ReadError> =>
     isFrom(value)
-      ? named(slotSources, value.$from as keyof Source & string).andThen((source) =>
-          attempt(() => (isReadable(source) ? source.source.get() : source(snapshot, context)))
-        )
+      ? named(slotSources, value.$from as keyof Source & string).andThen((source) => {
+          if (!isReadable(source)) return attempt(() => source(snapshot, context));
+          used?.add(source.source);
+          return attempt(() => source.source.get());
+        })
       : ok(value);
 
-  const readAll = (record: Record<string, unknown>) =>
+  const readAll = (record: Record<string, unknown>, used?: Set<ReadableSource<unknown>>) =>
     Result.combine(
-      Object.keys(record).map((name) => read(record[name]).map((value) => [name, value] as const))
+      Object.keys(record).map((name) =>
+        read(record[name], used).map((value) => [name, value] as const)
+      )
     ).map((entries) => {
       const values = slotRecord<unknown>();
       for (const [name, value] of entries) values[name] = value;
       return values;
     });
 
+  const readValues = (): Result<ViewValues, ViewError> =>
+    Result.combine([
+      readAll(slots),
+      readAll(params),
+      read(placeholder) as Result<string | undefined, NameError | ReadError>,
+      read(inputValue) as Result<string | undefined, NameError | ReadError>
+    ]).andThen(([slotValues, paramValues, text, value]) =>
+      attempt(() => layout.params(filledOf(slotValues))).map((layoutParams) => ({
+        layout: {
+          name: layoutName,
+          create: layout.create,
+          params: { ...layoutParams, ...(filledOf(paramValues) as SharedParams) },
+          inputs: [...Object.values(slotValues), ...Object.values(paramValues)]
+        },
+        placeholder: text,
+        inputValue: value
+      }))
+    );
+
   let listRows: readonly AnyRow<Event>[] = [];
   if (menu.$from !== undefined) {
-    const list = named(menuSources, menu.$from).andThen((source) =>
-      attempt(() => (isReadable(source) ? source.source.get() : source(snapshot)))
-    );
+    const list = named(menuSources, menu.$from).andThen((source) => {
+      if (!isReadable(source)) return attempt(() => source(snapshot));
+      menuReadables.add(source.source);
+      return attempt(() => source.source.get());
+    });
     if (list.isErr()) return err(list.error);
     listRows = list.value as readonly AnyRow<Event>[];
   }
@@ -603,27 +657,20 @@ export function renderActiveView<
   const renderRow = (row: AnyRow<Event>): Result<MenuItem, ViewError> => {
     const { id, build = defaultRow, send, params = {} } = row;
     const raise = send === undefined ? undefined : () => activate(send);
-    return Result.combine([named(sources.menuItem, build), readAll(params)]).andThen(
+    return Result.combine([named(sources.menuItem, build), readAll(params, menuReadables)]).andThen(
       ([builder, values]) => attempt(() => builder.build({ id, params: values }, raise))
     );
   };
 
   return Result.combine([
     Result.combine([...listRows, ...fixedRows.values()].map(renderRow)),
-    readAll(slots).map(filledOf),
-    readAll(params).map(filledOf) as Result<SharedParams, NameError | ReadError>,
-    read(placeholder) as Result<string | undefined, NameError | ReadError>,
-    read(inputValue) as Result<string | undefined, NameError | ReadError>
-  ]).map(([items, values, shared, text, value]) => ({
-    layout: {
-      name: layoutName,
-      create: layout.create,
-      params: { ...layout.params(values), ...shared }
-    },
+    readValues()
+  ]).map(([items, values]) => ({
+    ...values,
     menu: { id: menuId, focusBehaviour: menu.focusBehaviour, items },
+    menuReadables,
+    readValues,
     settings,
-    placeholder: text,
-    inputValue: value,
     inputFocus: activeInputFocus(snapshot),
     focusItem: menu.focusItem,
     actions,

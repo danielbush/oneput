@@ -67,18 +67,15 @@ describe('declarative async search AppObject', () => {
     ctl.app.run(createAsyncSearchAppObject(ctl, online, SearchService.createNull()));
     await shown;
     const onlineTitle = title(ctl);
-    const offline = waitForState(ctl, 'set-menu-items', {
-      name: 'title "Async Search Example (offline)"',
-      reached: () => title(ctl) === 'Async Search Example (offline)',
-      seen: () => `title "${title(ctl) ?? ''}"`
-    });
 
     // act
     online.simulate(false);
-    await offline;
+    // The signal and the layout update use only microtasks. No menu update follows.
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     // assert
     expect(onlineTitle).toBe('Async Search Example');
+    expect(title(ctl)).toBe('Async Search Example (offline)');
     expect(rowIds(ctl)).toEqual(['instructions']);
     ctl.app.exit();
     ctl._destroy();

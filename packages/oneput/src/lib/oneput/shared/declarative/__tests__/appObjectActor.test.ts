@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { Controller } from '../../../controllers/controller.js';
 import { fchild, hflex } from '../../../lib/builder.js';
-import { cell } from '../../../lib/pull.js';
 import type { AppLayoutParams, UILayout } from '../../../types.js';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
 import { StdMenuItemIds } from '../../ui/menuItems/stdMenuItem.js';
@@ -17,9 +16,17 @@ import {
   sendClick
 } from './notesApp.js';
 import { focusedRow, inputFocused, rowFocused, runFocus, settle } from './focusApp.js';
+import {
+  newStructure,
+  nextTask,
+  oldStructure,
+  runValues,
+  shownStructure,
+  shownValues,
+  type ValuesMenu
+} from './valuesApp.js';
 import { appObjectActor, attachAppObjectActor } from '../appObjectActor.js';
 import {
-  readable,
   slot,
   viewLayout,
   type LayoutSlots,
@@ -216,64 +223,242 @@ test('a view that names another layout shows that layout component', async () =>
   });
 });
 
-type LabelView = ViewDef<{ label: string }, 'rows', never, Rows, Layouts>;
-
-/** An actor with one state whose snapshot never changes. */
-function createStillActor(view: LabelView) {
-  const snapshot = {
-    machine: { getStateNodeById: () => ({ path: [] }) },
-    getMeta: () => ({ root: { view } }),
-    can: () => false
-  };
-  return {
-    start() {},
-    stop() {},
-    send() {},
-    getSnapshot: () => snapshot,
-    subscribe: () => ({ unsubscribe() {} })
-  };
-}
-
-test('a readable source change redraws the view with no new snapshot', async () => {
+test('a readable value change updates the layout and input but not the rows, keys or focus', async () => {
   // arrange
-  const ctl = Controller.createNull({ menuOpen: true });
-  controllers.push(ctl);
-  const label = cell('First label');
-  const rows = cell<readonly { id: string; params: { text: string } }[]>([
-    { id: 'a', params: { text: 'Row A' } }
-  ]);
-  const app = appObjectActor(
-    ctl,
-    createStillActor({
-      layout: 'standard',
-      params: { menuTitle: { $from: 'label' } },
-      menu: { id: 'labels', $from: 'rows' }
-    }),
-    { slot: { label: readable(label) }, menu: { rows: readable(rows) }, menuItem: builders },
-    layouts
-  );
-  const shown = menuShows(ctl, 'Row A');
-  ctl.app.run(app);
-  await shown;
-  const header = () => JSON.stringify(ctl.currentProps.menuUI?.layoutHeader);
-  const retitled = waitForState(ctl, 'set-menu-items', {
-    name: 'title "Second label"',
-    reached: () => header().includes('Second label'),
-    seen: () => (header().includes('First label') ? 'title "First label"' : 'another title')
-  });
+  const { ctl, cells, changeView } = await runValues(controllers);
+  const valuesBefore = shownValues(ctl);
+  changeView();
 
   // act
-  label.set('Second label');
-  await retitled;
-  const rowsAfterTitle = ctl.currentProps.menuItems?.map((item) => item.id);
-  const redrawn = menuShows(ctl, 'Row B');
-  rows.set([{ id: 'b', params: { text: 'Row B' } }]);
-  await redrawn;
+  cells.status.set('Status 2');
+  cells.title.set('Title 2');
+  cells.placeholder.set('Placeholder 2');
+  cells.text.set('Text 2');
+  await nextTask();
 
   // assert
-  expect(rowsAfterTitle).toEqual(['a']);
-  expect(ctl.currentProps.menuItems?.map((item) => item.id)).toEqual(['b']);
-  expect(header()).toContain('Second label');
+  expect(valuesBefore).toEqual({
+    title: 'Title 1',
+    status: 'Status 1',
+    placeholder: 'Placeholder 1',
+    text: 'Text 1'
+  });
+  expect(shownValues(ctl)).toEqual({
+    title: 'Title 2',
+    status: 'Status 2',
+    placeholder: 'Placeholder 2',
+    text: 'Text 2'
+  });
+  expect(shownStructure(ctl)).toEqual(oldStructure);
+});
+
+test('a value change keeps a layout param and placeholder that did not change', async () => {
+  // arrange
+  const { ctl, cells } = await runValues(controllers);
+  ctl.ui.update({ params: { menuTitle: 'Title 9' } });
+  ctl.input.setPlaceholder('Placeholder 9');
+
+  // act
+  cells.text.set('Text 2');
+  await nextTask();
+
+  // assert
+  expect(shownValues(ctl)).toEqual({
+    title: 'Title 9',
+    status: 'Status 1',
+    placeholder: 'Placeholder 9',
+    text: 'Text 2'
+  });
+});
+
+test.each<[string, ValuesMenu, 'row' | 'rows' | 'title', string]>([
+  ['menu list', { $from: 'rows' }, 'rows', 'List 2'],
+  ['row param', { items: [{ id: 'extra', params: { text: { $from: 'row' } } }] }, 'row', 'Row 2'],
+  [
+    'row param that is also the title',
+    { items: [{ id: 'extra', params: { text: { $from: 'title' } } }] },
+    'title',
+    'Title 2'
+  ]
+])('a readable %s change does a full refresh', async (_, menu, source, text) => {
+  // arrange
+  const { ctl, cells, listRow, changeView } = await runValues(controllers, menu);
+  changeView();
+
+  // act
+  if (source === 'rows') cells.rows.set([listRow(text)]);
+  else cells[source].set(text);
+  await nextTask();
+
+  // assert
+  expect(JSON.stringify(ctl.currentProps.menuItems)).toContain(text);
+  expect(shownStructure(ctl)).toEqual(newStructure);
+});
+
+test('a readable param of a listed row does a full refresh', async () => {
+  // arrange
+  const { ctl, cells, changeView } = await runValues(controllers, { $from: 'rows' });
+  cells.rows.set([{ id: 'listed', params: { text: { $from: 'row' } } }]);
+  await nextTask();
+  changeView();
+
+  // act
+  cells.row.set('Row 2');
+  await nextTask();
+
+  // assert
+  expect(JSON.stringify(ctl.currentProps.menuItems)).toContain('Row 2');
+  expect(shownStructure(ctl)).toEqual(newStructure);
+});
+
+test('the same snapshot does no refresh and a new one does a full refresh', async () => {
+  // arrange
+  const { ctl, actor, changeView } = await runValues(controllers);
+  changeView();
+
+  // act
+  actor.notifySame();
+  await nextTask();
+  const afterSame = shownStructure(ctl);
+  actor.notifyNew();
+  await nextTask();
+
+  // assert
+  expect(afterSame).toEqual(oldStructure);
+  expect(shownStructure(ctl)).toEqual(newStructure);
+});
+
+test('a value change and then a new snapshot in the same turn do a full refresh', async () => {
+  // arrange
+  const { ctl, actor, cells, changeView } = await runValues(controllers);
+  changeView();
+
+  // act
+  cells.title.set('Title 2');
+  actor.notifyNew();
+  await nextTask();
+
+  // assert
+  expect(shownValues(ctl).title).toBe('Title 2');
+  expect(shownStructure(ctl)).toEqual(newStructure);
+});
+
+test.each(['layout first', 'menu first'])(
+  'layout and menu readables in the same turn change together, %s',
+  async (order) => {
+    // arrange
+    const { ctl, cells, listRow } = await runValues(controllers, { $from: 'rows' });
+    const changes = [
+      () => cells.title.set('Title 2'),
+      // No builder has this name, thus the full refresh fails.
+      () => cells.rows.set([{ id: 'listed', build: 'missing' as never, params: { text: '' } }])
+    ];
+    if (order === 'menu first') changes.reverse();
+
+    // act
+    for (const change of changes) change();
+    await nextTask();
+    const notified = JSON.stringify(ctl.currentProps.injectUI);
+    const titleAfterError = shownValues(ctl).title;
+    const rowsAfterError = JSON.stringify(ctl.currentProps.menuItems);
+    cells.rows.set([listRow('List 2')]);
+    await nextTask();
+
+    // assert
+    expect(notified).toContain('Expected a source for each name');
+    expect(titleAfterError).toBe('Title 1');
+    expect(rowsAfterError).toContain('List 1');
+    expect(shownValues(ctl).title).toBe('Title 2');
+    expect(JSON.stringify(ctl.currentProps.menuItems)).toContain('List 2');
+  }
+);
+
+test('a change to another value keeps the draft input text', async () => {
+  // arrange
+  const { ctl, cells } = await runValues(controllers);
+  await ctl.input.typeText(' draft');
+  const draft = ctl.input.getInputValue();
+
+  // act
+  cells.title.set('Title 2');
+  await nextTask();
+
+  // assert
+  expect(draft).toContain('draft');
+  expect(shownValues(ctl)).toMatchObject({ title: 'Title 2', text: draft });
+});
+
+test('a value change that lets the machine take the send event enables Send', async () => {
+  // arrange
+  const { ctl, state, cells } = await runValues(controllers);
+  const disabledBefore = sendButton(ctl).attr?.disabled;
+  state.canSave = true;
+
+  // act
+  cells.text.set('Text 2');
+  await nextTask();
+
+  // assert
+  expect(disabledBefore).toBe(true);
+  expect(sendButton(ctl).attr?.disabled).toBeFalsy();
+});
+
+test('a source that throws in a value update notifies, keeps the view, and can recover', async () => {
+  // arrange
+  const { ctl, cells, changeView } = await runValues(controllers);
+  const valuesBefore = shownValues(ctl);
+  changeView();
+
+  // act
+  cells.status.set('broken');
+  cells.title.set('Title 2');
+  await nextTask();
+  const notified = JSON.stringify(ctl.currentProps.injectUI);
+  const valuesAfterError = shownValues(ctl);
+  cells.status.set('Status 2');
+  await nextTask();
+
+  // assert
+  expect(notified).toContain('Expected each source to read without an error');
+  expect(valuesAfterError).toEqual(valuesBefore);
+  expect(shownValues(ctl)).toEqual({ ...valuesBefore, title: 'Title 2', status: 'Status 2' });
+  expect(shownStructure(ctl)).toEqual(oldStructure);
+});
+
+test('after a full refresh fails, a value change does a full refresh', async () => {
+  // arrange
+  const { ctl, actor, cells, changeView } = await runValues(controllers);
+  changeView();
+  cells.status.set('broken');
+  actor.notifyNew();
+  await nextTask();
+  const afterError = shownStructure(ctl);
+
+  // act
+  cells.status.set('Status 2');
+  await nextTask();
+
+  // assert
+  expect(afterError).toEqual(oldStructure);
+  expect(shownValues(ctl).status).toBe('Status 2');
+  expect(shownStructure(ctl)).toEqual(newStructure);
+});
+
+test('a queued value update does not change a child, and resume shows the value', async () => {
+  // arrange
+  const { ctl, cells } = await runValues(controllers);
+
+  // act
+  cells.placeholder.set('Placeholder 2');
+  ctl.app.run({ onStart: () => ctl.input.setPlaceholder('Child') });
+  await nextTask();
+  const inChild = ctl.input.getPlaceholder();
+  ctl.app.exit();
+  await nextTask();
+
+  // assert
+  expect(inChild).toBe('Child');
+  expect(ctl.input.getPlaceholder()).toBe('Placeholder 2');
 });
 
 test('owned actor reaching done exits the AppObject and passes output to parent onResume', async () => {

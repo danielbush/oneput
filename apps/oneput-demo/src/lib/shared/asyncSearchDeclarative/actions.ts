@@ -1,5 +1,5 @@
 import { assign, fromCallback, sendTo, setup } from 'xstate';
-import type { ViewFor } from '@oneput/oneput/shared/declarative/ViewDef.js';
+import type { ViewFor } from '@oneput/oneput/shared/declarative/model/ViewDef.js';
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
 import { viewLayouts } from '../../common/layout.js';
 import { SearchService, type SearchFailure, type SearchItem } from '../../service/SearchService.js';

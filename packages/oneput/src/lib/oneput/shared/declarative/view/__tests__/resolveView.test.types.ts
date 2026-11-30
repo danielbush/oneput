@@ -1,5 +1,5 @@
 import type { Controller } from '../../../../controllers/controller.js';
-import type { ViewContext } from '../../ViewSources.js';
+import type { ViewContext } from '../../model/ViewSources.js';
 import { resolveView } from '../resolveView.js';
 import { appObjectActor, attachAppObjectActor } from '../../appObjectActor.js';
 import { layouts, builders, noRegistries } from './viewTypes.js';

@@ -1,7 +1,7 @@
 import { Result } from 'neverthrow';
 import type { MenuItem } from '../../../types.js';
-import type { RowBuilders } from '../RowBuilder.js';
-import { defaultRow, type RowEvent } from '../ViewRow.js';
+import type { RowBuilders } from '../model/RowBuilder.js';
+import { defaultRow, type RowEvent } from '../model/ViewRow.js';
 import { attempt } from './attempt.js';
 import type { AnyRow } from './mergeViews.js';
 import type { ViewError } from './ResolvedView.js';

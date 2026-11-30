@@ -1,5 +1,5 @@
-import { live, slot } from '../../Slot.js';
-import { viewLayout } from '../../ViewLayout.js';
+import { live, slot } from '../../model/Slot.js';
+import { viewLayout } from '../../model/ViewLayout.js';
 import { component } from './viewTypes.js';
 
 viewLayout({

@@ -1,8 +1,8 @@
 import { menuItem } from '@oneput/oneput';
 import { OneputAction } from '@oneput/oneput/shared/actions/OneputAction.js';
-import { rowBuilder } from '@oneput/oneput/shared/declarative/RowBuilder.js';
-import { slot } from '@oneput/oneput/shared/declarative/Slot.js';
-import type { ViewContext } from '@oneput/oneput/shared/declarative/ViewSources.js';
+import { rowBuilder } from '@oneput/oneput/shared/declarative/model/RowBuilder.js';
+import { slot } from '@oneput/oneput/shared/declarative/model/Slot.js';
+import type { ViewContext } from '@oneput/oneput/shared/declarative/model/ViewSources.js';
 import { dividerRow, infoRow, standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
 import { checkboxMenuItem } from '@oneput/oneput/shared/ui/menuItems/checkboxMenuItem.js';
 import { stdMenuItem } from '@oneput/oneput/shared/ui/menuItems/stdMenuItem.js';

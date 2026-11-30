@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { cell } from '../../../../lib/pull.js';
-import { readable } from '../../Readable.js';
+import { readable } from '../../model/Readable.js';
 import { gatherReadables } from '../gatherReadables.js';
 import { builders } from './pages.js';
 

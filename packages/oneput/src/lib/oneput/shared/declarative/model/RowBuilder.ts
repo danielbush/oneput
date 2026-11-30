@@ -1,5 +1,5 @@
-import type { MaybePull } from '../../lib/pull.js';
-import type { MenuItem } from '../../types.js';
+import type { MaybePull } from '../../../lib/pull.js';
+import type { MenuItem } from '../../../types.js';
 import type { InheritedName, Live, Slot } from './Slot.js';
 
 type OptionalName<Types> = {

@@ -1,5 +1,5 @@
-import type { Controller } from '../../controllers/controller.js';
-import type { AppLayoutParams, UILayout } from '../../types.js';
+import type { Controller } from '../../../controllers/controller.js';
+import type { AppLayoutParams, UILayout } from '../../../types.js';
 import type { InheritedName, Slot } from './Slot.js';
 
 type SlotMap = Record<string, Slot<unknown>>;

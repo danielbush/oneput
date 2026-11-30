@@ -1,8 +1,8 @@
-import type { ActionBinding } from '../../lib/bindings.js';
-import type { AppLayoutParams, Menu, UIFlags } from '../../types.js';
+import type { ActionBinding } from '../../../lib/bindings.js';
+import type { AppLayoutParams, Menu, UIFlags } from '../../../types.js';
 import type { RowBuilders, RowParams } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
-import type { Fill, Text } from './view/Fill.js';
+import type { Fill, Text } from '../view/Fill.js';
 import type { LayoutSlots, NoLayouts, ViewLayouts } from './ViewLayout.js';
 import type { NoRows, RowEvent, ViewRow } from './ViewRow.js';
 import type { SourceTypes } from './ViewSources.js';

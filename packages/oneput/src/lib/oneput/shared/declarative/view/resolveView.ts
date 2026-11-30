@@ -1,10 +1,10 @@
 import { err, Result } from 'neverthrow';
-import type { RowBuilders, RowParams } from '../RowBuilder.js';
-import type { SharedParams } from '../ViewDef.js';
-import type { LayoutSlots, ViewLayout, ViewLayouts } from '../ViewLayout.js';
-import type { RowEvent } from '../ViewRow.js';
-import type { DeclaredSlots, ViewSnapshot } from '../ViewSnapshot.js';
-import type { ViewContext, ViewSources } from '../ViewSources.js';
+import type { RowBuilders, RowParams } from '../model/RowBuilder.js';
+import type { SharedParams } from '../model/ViewDef.js';
+import type { LayoutSlots, ViewLayout, ViewLayouts } from '../model/ViewLayout.js';
+import type { RowEvent } from '../model/ViewRow.js';
+import type { DeclaredSlots, ViewSnapshot } from '../model/ViewSnapshot.js';
+import type { ViewContext, ViewSources } from '../model/ViewSources.js';
 import { attempt, type ReadError } from './attempt.js';
 import { slotRecord } from './Fill.js';
 import { gatherInputFocus, gatherViews } from './gatherViews.js';

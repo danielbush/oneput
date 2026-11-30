@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Controller } from '@oneput/oneput';
 import { appObjectActor } from '@oneput/oneput/shared/declarative/appObjectActor.js';
-import type { ViewFor } from '@oneput/oneput/shared/declarative/ViewDef.js';
+import type { ViewFor } from '@oneput/oneput/shared/declarative/model/ViewDef.js';
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
 import { standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
 import { Signal } from '@oneput/signals';

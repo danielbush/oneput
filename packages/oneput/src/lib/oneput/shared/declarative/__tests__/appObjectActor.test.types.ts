@@ -1,8 +1,8 @@
 import type { Controller } from '../../../controllers/controller.js';
 import type { AppLayoutParams, UILayout } from '../../../types.js';
 import { appObjectActor, attachAppObjectActor } from '../appObjectActor.js';
-import { slot } from '../Slot.js';
-import { viewLayout } from '../ViewLayout.js';
+import { slot } from '../model/Slot.js';
+import { viewLayout } from '../model/ViewLayout.js';
 import { standardRow } from '../standardRow.js';
 
 declare const ctl: Controller;

@@ -1,11 +1,11 @@
 import type { Controller } from '../../controllers/controller.js';
 import { coalesce } from '../../controllers/helpers/coalesce.js';
 import type { AppActions, AppLayoutParams, AppObject, Menu } from '../../types.js';
-import type { Readable } from './Readable.js';
-import type { RowBuilders, RowParams } from './RowBuilder.js';
-import type { LayoutSlots, ViewLayouts } from './ViewLayout.js';
-import type { DeclaredSlots, ViewSnapshot } from './ViewSnapshot.js';
-import type { ViewContext, ViewSources } from './ViewSources.js';
+import type { Readable } from './model/Readable.js';
+import type { RowBuilders, RowParams } from './model/RowBuilder.js';
+import type { LayoutSlots, ViewLayouts } from './model/ViewLayout.js';
+import type { DeclaredSlots, ViewSnapshot } from './model/ViewSnapshot.js';
+import type { ViewContext, ViewSources } from './model/ViewSources.js';
 import type { ResolvedView } from './view/ResolvedView.js';
 import { gatherReadables } from './view/gatherReadables.js';
 import { gatherInputFocus } from './view/gatherViews.js';

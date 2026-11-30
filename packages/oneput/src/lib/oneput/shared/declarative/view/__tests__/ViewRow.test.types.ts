@@ -1,9 +1,9 @@
 import { menuItem } from '../../../../lib/builder.js';
 import type { MaybePull } from '../../../../lib/pull.js';
-import { live, slot } from '../../Slot.js';
-import { rowBuilder, type RowParams } from '../../RowBuilder.js';
-import type { ViewDef, ViewFor } from '../../ViewDef.js';
-import { readable } from '../../Readable.js';
+import { live, slot } from '../../model/Slot.js';
+import { rowBuilder, type RowParams } from '../../model/RowBuilder.js';
+import type { ViewDef, ViewFor } from '../../model/ViewDef.js';
+import { readable } from '../../model/Readable.js';
 import {
   layouts,
   type Sources,

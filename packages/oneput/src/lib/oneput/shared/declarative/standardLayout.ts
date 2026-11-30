@@ -3,8 +3,8 @@ import {
   type StandardLayoutIcons,
   type StandardLayoutParams
 } from '../ui/layout/StandardLayout.js';
-import { slot } from './Slot.js';
-import { viewLayout } from './ViewLayout.js';
+import { slot } from './model/Slot.js';
+import { viewLayout } from './model/ViewLayout.js';
 
 /**
  * The view layout that shows {@link StandardLayout} with the host's icons.

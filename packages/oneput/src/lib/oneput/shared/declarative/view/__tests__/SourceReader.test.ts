@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { cell } from '../../../../lib/pull.js';
 import type { MenuItem } from '../../../../types.js';
-import { slot } from '../../Slot.js';
-import { rowBuilder } from '../../RowBuilder.js';
-import { viewLayout } from '../../ViewLayout.js';
-import type { ViewRow } from '../../ViewRow.js';
-import type { ViewSources } from '../../ViewSources.js';
-import { readable } from '../../Readable.js';
+import { slot } from '../../model/Slot.js';
+import { rowBuilder } from '../../model/RowBuilder.js';
+import { viewLayout } from '../../model/ViewLayout.js';
+import type { ViewRow } from '../../model/ViewRow.js';
+import type { ViewSources } from '../../model/ViewSources.js';
+import { readable } from '../../model/Readable.js';
 import { resolveView } from '../resolveView.js';
 import { gatherReadables } from '../gatherReadables.js';
 import {

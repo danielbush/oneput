@@ -1,7 +1,7 @@
 import type { Result } from 'neverthrow';
-import type { Pull } from '../../lib/pull.js';
-import { attempt, type ReadError } from './view/attempt.js';
-import { LivePull } from './view/LivePull.js';
+import type { Pull } from '../../../lib/pull.js';
+import { attempt, type ReadError } from '../view/attempt.js';
+import { LivePull } from '../view/LivePull.js';
 
 /** Reactive external source (`get` + `subscribe`), e.g. an adapted signal. */
 export type ReadableSource<T> = Required<Pull<T>>;

@@ -1,6 +1,6 @@
 import type { OptionalUndefined } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
-import type { Fill } from './view/Fill.js';
+import type { Fill } from '../view/Fill.js';
 
 export type RowEvent = { type: string };
 

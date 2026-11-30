@@ -1,5 +1,5 @@
 import type { SafeHtml } from '@oneput/safe-html';
-import type { ViewFor } from '@oneput/oneput/shared/declarative/ViewDef.js';
+import type { ViewFor } from '@oneput/oneput/shared/declarative/model/ViewDef.js';
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
 import { assign, setup } from 'xstate';
 import { viewLayouts } from '../../common/layout.js';

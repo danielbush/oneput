@@ -1,7 +1,7 @@
 import { menuItem } from '@oneput/oneput';
-import { readable } from '@oneput/oneput/shared/declarative/Readable.js';
-import { rowBuilder } from '@oneput/oneput/shared/declarative/RowBuilder.js';
-import { slot } from '@oneput/oneput/shared/declarative/Slot.js';
+import { readable } from '@oneput/oneput/shared/declarative/model/Readable.js';
+import { rowBuilder } from '@oneput/oneput/shared/declarative/model/RowBuilder.js';
+import { slot } from '@oneput/oneput/shared/declarative/model/Slot.js';
 import { Signal } from '@oneput/signals';
 import type { Online } from '../../common/online.js';
 import { signalSource } from '@oneput/oneput/shared/declarative/signalSource.js';

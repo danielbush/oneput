@@ -1,4 +1,4 @@
-import type { InputFocus } from '../ViewDef.js';
+import type { InputFocus } from '../model/ViewDef.js';
 
 type MetaSnapshot<View> = {
   machine: { getStateNodeById(id: string): { path: readonly string[] } };

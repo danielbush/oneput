@@ -4,13 +4,16 @@ How the code meets [NFR.md](./NFR.md): how it is structured, tested and document
 
 ## Structure
 
-- Look for ways to structure each package or app using a deep modules approach; this means pushing low-level implementation details into a subdirectory and keeping the top-level code clean and focused
-  - stand-alone top-level types should be surfaced in the same way
-  - both humans and agents can peruse the top-level code and types without having to descend into the implementation details (unless they need to)
+- Use a deep modules layout: push low-level implementation details into subdirectories and keep top-level surface files clean and focused on major constructs so humans and agents can read the surface without descending into details unless needed.
+- Put one major class, interface, or value object per file at the surface. Collocate small, closely coupled parameter or return types with the construct they serve (for example, `FooOptions` in `Foo.ts`).
+- Name files after their primary construct: use nouns for major classes, types, and value objects; below the deep module line, a file with one main function can use that verb as its filename (for example, `lib/parseToken.ts`). Avoid generic filenames like `utils.ts` or `types.ts`.
+- Work with the structure a package already has: apply this layout to new code, and to existing code only when refactoring.
+- Apply the **class-vs-function test**: use classes when a construct has state, injected dependencies, a lifecycle, or polymorphism (a credible second implementation). Keep pure algorithmic, formatting, or conversion logic as functions — do not wrap a single stateless operation in a class.
 
-## State
+## State & Data
 
 - State has one owner. Don't keep a copy of state another part owns (for example whether the menu is open, which Oneput's MenuController owns); read it from the owner, or receive it with the event that needs it. A copy drifts at exactly the moments the owner handles carefully.
+- Prefer meaningful value objects or data groupings over passing loose primitives when related values share validation, normalization, or derived behavior — let consumers ask the value object instead of duplicating that logic. Do not invent value objects for unrelated values or simple scalars with no shared rules or behavior.
 
 ## Errors
 
@@ -23,22 +26,26 @@ How the code meets [NFR.md](./NFR.md): how it is structured, tested and document
 
 ## Tests
 
-- Use vitest with AAA pattern (// arrange, // act, // assert with blank lines between)
-- for lower-level operations below the deep module line
-  - use describe/test functions for writing most tests
-  - test descriptions should be short and case-based, rather than decriptive sentences; there may be quite a few and reading lots of sentences doesn't help understanding the test in that case
+- Use vitest with the AAA pattern (`// arrange`, `// act`, `// assert` with blank lines between).
+  - `// act` should actually perform the action under test, not just await a timer.
+  - Use `// act & assert` when they cannot be separated (for example `expect(() => f()).toThrow()`), and omit `// arrange` when there is nothing to arrange.
+- Keep tests DAMP: keep each test readable on its own without jumping through layers of helper functions.
+- For lower-level operations below the deep module line:
+  - use `describe`/`test` for writing most tests
+  - keep test descriptions short and case-based rather than descriptive sentences; there may be many cases and long sentences make them harder to scan
   - test edge cases
-- for higher-level operations / orchestrations above the deep module line
+- For higher-level operations / orchestrations above the deep module line:
   - these tests require more arrangement and are harder to understand; keep test count small and focused
-  - use describe/it where it describes the higher level behaviour that we're testing
-  - test for integration rather than all cases so test the most obvious happy and unhappy paths
-  - Ask what the most important tests are before writing
-- for all tests
-  - Use nullables and narrow sociable unit tests as described by the `nullables-architecture` skill
-  - Never ever use mocks
-  - Use `.createNull()` dependencies, configurable responses, behavior simulation, and tracked outputs instead of patched methods or fake interaction checks
-  - Never test interactions, call counts, or spy-based expectations; prefer state-based assertions and tracked outputs
-  - Never write production code to accommodate tests; instead use configurable responses and embedded stubs, even when that means configuring a queue of return values in a nullable dependency
+  - use `describe`/`it` to describe the higher-level behavior under test
+  - test for integration rather than every case: cover the key happy and unhappy paths
+  - ask what the most important tests are before writing
+- For all tests:
+  - Use nullables and narrow sociable unit tests as described by the `nullables-architecture` skill.
+  - Never use mocks. Use `.createNull()` dependencies, configurable responses, behavior simulation, and tracked outputs instead of patched methods or fake interaction checks.
+  - Never test interactions, call counts, or spy-based expectations; prefer state-based assertions and tracked outputs.
+  - When a state change is hidden, emit events or use output tracking to assert against rather than indirect back-door mutations or arbitrary timer waits.
+  - **No arbitrary `setTimeout(0)` or settle waits** in tests — wait on an explicit event, state condition (`waitForState` / `reach`), or tracked output instead.
+  - Never write production code to accommodate tests; instead use configurable responses and embedded stubs, even when that means configuring a queue of return values in a nullable dependency.
 
 ## Documentation
 

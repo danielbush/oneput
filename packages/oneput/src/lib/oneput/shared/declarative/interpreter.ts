@@ -379,10 +379,10 @@ export class Readable<T> {
 
 /**
  * Wraps an external reactive source (`get` + `subscribe`) for use in `ViewSources`.
- * The adapter subscribes to it. A change rebuilds the menu only when the menu
- * reads this source; otherwise it updates only the layout and the input.
- * Give a new object for a new value: the adapter does not see a change inside
- * the same object when it updates the layout.
+ * The adapter subscribes to it and rebuilds the menu only when the menu list or a
+ * row param reads it; otherwise it updates only the layout and input. Return a new
+ * object when a value changes—layout updates compare values with `Object.is` and
+ * ignore in-place mutations.
  */
 export function readable<T>(source: ReadableSource<T>): Readable<T> {
   return Readable.mark(source);
@@ -422,8 +422,8 @@ export type ViewContext = {
  * - `menuItem`: row builders referenced via `build` (`default` is used when omitted)
  *
  * Each `slot`/`menu` entry can be either a snapshot function or a {@link readable} source.
- * Functions and row builders must not read a readable source directly: the adapter
- * cannot see that read. Refer to the source by name in the view or the row.
+ * Source functions and row builders must not read a readable source directly, because
+ * the adapter cannot track that read; reference the source by `$from` in the view or row.
  */
 export type ViewSources<
   Snapshot,
@@ -506,9 +506,9 @@ export type ViewValues = {
     create: ViewLayout['create'];
     params: AppLayoutParams;
     /**
-     * The slot and shared param values that `params` comes from, in an order
-     * that is fixed for the view. Compare these to find a change: a layout can
-     * make new functions in `params` each time.
+     * Resolved slot and shared param values used to build `params`, in fixed
+     * order for this view. Compare these instead of `params`, because
+     * `layout.params()` may create new callback functions on each call.
      */
     inputs: readonly unknown[];
   };
@@ -518,9 +518,9 @@ export type ViewValues = {
 
 export type OneputView<Event extends RowEvent = RowEvent> = ViewValues & {
   menu: Menu;
-  /** The readable sources that the menu list and the row params read. */
+  /** Readable sources read by the menu list or row params. */
   menuReadables: ReadonlySet<ReadableSource<unknown>>;
-  /** Reads the {@link ViewValues} again for the same snapshot. Does not build rows. */
+  /** Re-reads {@link ViewValues} for the same snapshot without rebuilding rows. */
   readValues: () => Result<ViewValues, ViewError>;
   settings: ViewSettings;
   inputFocus?: InputFocus;
@@ -594,7 +594,6 @@ export function renderActiveView<
 
   const menuReadables = new Set<ReadableSource<unknown>>();
 
-  /** Reads one value. Adds the readable source that it reads, if any, to `used`. */
   const read = (
     value: unknown,
     used?: Set<ReadableSource<unknown>>

@@ -1,7 +1,7 @@
 /**
- * The values app: a test fixture that shows which kind of refresh ran. Its
- * metadata can change with no new snapshot. Only a full refresh reads the
- * metadata again, thus only that shows the new rows, keys and menu focus.
+ * Test fixture that distinguishes value-only updates from full refreshes.
+ * Tests can mutate `meta.view` without emitting a new snapshot; only a full
+ * refresh re-reads metadata and picks up the new rows, key bindings, and focus.
  */
 import { Controller } from '../../../controllers/controller.js';
 import { cell } from '../../../lib/pull.js';
@@ -52,12 +52,12 @@ const viewOf = (name: 'old' | 'new', menu: ValuesMenu): ValuesView => ({
   }
 });
 
-/** Let all the queued refreshes run: they use only microtasks. */
+/** Wait a macrotask so all microtask-queued refreshes finish. */
 export function nextTask() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
-/** Run the app. `menu` adds to its menu. */
+/** Start the values app, merging optional `menu` config into its view. */
 export async function runValues(controllers: Controller[], menu: ValuesMenu = {}) {
   const ctl = Controller.createNull({ menuOpen: true });
   controllers.push(ctl);
@@ -96,15 +96,13 @@ export async function runValues(controllers: Controller[], menu: ValuesMenu = {}
       listeners.add(onChange);
       return { unsubscribe: () => listeners.delete(onChange) };
     },
-    /** Notify with the same snapshot, as XState does for no target and no assign. */
+    /** Emit without changing the snapshot reference (like a targetless XState transition with no `assign`). */
     notifySame: () => listeners.forEach((listener) => listener()),
-    /** Notify with a new snapshot. */
     notifyNew() {
       current = snapshot();
       listeners.forEach((listener) => listener());
     }
   };
-  /** A source that throws while its text is `'broken'`. */
   const status = {
     ...cells.status,
     get: () => {
@@ -136,14 +134,13 @@ export async function runValues(controllers: Controller[], menu: ValuesMenu = {}
     state,
     cells,
     listRow,
-    /** Change the metadata, with no new snapshot and no notification. */
+    /** Mutate `meta.view` in place without creating a new snapshot or notifying listeners. */
     changeView: () => {
       state.view = viewOf('new', menu);
     }
   };
 }
 
-/** The view that the rows, keys and menu focus come from. */
 export function shownStructure(ctl: Controller) {
   const rows = JSON.stringify(ctl.currentProps.menuItems);
   return {
@@ -156,7 +153,6 @@ export function shownStructure(ctl: Controller) {
 export const oldStructure = { rows: 'old', key: '$mod+o', focus: 'old' };
 export const newStructure = { rows: 'new', key: '$mod+u', focus: 'new' };
 
-/** The title and status that the layout shows, and the input's texts. */
 export function shownValues(ctl: Controller) {
   const layout = JSON.stringify([ctl.currentProps.menuUI?.layoutHeader, ctl.currentProps.outerUI]);
   return {

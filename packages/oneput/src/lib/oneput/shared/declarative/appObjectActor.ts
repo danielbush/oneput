@@ -49,7 +49,6 @@ function rowKey(menu: Menu) {
   return JSON.stringify([menu.id, menu.items.map((item) => item && item.id)]);
 }
 
-/** Set a controlled input only when its text differs from the view's. */
 function applyInputValue(ctl: Controller, { inputValue }: OneputView) {
   if (inputValue !== undefined && inputValue !== ctl.input.getInputValue()) {
     void ctl.input.setInputValue(inputValue);
@@ -117,12 +116,12 @@ function applyFocus(ctl: Controller, view: OneputView, shown: ShownFocus, rowsCh
  *   `EXITED` (unless `done` or `stopped`) and calls `stop()`. When
  *   `status === 'done'`, the AppObject exits with `snapshot.output`. Unhandled
  *   `BACK` calls `ctl.app.exit()` when current and the stack can go back.
- * - Rendering: a new snapshot does a full refresh. A {@link Readable} source
- *   does one only when the menu list or a row param reads it. Any other
- *   readable source updates only the layout params, placeholder and input
- *   text that changed; the menu, actions, keys, settings and focus stay as
- *   they are. If a source throws, the adapter notifies the user and keeps what
- *   is shown.
+ * - Rendering: a new snapshot triggers a full refresh. A {@link Readable}
+ *   source triggers a full refresh only when read by the menu list or a row
+ *   param; otherwise it updates only changed layout params, placeholder, and
+ *   input text, leaving the menu, actions, keys, settings, and focus intact.
+ *   If reading a source throws, the adapter notifies the user and keeps the
+ *   current view.
  * - A full refresh switches the layout component when the view's layout
  *   changes, and uses `sources.menuItem.default` for rows without a named
  *   builder.
@@ -270,12 +269,12 @@ function createAppObjectActor<
   let shownRows: string | undefined;
   let shownFocus: ShownFocus = {};
   /**
-   * The last view shown, and the snapshot and layout inputs that it used.
-   * Undefined before the first refresh after start or resume, and after a full
-   * refresh fails: the next change of any source then does a full refresh.
+   * Last rendered view along with its snapshot and layout inputs. Cleared on
+   * start, resume, and failed full refreshes so the next source change
+   * triggers a full refresh.
    */
   let shown: { view: OneputView<Event>; snapshot: unknown; inputs: readonly unknown[] } | undefined;
-  /** The queued refresh. A full refresh replaces a value update, in either order. */
+  /** Pending refresh kind; a full refresh supersedes a value-only update. */
   let pending: 'none' | 'values' | 'full' = 'none';
   let stopInputFocus = () => {};
   /**
@@ -288,12 +287,10 @@ function createAppObjectActor<
     shown = undefined;
     pending = 'none';
   };
-  /** Ask Oneput for a full refresh, and cancel a queued value update. */
   const requestFull = (onChange: () => void) => {
     pending = 'full';
     onChange();
   };
-  /** The view's layout params, with its send control. */
   const paramsOf = ({ layout, inputSend }: OneputView<Event>): AppLayoutParams => {
     if (inputSend === undefined) return layout.params;
     const { send } = inputSend;
@@ -305,20 +302,16 @@ function createAppObjectActor<
       }
     };
   };
-  /**
-   * All that the layout shows: the view's inputs, and whether Send and Back are
-   * available. A guard can read external state, thus Send and Back can change
-   * with no new snapshot.
-   */
+  // Include Send and Back availability: guards may read external state and change without a new snapshot.
   const layoutInputsOf = ({ layout, inputSend }: OneputView<Event>) => [
     ...layout.inputs,
     inputSend !== undefined && actor.getSnapshot().can(inputSend.send),
     ctl.app.canGoBack()
   ];
   /**
-   * Show the layout params, placeholder and input text that changed. Call
-   * `refresh` for a full refresh when there is no shown view or the snapshot is
-   * new, because the active view can then be different.
+   * Apply changed layout params, placeholder, and input text without rebuilding
+   * the menu. Falls back to a full `refresh` if there is no shown view or the
+   * snapshot changed (meaning the active view itself may have changed).
    */
   const refreshValues = (refresh: () => void) => {
     if (shown === undefined || shown.snapshot !== actor.getSnapshot()) {
@@ -338,7 +331,7 @@ function createAppObjectActor<
       ctl.ui.setParams(paramsOf(view));
     }
     if (view.placeholder !== previous.view.placeholder) ctl.input.setPlaceholder(view.placeholder);
-    // Another value's change must not replace the user's draft.
+    // Only sync controlled input if its own value changed, so unrelated updates keep the user's draft.
     if (view.inputValue !== previous.view.inputValue) applyInputValue(ctl, view);
   };
   /**
@@ -387,11 +380,10 @@ function createAppObjectActor<
       sendIfCurrent({ type: 'INPUT_CHANGED', value });
     },
     watch: () => [
-      // XState (5.33.4) notifies with the same snapshot object when a transition
-      // changes nothing in it, for example when its action only writes a signal.
-      // Thus identity is enough to skip it. Do not compare only value, context
-      // and status: `spawnChild` keeps all three but changes `children`, and a
-      // source can read `children`.
+      // XState (5.33.4) notifies with the same snapshot reference when a transition
+      // changes nothing in it (e.g. an action that only writes a signal), so identity
+      // comparison skips no-op transitions. Compare the snapshot reference rather than
+      // only value/context/status: `spawnChild` updates `children` without changing those.
       {
         subscribe(onChange) {
           let previous = actor.getSnapshot();
@@ -419,14 +411,13 @@ function createAppObjectActor<
       // keys again, does not send it again. The first refresh reads the keys
       // before Oneput sets this AppObject's actions; their event then redraws.
       { subscribe: (onChange) => ctl.events.on('bindings-change', () => requestFull(onChange)) },
-      // All readable sources, not only those the active view reads, so the set
-      // stays fixed. Only `onChange` asks Oneput for a full refresh.
+      // Subscribe to every readable source so subscriptions stay fixed across view changes;
+      // value-only updates apply directly instead of requesting a full refresh via `onChange`.
       {
         subscribe(onChange) {
           let watching = true;
           const requestValues = coalesce<void, void>({ merge: () => {} }, async () => {
-            // Oneput can stop this watch, or a full refresh can replace this
-            // update, before it runs.
+            // Skip if this watch stopped or a full refresh superseded this update before it ran.
             if (!watching || pending !== 'values') return;
             pending = 'none';
             refreshValues(() => requestFull(onChange));

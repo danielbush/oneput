@@ -16,7 +16,7 @@ afterEach(() => {
   controllers.length = 0;
 });
 
-/** Let all the queued refreshes run: they use only microtasks. */
+/** Wait a macrotask so all microtask-queued refreshes finish. */
 function nextTask() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
@@ -24,8 +24,8 @@ function nextTask() {
 type Event = { type: 'WRITE' } | { type: 'MOVE' } | { type: 'COUNT' };
 
 /**
- * Run a parallel XState machine with a nested region. WRITE writes a signal
- * that is not a readable source, thus a row shows it only after a full refresh.
+ * Run a parallel XState machine with a nested region. `WRITE` updates an
+ * untracked signal, so the row only reflects it after a full refresh.
  */
 async function runMachine() {
   const ctl = Controller.createNull({ menuOpen: true });

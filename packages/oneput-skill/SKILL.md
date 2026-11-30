@@ -446,11 +446,12 @@ Rules:
   (`oneput__toggle-value`). The widget owns only that right-hand node, so the
   title stays filterable.
 
-### Pull values in `textContent`, `htmlContent` and `attr`
+### Pull values in `textContent`, `htmlContent`, and `attr`
 
-`b.fchild` and `stdMenuItem` take a `Pull` as `textContent`, `htmlContent` or
-one `attr` value. `b.hflex`, `b.vflex` and `menuItem` take one as an `attr`
-value. The element updates without a menu rebuild:
+`b.fchild` and `stdMenuItem` accept a `Pull` for `textContent`, `htmlContent`, or
+any individual attribute inside `attr`. `b.hflex`, `b.vflex`, and `menuItem`
+accept a `Pull` for any attribute inside `attr`. Elements update in place
+without rebuilding the menu:
 
 ```typescript
 const status = cell("Saved");
@@ -459,13 +460,12 @@ const busy = cell(false);
 b.fchild({ tag: "button", textContent: status, attr: { disabled: busy } });
 ```
 
-- If the `Pull` has no `subscribe`, call `ctl.pull.notify()` after a change.
-- A rebuild can pass a new `Pull`. The element then follows the new one.
-- Event handlers, such as `onclick`, must be functions, not a `Pull`.
-- The same safety checks apply to each new value.
-- Filters search the current text of a `Pull`, but do not highlight it.
-- In an object literal, do not use `this` in `get` or `subscribe`. Use a
-  closure.
+- If the `Pull` has no `subscribe`, call `ctl.pull.notify()` after changing its backing state.
+- Menu rebuilds can swap in a new `Pull` on the same row `id`; the element switches to the new one.
+- Event handlers (`onclick`, etc.) must be plain functions, not `Pull`s.
+- Resolved values still pass through `domSafety` (`checkedElement` / `checkedRichContent`) on every update.
+- Filters search a `Pull`'s current text without highlighting it (so highlights don't mask later updates).
+- Don't use `this` inside an object-literal `Pull`'s `get`/`subscribe` (menu items live in Svelte `$state` proxies); close over local variables instead.
 
 ### Setting menus programmatically
 

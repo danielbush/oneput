@@ -1,6 +1,6 @@
 /**
- * Reads {@link Pull} values for `FChild` and `Flex`, so that Svelte updates
- * the element when a value changes.
+ * Reactive {@link Pull} readers for `FChild` and `Flex`, backed by Svelte 5's
+ * `createSubscriber`.
  */
 import { createSubscriber } from 'svelte/reactivity';
 import type { ElementDescription } from '../../lib/domSafety.js';
@@ -8,29 +8,24 @@ import { currentValue, isPull, type MaybePull, type Notifier, type Pull } from '
 import type { AttrParams } from '../../types.js';
 
 /**
- * Creates the read functions for one component. `notifier` is the `pull` of
- * its mount context.
+ * Creates per-component readers tied to `notifier` (`MountContext.pull`).
  *
- * Call them in a `$derived` or in the template. Reading a `Pull` there also
- * subscribes to the `Pull` (if it has `subscribe`) and to `notifier`. Svelte
- * unsubscribes when the component stops using the `Pull` or unmounts. Static
- * values need no subscription. On the server, nothing is subscribed.
+ * Call inside `$derived` or template expressions: reading a `Pull` subscribes
+ * to `source.subscribe` (if present) and `notifier`, and Svelte automatically
+ * cleans up when the `Pull` is replaced or the component unmounts.
  *
- * These functions do not check that values are safe. Pass the results to
- * `checkedElement` and `checkedRichContent`.
+ * Does not sanitise values — pass results through `checkedElement` / `checkedRichContent`.
  */
 export function pullReader(notifier: Notifier) {
-  // Reuse one subscriber per Pull. Some sources, such as Svelte stores, notify
-  // as soon as you subscribe. Subscribing again on each read would then loop
-  // forever.
+  // Cache one subscriber per Pull so sources that notify immediately on
+  // subscribe (like Svelte stores) don't loop on re-reads.
   const subscribers = new WeakMap<Pull<unknown>, () => void>();
 
   function track(source: Pull<unknown>) {
     let subscribe = subscribers.get(source);
     if (!subscribe) {
       subscribe = createSubscriber((update) => {
-        // Subscribe to the source first. If it throws, there is no notifier
-        // listener to remove.
+        // Subscribe to source first so a throw can't leak a notifier listener.
         const offSource = source.subscribe?.(update);
         const offNotifier = notifier.subscribe(update);
         return () => {
@@ -48,7 +43,7 @@ export function pullReader(notifier: Notifier) {
     return currentValue(value);
   }
 
-  /** Returns the input for `checkedElement`, with each `Pull` in `attr` read. */
+  /** Unwraps any `Pull` values in `attr` before passing to `checkedElement`. */
   function readElement(
     params: Pick<ElementDescription, 'tag' | 'style'> & { attr?: AttrParams }
   ): ElementDescription {

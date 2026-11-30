@@ -204,10 +204,9 @@ export type OneputProps = {
 };
 
 /**
- * Attributes and event handlers of a builder element. An attribute value can
- * be a `Pull`, which updates the attribute without a rebuild. Use a boolean for
- * boolean attributes, such as `disabled`. An event handler is always a
- * function, not a `Pull`.
+ * Attributes and event handlers for a builder element. Individual attribute
+ * values may be a `Pull` (updates without a rebuild); boolean attributes like
+ * `disabled` take booleans. Event handlers must be plain functions.
  */
 export type AttrParams = Record<string, MaybePull<string | boolean> | ((event: Event) => void)>;
 

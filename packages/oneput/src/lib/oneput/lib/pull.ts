@@ -16,31 +16,26 @@
  * - `subscribe` is only needed when a write somewhere else must move this row.
  *   A row that paints again after its own click does not need it.
  *
- * Do not use `this` in an object literal's `get` or `subscribe`. Oneput keeps
- * menu items in Svelte `$state`, so `this` can be a proxy with old values. Use
- * local variables instead. Class instances can use `this`.
+ * Avoid `this` in an object-literal `Pull`'s `get` or `subscribe`: menu items
+ * live in Svelte `$state` proxies, so `this` can read stale values. Close over
+ * local variables instead (class instances are fine).
  */
 export type Pull<T> = {
   get: () => T;
   subscribe?: (onChange: () => void) => () => void;
 };
 
-/** A fixed value, or a {@link Pull} that reads the current value. */
+/** A static value or a {@link Pull} for live updates. */
 export type MaybePull<T> = T | Pull<T>;
 
-/**
- * True if `value` is an object with a `get` function. If it has `subscribe`,
- * that must be a function too. Arrays and functions are never a `Pull`.
- *
- * Check one value at a time, such as `textContent` or one `attr` value.
- */
+/** Type guard for {@link Pull} (plain object with `get` and optional `subscribe` functions). */
 export function isPull<T>(value: MaybePull<T>): value is Pull<T> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const { get, subscribe } = value as Partial<Pull<T>>;
   return typeof get === 'function' && (subscribe === undefined || typeof subscribe === 'function');
 }
 
-/** Returns the current value. Does not subscribe to changes. */
+/** Reads the current value without subscribing. */
 export function currentValue<T>(value: MaybePull<T>): T {
   return isPull(value) ? value.get() : value;
 }

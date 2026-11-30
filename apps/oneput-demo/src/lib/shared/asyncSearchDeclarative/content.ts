@@ -1,5 +1,7 @@
 import { menuItem } from '@oneput/oneput';
-import { readable, rowBuilder, slot } from '@oneput/oneput/shared/declarative/interpreter.js';
+import { readable } from '@oneput/oneput/shared/declarative/Readable.js';
+import { rowBuilder } from '@oneput/oneput/shared/declarative/RowBuilder.js';
+import { slot } from '@oneput/oneput/shared/declarative/Slot.js';
 import { Signal } from '@oneput/signals';
 import type { Online } from '../../common/online.js';
 import { signalSource } from '@oneput/oneput/shared/declarative/signalSource.js';
@@ -19,7 +21,7 @@ type SearchSnapshot = { context: SearchContext };
  * The view sources for this declarative AppObject: the named data its views
  * refer to. A view in the machine's `meta.view` names a source (a `slot` source
  * for a layout param, a slot or a row param, a `menu` entry for its menu rows, a `menuItem`
- * builder for a row), and the interpreter looks the name up here each time it
+ * builder for a row), and the adapter looks the name up here each time it
  * draws the view. A `slot` source gives the type that its slot or param
  * declares; here all of them give text, and `title` fills the `menuTitle`
  * layout param. The `default` builder draws the rows

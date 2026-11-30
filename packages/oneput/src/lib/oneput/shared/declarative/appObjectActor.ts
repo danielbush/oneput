@@ -1,21 +1,15 @@
 import type { Controller } from '../../controllers/controller.js';
 import { coalesce } from '../../controllers/helpers/coalesce.js';
 import type { AppActions, AppLayoutParams, AppObject, Menu } from '../../types.js';
-import {
-  activeInputFocus,
-  sourceSubscriptions,
-  renderActiveView,
-  type OneputView,
-  type Readable,
-  type LayoutSlots,
-  type RowBuilders,
-  type RowParams,
-  type ViewLayouts,
-  type DeclaredSlots,
-  type ViewContext,
-  type ViewSnapshot,
-  type ViewSources
-} from './interpreter.js';
+import type { Readable } from './Readable.js';
+import type { RowBuilders, RowParams } from './RowBuilder.js';
+import type { LayoutSlots, ViewLayouts } from './ViewLayout.js';
+import type { DeclaredSlots, ViewSnapshot } from './ViewSnapshot.js';
+import type { ViewContext, ViewSources } from './ViewSources.js';
+import type { ResolvedView } from './view/ResolvedView.js';
+import { gatherReadables } from './view/gatherReadables.js';
+import { gatherInputFocus } from './view/gatherViews.js';
+import { resolveView } from './view/resolveView.js';
 import type { OneputEvent } from './oneputEvents.js';
 
 type AttachedViewActor<Snapshot, Event extends { type: string }> = {
@@ -49,7 +43,7 @@ function rowKey(menu: Menu) {
   return JSON.stringify([menu.id, menu.items.map((item) => item && item.id)]);
 }
 
-function applyInputValue(ctl: Controller, { inputValue }: OneputView) {
+function applyInputValue(ctl: Controller, { inputValue }: ResolvedView) {
   if (inputValue !== undefined && inputValue !== ctl.input.getInputValue()) {
     void ctl.input.setInputValue(inputValue);
   }
@@ -62,7 +56,7 @@ function applyInputValue(ctl: Controller, { inputValue }: OneputView) {
  */
 function applyView(
   ctl: Controller,
-  view: OneputView,
+  view: ResolvedView,
   params: AppLayoutParams,
   rowsChanged: boolean
 ) {
@@ -86,7 +80,7 @@ function applyView(
 }
 
 /** The focus that the adapter last applied, to compare with the next view's. */
-type ShownFocus = Pick<OneputView, 'inputFocus' | 'focusItem'>;
+type ShownFocus = Pick<ResolvedView, 'inputFocus' | 'focusItem'>;
 
 /**
  * Apply the view's focus fields only when they change, so a redraw while the
@@ -99,7 +93,7 @@ type ShownFocus = Pick<OneputView, 'inputFocus' | 'focusItem'>;
  * gives `INPUT_FOCUS_CHANGED`; a machine that moves to the state it is in
  * changes no field, thus they make no loop.
  */
-function applyFocus(ctl: Controller, view: OneputView, shown: ShownFocus, rowsChanged: boolean) {
+function applyFocus(ctl: Controller, view: ResolvedView, shown: ShownFocus, rowsChanged: boolean) {
   if (view.inputFocus !== shown.inputFocus) {
     if (view.inputFocus === 'focused') ctl.input.focus();
     if (view.inputFocus === 'blurred') ctl.input.blur();
@@ -276,7 +270,9 @@ function createAppObjectActor<
    * start, resume, and failed full refreshes so the next source change
    * triggers a full refresh.
    */
-  let shown: { view: OneputView<Event>; snapshot: unknown; inputs: readonly unknown[] } | undefined;
+  let shown:
+    | { view: ResolvedView<Event>; snapshot: unknown; inputs: readonly unknown[] }
+    | undefined;
   /** Pending refresh kind; a full refresh supersedes a value-only update. */
   let pending: 'none' | 'values' | 'full' = 'none';
   let stopInputFocus = () => {};
@@ -294,7 +290,7 @@ function createAppObjectActor<
     pending = 'full';
     onChange();
   };
-  const paramsOf = ({ layout, inputSend }: OneputView<Event>): AppLayoutParams => {
+  const paramsOf = ({ layout, inputSend }: ResolvedView<Event>): AppLayoutParams => {
     if (inputSend === undefined) return layout.params;
     const { send } = inputSend;
     return {
@@ -306,7 +302,7 @@ function createAppObjectActor<
     };
   };
   // Include Send and Back availability: guards may read external state and change without a new snapshot.
-  const layoutInputsOf = ({ layout, inputSend }: OneputView<Event>) => [
+  const layoutInputsOf = ({ layout, inputSend }: ResolvedView<Event>) => [
     ...layout.inputs,
     inputSend !== undefined && actor.getSnapshot().can(inputSend.send),
     ctl.app.canGoBack()
@@ -347,7 +343,7 @@ function createAppObjectActor<
    * The event can exit or replace this AppObject; then the flags are not its.
    */
   const yieldInputFocus = () => {
-    if (!ctl.app.isCurrent(app) || activeInputFocus(actor.getSnapshot()) === undefined) return;
+    if (!ctl.app.isCurrent(app) || gatherInputFocus(actor.getSnapshot()) === undefined) return;
     ctl.app.applyFlags({ focusInputOnStart: false });
   };
 
@@ -428,7 +424,7 @@ function createAppObjectActor<
             pending = 'none';
             refreshValues(() => requestFull(onChange));
           });
-          const stops = sourceSubscriptions(sources).map((source) =>
+          const stops = gatherReadables(sources).map((source) =>
             source.subscribe(() => {
               if (shown === undefined || shown.view.menuReadables.has(source)) {
                 requestFull(onChange);
@@ -452,7 +448,7 @@ function createAppObjectActor<
         lifecycle.onDone(snapshot.output);
         return;
       }
-      const rendered = renderActiveView(snapshot, sources, layouts, {
+      const rendered = resolveView(snapshot, sources, layouts, {
         context,
         activate: (event: Event) => {
           sendIfCurrent(event);

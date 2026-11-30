@@ -1,7 +1,8 @@
 import { divider } from '../../lib/builder.js';
 import { infoMenuItem } from '../ui/menuItems/infoMenuItem.js';
 import { stdMenuItem } from '../ui/menuItems/stdMenuItem.js';
-import { rowBuilder, slot } from './interpreter.js';
+import { rowBuilder } from './RowBuilder.js';
+import { slot } from './Slot.js';
 
 /**
  * The row builder that shows a Oneput standard menu item. Register it under a

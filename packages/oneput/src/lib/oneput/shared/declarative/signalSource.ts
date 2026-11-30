@@ -1,4 +1,4 @@
-import type { ReadableSource } from './interpreter.js';
+import type { ReadableSource } from './Readable.js';
 import { subscribe, type Signal } from '@oneput/signals';
 
 /**

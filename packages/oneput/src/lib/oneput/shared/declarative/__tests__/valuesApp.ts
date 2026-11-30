@@ -8,16 +8,12 @@ import { menuItem } from '../../../lib/builder.js';
 import { cell, type Cell } from '../../../lib/pull.js';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
 import { appObjectActor } from '../appObjectActor.js';
-import {
-  live,
-  readable,
-  rowBuilder,
-  slot,
-  type LayoutSlots,
-  type RowParams,
-  type ViewDef,
-  type ViewRow
-} from '../interpreter.js';
+import { readable } from '../Readable.js';
+import { rowBuilder, type RowParams } from '../RowBuilder.js';
+import { live, slot } from '../Slot.js';
+import type { ViewDef } from '../ViewDef.js';
+import type { LayoutSlots } from '../ViewLayout.js';
+import type { ViewRow } from '../ViewRow.js';
 import { standardLayout } from '../standardLayout.js';
 import { standardRow } from '../standardRow.js';
 import { focusedRow } from './focusApp.js';

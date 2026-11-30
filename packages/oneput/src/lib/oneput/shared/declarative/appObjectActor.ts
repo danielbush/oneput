@@ -117,11 +117,14 @@ function applyFocus(ctl: Controller, view: OneputView, shown: ShownFocus, rowsCh
  *   `status === 'done'`, the AppObject exits with `snapshot.output`. Unhandled
  *   `BACK` calls `ctl.app.exit()` when current and the stack can go back.
  * - Rendering: a new snapshot triggers a full refresh. A {@link Readable}
- *   source triggers a full refresh only when read by the menu list or a row
- *   param; otherwise it updates only changed layout params, placeholder, and
- *   input text, leaving the menu, actions, keys, settings, and focus intact.
+ *   source triggers a full refresh only when read by the menu list or a `slot`
+ *   row param; otherwise it updates only changed layout params, placeholder,
+ *   and input text, leaving the menu, actions, keys, settings, and focus
+ *   intact. A source that only `live` params read takes this path too: it
+ *   reports read errors and updates Send if its guard reads the source.
  *   If reading a source throws, the adapter notifies the user and keeps the
- *   current view.
+ *   current view. A source of a `live` param is the exception: the adapter
+ *   notifies, and the other updates still apply.
  * - A full refresh switches the layout component when the view's layout
  *   changes, and uses `sources.menuItem.default` for rows without a named
  *   builder.
@@ -318,6 +321,9 @@ function createAppObjectActor<
       refresh();
       return;
     }
+    // A broken `live` source is reported, but does not stop the updates below.
+    const live = shown.view.checkLive();
+    if (live.isErr()) ctl.notify(live.error);
     const values = shown.view.readValues();
     if (values.isErr()) {
       ctl.notify(values.error);

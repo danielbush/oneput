@@ -2,7 +2,10 @@ import type { Controller } from '../../../controllers/controller.js';
 import type { FlexChildBuilder } from '../../../lib/builder.js';
 import type { AppLayoutParams, FChildParams, UILayout } from '../../../types.js';
 import { menuItem } from '../../../lib/builder.js';
+import type { MaybePull } from '../../../lib/pull.js';
 import {
+  live,
+  readable,
   renderActiveView,
   rowBuilder,
   slot,
@@ -306,6 +309,66 @@ const flagPlaceholder: PlainView = { placeholder: { $from: 'flag' } };
 const textRow: PlainView = {
   menu: { items: [{ id: 'row', params: { text: { $from: 'known' }, detail: 'Detail' } }] }
 };
+
+// A view fills a live param as it fills a slot param; its builder gets a MaybePull.
+const liveRow = rowBuilder({
+  params: { on: live<boolean>(), note: live<string | undefined>(), label: slot<string>() },
+  build: ({ id, params }) => {
+    const on: MaybePull<boolean> = params.on;
+    const note: MaybePull<string | undefined> = params.note;
+    const label: string = params.label;
+    // @ts-expect-error 'on' can be a Pull.
+    const plainOn: boolean = params.on;
+    // @ts-expect-error 'note' allows undefined.
+    const definedNote: MaybePull<string> = params.note;
+    void [on, note, plainOn, definedNote];
+    return menuItem({ id, attr: { title: label } });
+  }
+});
+const liveContent = {
+  slot: {
+    flag: readable<boolean>({ get: () => true, subscribe: () => () => {} }),
+    known: () => 'Known'
+  },
+  menuItem: { live: liveRow }
+};
+type LiveView = ViewFor<typeof liveContent, typeof layouts>;
+type LiveRows = RowParams<typeof liveContent.menuItem>;
+const liveParamTypes: LiveRows['live'] = { on: true, note: undefined, label: 'Label' };
+// @ts-expect-error A view gives a plain value or a source name, not a Pull.
+const livePullParam: LiveRows['live']['on'] = { get: () => true };
+const liveRows: LiveView = {
+  menu: {
+    items: [
+      { id: 'a', build: 'live', params: { on: { $from: 'flag' }, label: 'A' } },
+      { id: 'b', build: 'live', params: { on: false, note: { $from: 'known' }, label: 'B' } }
+    ]
+  }
+};
+const wrongLiveLiteral: LiveView = {
+  // @ts-expect-error 'on' takes a boolean, not text.
+  menu: { items: [{ id: 'row', build: 'live', params: { on: 'yes', label: 'A' } }] }
+};
+const wrongLiveSource: LiveView = {
+  // @ts-expect-error 'known' gives text; 'on' takes a boolean.
+  menu: { items: [{ id: 'row', build: 'live', params: { on: { $from: 'known' }, label: 'A' } }] }
+};
+const unknownLiveSource: LiveView = {
+  // @ts-expect-error 'gone' is not a source.
+  menu: { items: [{ id: 'row', build: 'live', params: { on: { $from: 'gone' }, label: 'A' } }] }
+};
+const missingLive: LiveView = {
+  // @ts-expect-error 'live' requires 'on'.
+  menu: { items: [{ id: 'row', build: 'live', params: { label: 'A' } }] }
+};
+viewLayout({
+  // @ts-expect-error Only row params can be live.
+  slots: { heading: live<string>() },
+  create: component,
+  params: () => ({})
+});
+void [liveParamTypes, livePullParam, liveRows, missingLive];
+void [wrongLiveLiteral, wrongLiveSource, unknownLiveSource];
 
 /** A context with no keys, for the render calls below. */
 const context: ViewContext = { bindingOf: () => undefined };

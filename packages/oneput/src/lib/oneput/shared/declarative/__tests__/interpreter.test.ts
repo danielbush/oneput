@@ -943,6 +943,43 @@ describe('readable sources', () => {
     expect(result._unsafeUnwrapErr()).toBe('Expected each source to read without an error');
   });
 
+  test('layout params that throw give the read error on render and on a values read', () => {
+    // arrange
+    const heading = cell('First');
+    const registry = { ...sources, slot: { ...sources.slot, pageText: readable(heading) } };
+    const throwingLayouts = {
+      ...layouts,
+      plain: viewLayout({
+        ...layouts.plain,
+        params: ({ heading }) => {
+          if (heading === 'broken') throw new Error('Broken');
+          return { menuTitle: heading };
+        }
+      })
+    };
+    const pages = createPages<PageView>({
+      layout: 'plain',
+      slots: { heading: { $from: 'pageText' } },
+      menu: { id: 'pages' }
+    });
+    const render = () =>
+      renderActiveView(pages.snapshot, registry, throwingLayouts, {
+        activate: pages.send,
+        context: noBindings
+      });
+    const view = render()._unsafeUnwrap();
+
+    // act
+    heading.set('broken');
+    const values = view.readValues();
+    const rendered = render();
+
+    // assert
+    const error = 'Expected each source to read without an error';
+    expect(values._unsafeUnwrapErr()).toBe(error);
+    expect(rendered._unsafeUnwrapErr()).toBe(error);
+  });
+
   test('a name that is not enumerable is neither read nor subscribed', () => {
     // arrange
     const slot = {};

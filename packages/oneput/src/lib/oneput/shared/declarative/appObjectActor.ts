@@ -1,4 +1,5 @@
 import type { Controller } from '../../controllers/controller.js';
+import { coalesce } from '../../controllers/helpers/coalesce.js';
 import type { AppActions, AppLayoutParams, AppObject, Menu } from '../../types.js';
 import {
   activeInputFocus,
@@ -48,6 +49,13 @@ function rowKey(menu: Menu) {
   return JSON.stringify([menu.id, menu.items.map((item) => item && item.id)]);
 }
 
+/** Set a controlled input only when its text differs from the view's. */
+function applyInputValue(ctl: Controller, { inputValue }: OneputView) {
+  if (inputValue !== undefined && inputValue !== ctl.input.getInputValue()) {
+    void ctl.input.setInputValue(inputValue);
+  }
+}
+
 /**
  * Show the view. The view's focus rule applies only when its rows change (a
  * new menu ID or new row IDs); a redraw of the same rows keeps the focus where
@@ -71,10 +79,7 @@ function applyView(
   // one layout redraw per refresh.
   ctl.ui.setParams(params);
   ctl.input.setPlaceholder(view.placeholder);
-  // A controlled input: set it only when the machine changed the text.
-  if (view.inputValue !== undefined && view.inputValue !== ctl.input.getInputValue()) {
-    void ctl.input.setInputValue(view.inputValue);
-  }
+  applyInputValue(ctl, view);
   // New rows: set the menu now, which runs the view's focus rule. The watch
   // refresh after onRefresh asks for 'none', so it keeps that focus. The same
   // rows: the watch refresh rebuilds them from menu() and keeps the focus.
@@ -112,9 +117,15 @@ function applyFocus(ctl: Controller, view: OneputView, shown: ShownFocus, rowsCh
  *   `EXITED` (unless `done` or `stopped`) and calls `stop()`. When
  *   `status === 'done'`, the AppObject exits with `snapshot.output`. Unhandled
  *   `BACK` calls `ctl.app.exit()` when current and the stack can go back.
- * - Rendering: redraws when the snapshot or any {@link Readable} source
- *   changes, switches the layout component when the view's layout changes, and
- *   uses `sources.menuItem.default` for rows without a named builder.
+ * - Rendering: a new snapshot does a full refresh. A {@link Readable} source
+ *   does one only when the menu list or a row param reads it. Any other
+ *   readable source updates only the layout params, placeholder and input
+ *   text that changed; the menu, actions, keys, settings and focus stay as
+ *   they are. If a source throws, the adapter notifies the user and keeps what
+ *   is shown.
+ * - A full refresh switches the layout component when the view's layout
+ *   changes, and uses `sources.menuItem.default` for rows without a named
+ *   builder.
  * - A change of the view's input kind keeps the typed text.
  * - Bindings: `slot` functions read keys with `context.bindingOf`, and a
  *   `bindings-change` redraws, for example after a rebind.
@@ -258,6 +269,14 @@ function createAppObjectActor<
   let shownLayout: string | undefined;
   let shownRows: string | undefined;
   let shownFocus: ShownFocus = {};
+  /**
+   * The last view shown, and the snapshot and layout inputs that it used.
+   * Undefined before the first refresh after start or resume, and after a full
+   * refresh fails: the next change of any source then does a full refresh.
+   */
+  let shown: { view: OneputView<Event>; snapshot: unknown; inputs: readonly unknown[] } | undefined;
+  /** The queued refresh. A full refresh replaces a value update, in either order. */
+  let pending: 'none' | 'values' | 'full' = 'none';
   let stopInputFocus = () => {};
   /**
    * Oneput clears the menu and moves focus when this AppObject starts or
@@ -266,6 +285,61 @@ function createAppObjectActor<
   const forgetShown = () => {
     shownRows = undefined;
     shownFocus = {};
+    shown = undefined;
+    pending = 'none';
+  };
+  /** Ask Oneput for a full refresh, and cancel a queued value update. */
+  const requestFull = (onChange: () => void) => {
+    pending = 'full';
+    onChange();
+  };
+  /** The view's layout params, with its send control. */
+  const paramsOf = ({ layout, inputSend }: OneputView<Event>): AppLayoutParams => {
+    if (inputSend === undefined) return layout.params;
+    const { send } = inputSend;
+    return {
+      ...layout.params,
+      inputSend: {
+        run: () => void accept(send),
+        enabled: () => actor.getSnapshot().can(send)
+      }
+    };
+  };
+  /**
+   * All that the layout shows: the view's inputs, and whether Send and Back are
+   * available. A guard can read external state, thus Send and Back can change
+   * with no new snapshot.
+   */
+  const layoutInputsOf = ({ layout, inputSend }: OneputView<Event>) => [
+    ...layout.inputs,
+    inputSend !== undefined && actor.getSnapshot().can(inputSend.send),
+    ctl.app.canGoBack()
+  ];
+  /**
+   * Show the layout params, placeholder and input text that changed. Call
+   * `refresh` for a full refresh when there is no shown view or the snapshot is
+   * new, because the active view can then be different.
+   */
+  const refreshValues = (refresh: () => void) => {
+    if (shown === undefined || shown.snapshot !== actor.getSnapshot()) {
+      refresh();
+      return;
+    }
+    const values = shown.view.readValues();
+    if (values.isErr()) {
+      ctl.notify(values.error);
+      return;
+    }
+    const previous = shown;
+    const view = { ...previous.view, ...values.value };
+    const inputs = layoutInputsOf(view);
+    shown = { ...previous, view, inputs };
+    if (inputs.some((input, index) => !Object.is(input, previous.inputs[index]))) {
+      ctl.ui.setParams(paramsOf(view));
+    }
+    if (view.placeholder !== previous.view.placeholder) ctl.input.setPlaceholder(view.placeholder);
+    // Another value's change must not replace the user's draft.
+    if (view.inputValue !== previous.view.inputValue) applyInputValue(ctl, view);
   };
   /**
    * Run after the start or resume event, before Oneput's own input focus. A
@@ -313,6 +387,11 @@ function createAppObjectActor<
       sendIfCurrent({ type: 'INPUT_CHANGED', value });
     },
     watch: () => [
+      // XState (5.33.4) notifies with the same snapshot object when a transition
+      // changes nothing in it, for example when its action only writes a signal.
+      // Thus identity is enough to skip it. Do not compare only value, context
+      // and status: `spawnChild` keeps all three but changes `children`, and a
+      // source can read `children`.
       {
         subscribe(onChange) {
           let previous = actor.getSnapshot();
@@ -320,7 +399,7 @@ function createAppObjectActor<
             const next = actor.getSnapshot();
             if (next === previous) return;
             previous = next;
-            onChange();
+            requestFull(onChange);
           });
           return () => subscription.unsubscribe();
         }
@@ -332,19 +411,45 @@ function createAppObjectActor<
           ctl.events.on('menu-open-change', (open) => {
             if (!open) return;
             shownFocus = {};
-            onChange();
+            requestFull(onChange);
           })
       },
       // The keys that `bindingOf` reads. KeysController sends the event only
       // when the keys change, thus this refresh, which sets this AppObject's
       // keys again, does not send it again. The first refresh reads the keys
       // before Oneput sets this AppObject's actions; their event then redraws.
-      { subscribe: (onChange) => ctl.events.on('bindings-change', onChange) },
-      // All readable sources, not only those the active view reads: a change
-      // to an unused one costs one coalesced refresh, and the set stays fixed.
-      ...sourceSubscriptions(sources)
+      { subscribe: (onChange) => ctl.events.on('bindings-change', () => requestFull(onChange)) },
+      // All readable sources, not only those the active view reads, so the set
+      // stays fixed. Only `onChange` asks Oneput for a full refresh.
+      {
+        subscribe(onChange) {
+          let watching = true;
+          const requestValues = coalesce<void, void>({ merge: () => {} }, async () => {
+            // Oneput can stop this watch, or a full refresh can replace this
+            // update, before it runs.
+            if (!watching || pending !== 'values') return;
+            pending = 'none';
+            refreshValues(() => requestFull(onChange));
+          });
+          const stops = sourceSubscriptions(sources).map((source) =>
+            source.subscribe(() => {
+              if (shown === undefined || shown.view.menuReadables.has(source)) {
+                requestFull(onChange);
+              } else if (pending !== 'full') {
+                pending = 'values';
+                void requestValues();
+              }
+            })
+          );
+          return () => {
+            watching = false;
+            for (const stop of stops) stop();
+          };
+        }
+      }
     ],
     onRefresh() {
+      pending = 'none';
       const snapshot = actor.getSnapshot();
       if (snapshot.status === 'done') {
         lifecycle.onDone(snapshot.output);
@@ -358,6 +463,7 @@ function createAppObjectActor<
         }
       });
       if (rendered.isErr()) {
+        shown = undefined;
         ctl.notify(rendered.error);
         return;
       }
@@ -369,17 +475,7 @@ function createAppObjectActor<
         ])
       );
       const { name, create } = rendered.value.layout;
-      const send = rendered.value.inputSend?.send;
-      const params: AppLayoutParams =
-        send === undefined
-          ? rendered.value.layout.params
-          : {
-              ...rendered.value.layout.params,
-              inputSend: {
-                run: () => void accept(send),
-                enabled: () => actor.getSnapshot().can(send)
-              }
-            };
+      const params = paramsOf(rendered.value);
       if (name !== shownLayout) {
         // Show the component; applyView sets its params. A child inherits it,
         // and Oneput shows it again when this AppObject resumes.
@@ -391,6 +487,7 @@ function createAppObjectActor<
       applyFocus(ctl, rendered.value, shownFocus, rows !== shownRows);
       shownRows = rows;
       shownFocus = { inputFocus: rendered.value.inputFocus, focusItem: rendered.value.focusItem };
+      shown = { view: rendered.value, snapshot, inputs: layoutInputsOf(rendered.value) };
     }
   };
 

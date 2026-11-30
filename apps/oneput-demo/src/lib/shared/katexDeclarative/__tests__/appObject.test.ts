@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { Controller, currentValue, type MenuItem } from '@oneput/oneput';
 import { appObjectActor } from '@oneput/oneput/shared/declarative/appObjectActor.js';
-import { swapInputElement, waitForState } from '@oneput/oneput/shared/test/index.js';
+import {
+  inputFocusSettled,
+  swapInputElement,
+  waitForState
+} from '@oneput/oneput/shared/test/index.js';
 import type { FChildParams } from '@oneput/oneput';
 import { OneputAction } from '@oneput/oneput/shared/actions/OneputAction.js';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -125,9 +129,10 @@ async function focusByKeyboard(ctl: Controller, id: string, key: 'j' | 'k' = 'j'
 
 /**
  * Run the KaTeX machine as an AppObject, with a page root to insert into. The
- * input is in the document, so it can get native focus.
+ * input is in the document, so it can get native focus. `beforeFocus` runs
+ * after the first view shows, while its textarea focus waits in the queue.
  */
-async function runKatex({ swapToTextarea = false } = {}) {
+async function runKatex(beforeFocus: (ctl: Controller) => void = () => {}) {
   const ctl = Controller.createNull({ menuOpen: true });
   controllers.push(ctl);
   const input = ctl.currentProps.inputElement as HTMLElement;
@@ -143,18 +148,13 @@ async function runKatex({ swapToTextarea = false } = {}) {
     'the empty preview',
     () => preview(ctl)?.textContent === '(preview)'
   );
+  const settled = inputFocusSettled(ctl, { move: 'focus', ran: true });
   ctl.app.run(appObjectActor(ctl, actor, createContent(), viewLayouts));
   // The view sets the rows, then queues the textarea focus.
   await shown;
-  if (swapToTextarea) {
-    // As in a browser: the textarea replaces the focused input before the
-    // queued focus runs, and the old input's removal blurs it.
-    const focused = inputFocused(ctl, true);
-    swapInputElement(ctl, 'textarea');
-    await focused;
-  }
+  beforeFocus(ctl);
   // Let the queued focus run, thus it cannot reach the test's steps.
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await settled;
   return { ctl, page };
 }
 
@@ -231,15 +231,22 @@ describe('declarative KaTeX AppObject', () => {
 describe('declarative KaTeX focus (INPUT_ROW)', () => {
   it('keeps typing when the textarea replaces the focused input at start', async () => {
     // arrange
-    const { ctl } = await runKatex({ swapToTextarea: true });
     const changes: boolean[] = [];
-    ctl.input.subscribeFocusChange((focused) => changes.push(focused));
+    const pending: boolean[] = [];
 
     // act
-    for (let task = 0; task < 3; task++) await new Promise((resolve) => setTimeout(resolve, 0));
+    const { ctl } = await runKatex((ctl) => {
+      // As in a browser: the textarea replaces the focused input before the
+      // queued focus runs, and the old input's removal blurs it.
+      ctl.input.subscribeFocusChange((focused) => changes.push(focused));
+      ctl.events.on('input-focus-settled', (payload) => pending.push(payload.pending));
+      swapInputElement(ctl, 'textarea');
+    });
 
     // assert
-    expect(changes).toEqual([]);
+    // No follow-up move waits, thus the focus trace is complete.
+    expect(pending).toEqual([false]);
+    expect(changes).toEqual([false, true]);
     expect(ctl.currentProps.inputElement?.tagName).toBe('TEXTAREA');
     expect(ctl.input.isFocused).toBe(true);
     expect(focusedRow(ctl)).toBe('katex-preview');

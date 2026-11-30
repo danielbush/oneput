@@ -22,6 +22,7 @@ export type InputChangePayload = {
 export type InternalEvent =
   | InputChangeEvent
   | InputFocusChangeEvent
+  | InputFocusSettledEvent
   | AppChangeEvent
   | BindingsChangeEvent
   | MenuOpenChangeEvent
@@ -29,6 +30,7 @@ export type InternalEvent =
   | MenuItemFocusEvent
   | MenuActionEvent
   | MenuSetItemsEvent
+  | SetLayoutUIEvent
   | SelectionChangeEvent;
 
 /**
@@ -43,6 +45,18 @@ export type InputChangeEvent = {
 export type InputFocusChangeEvent = {
   type: 'input-focus-change';
   payload: { focused: boolean };
+};
+/**
+ * The latest `focus()` or `blur()` move left the queue. `ran` is true when the
+ * move reached its task under the same AppObject activation, also if no input
+ * element is mounted. `ran` is false when another activation cancelled it. A
+ * move that a later move replaced has no event. `ran` does not mean that
+ * native focus changed: see `input-focus-change`. `pending` is true when a
+ * native focus or blur handler queued another move during this one.
+ */
+export type InputFocusSettledEvent = {
+  type: 'input-focus-settled';
+  payload: { move: 'focus' | 'blur'; ran: boolean; pending: boolean };
 };
 /**
  * The current AppObject changed and is ready (or there is none after a root
@@ -96,6 +110,11 @@ export type MenuSetItemsEvent = {
     index: number;
     menuItem: MenuItem | undefined;
   };
+};
+/** `ctl.ui.invalidate()` read the layout's UI again and wrote it to the props. */
+export type SetLayoutUIEvent = {
+  type: 'set-layout-ui';
+  payload: undefined;
 };
 /** Input selection state changed. */
 export type SelectionChangeEvent = {

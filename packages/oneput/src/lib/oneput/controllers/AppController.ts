@@ -550,6 +550,8 @@ export class AppController {
         }
       );
     }
+    this.installInputScope();
+    // Keep this last: a `set-layout-ui` listener can start another transition.
     if (this.current) {
       // Show this AppObject's own layout and params. A child's params are
       // its own, thus they do not stay when this AppObject resumes.
@@ -559,7 +561,6 @@ export class AppController {
         this.ctl.ui.invalidate();
       }
     }
-    this.installInputScope();
   }
 
   private runBeforeExit() {
@@ -641,12 +642,18 @@ export class AppController {
    * Prepare the current AppObject, run its start hook (onStart / onResume),
    * then finish it with runAfter.
    *
-   * The hook may start another transition (run, replace, exit). That
-   * transition has already prepared, finished and announced the AppObject it
-   * made current, so finish and announce only when `app` is still current.
+   * A `set-layout-ui` listener or the hook may start another transition (run,
+   * replace, exit). That transition has already prepared, finished and
+   * announced the AppObject it made current. Thus run the hook only when the
+   * activation did not change, and finish and announce only when `app` is
+   * still current.
    */
   private enter(app: AnyAppObject, hook: () => void) {
+    const generation = this.generation;
     this.runBefore();
+    if (this.generation !== generation) {
+      return;
+    }
     hook();
     if (this.current === app) {
       this.runAfter();
@@ -708,7 +715,8 @@ export class AppController {
   /**
    * One refresh per burst of notifies. See {@link coalesce}.
    *
-   * Stop if the watched AppObject has left or onRefresh changes the activation.
+   * Stop if the watched AppObject has left, or if onRefresh or a `set-layout-ui`
+   * listener changes the activation.
    */
   private scheduleRefresh = coalesce<AnyAppObject, void>(
     { merge: (_current, next) => next },
@@ -722,6 +730,9 @@ export class AppController {
         return;
       }
       this.ctl.ui.invalidate();
+      if (this.generation !== generation) {
+        return;
+      }
       void this.ctl.menu._invalidateFromWatch();
       if (typeof app.actions === 'function') {
         this.invalidate();

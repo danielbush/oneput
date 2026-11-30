@@ -1,5 +1,8 @@
 import type { Controller } from '../../controllers/controller.js';
-import type { InternalEvent } from '../../controllers/InternalEventEmitter.js';
+import type {
+  InputFocusSettledEvent,
+  InternalEvent
+} from '../../controllers/InternalEventEmitter.js';
 
 /** A named state that a test waits for, with what it saw instead for the failure message. */
 export type NamedState = {
@@ -67,6 +70,36 @@ export function assertMenuId(ctl: Controller, expectedMenuId: string): Promise<v
     reached: () => last === expectedMenuId,
     seen: () => (last === undefined ? 'no menu items' : `menu "${last}"`)
   }).finally(stopRecording);
+}
+
+/**
+ * Wait for a queued `focus()` or `blur()` to settle as `expected`. Set it up
+ * before the step that queues the move. Without `expected.pending`, it does
+ * not check if another move waits.
+ */
+export function inputFocusSettled(
+  ctl: Controller,
+  expected: Pick<InputFocusSettledEvent['payload'], 'move' | 'ran'> & { pending?: boolean }
+): Promise<void> {
+  const text = ({ move, ran, pending }: typeof expected) =>
+    `${move} ${ran ? 'run' : 'cancelled'}` +
+    (pending === undefined ? '' : `, ${pending ? 'a' : 'no'} move pending`);
+  let last: InputFocusSettledEvent['payload'] | undefined;
+  return waitFor(
+    (onChange) =>
+      ctl.events.on('input-focus-settled', (payload) => {
+        last = payload;
+        onChange();
+      }),
+    {
+      name: `input move to settle: ${text(expected)}`,
+      reached: () =>
+        last?.move === expected.move &&
+        last.ran === expected.ran &&
+        (expected.pending === undefined || last.pending === expected.pending),
+      seen: () => (last ? text(last) : 'no settled move')
+    }
+  );
 }
 
 /**

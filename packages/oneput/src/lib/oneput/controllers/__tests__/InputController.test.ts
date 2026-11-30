@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Controller } from '../controller.js';
 import type { InputKind, InputSelectionState } from '../../types.js';
+import { inputFocusSettled } from '../../shared/test/index.js';
+import type { InputFocusSettledEvent } from '../InternalEventEmitter.js';
 
 /**
  * happy-dom only dispatches a single `selectionchange` per session, not one
@@ -351,5 +353,139 @@ describe('focus change', () => {
 
     // assert
     expect(changes).toEqual([]);
+  });
+});
+
+describe('input-focus-settled', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  function tracked() {
+    const ctl = Controller.createNull();
+    const input = ctl.currentProps.inputElement as HTMLInputElement;
+    document.body.appendChild(input);
+    const settled: (InputFocusSettledEvent['payload'] & { focused: boolean })[] = [];
+    ctl.events.on('input-focus-settled', (payload) =>
+      settled.push({ ...payload, focused: ctl.input.isFocused })
+    );
+    return { ctl, input, settled };
+  }
+
+  it('focus - after it runs', async () => {
+    // arrange
+    const { ctl, settled } = tracked();
+    const done = inputFocusSettled(ctl, { move: 'focus', ran: true });
+
+    // act
+    ctl.input.focus();
+    await done;
+
+    // assert
+    expect(settled).toEqual([{ move: 'focus', ran: true, pending: false, focused: true }]);
+  });
+
+  it('blur - after it runs', async () => {
+    // arrange
+    const { ctl, input, settled } = tracked();
+    input.focus();
+    const done = inputFocusSettled(ctl, { move: 'blur', ran: true });
+
+    // act
+    ctl.input.blur();
+    await done;
+
+    // assert
+    expect(settled).toEqual([{ move: 'blur', ran: true, pending: false, focused: false }]);
+  });
+
+  it('already focused - still settles', async () => {
+    // arrange
+    const { ctl, input, settled } = tracked();
+    input.focus();
+    const done = inputFocusSettled(ctl, { move: 'focus', ran: true });
+
+    // act
+    ctl.input.focus();
+    await done;
+
+    // assert
+    expect(settled).toEqual([{ move: 'focus', ran: true, pending: false, focused: true }]);
+  });
+
+  it('focus then blur - only the blur', async () => {
+    // arrange
+    const { ctl, settled } = tracked();
+    const done = inputFocusSettled(ctl, { move: 'blur', ran: true });
+
+    // act
+    ctl.input.focus();
+    ctl.input.blur();
+    await done;
+
+    // assert
+    expect(settled).toEqual([{ move: 'blur', ran: true, pending: false, focused: false }]);
+  });
+
+  it('app change - cancelled', async () => {
+    // arrange
+    const { ctl, settled } = tracked();
+    const done = inputFocusSettled(ctl, { move: 'focus', ran: false });
+    ctl.input.focus();
+
+    // act
+    ctl.app.run({ settings: { focusInputOnStart: false } });
+    await done;
+
+    // assert
+    expect(settled).toEqual([{ move: 'focus', ran: false, pending: false, focused: false }]);
+  });
+
+  it('app change then blur - only the blur', async () => {
+    // arrange
+    const { ctl, settled } = tracked();
+    const done = inputFocusSettled(ctl, { move: 'blur', ran: true });
+    ctl.input.focus();
+
+    // act
+    ctl.app.run({ settings: { focusInputOnStart: false } });
+    ctl.input.blur();
+    await done;
+
+    // assert
+    expect(settled).toEqual([{ move: 'blur', ran: true, pending: false, focused: false }]);
+  });
+
+  it('focus handler queues a move - pending until it settles', async () => {
+    // arrange
+    const { ctl, settled } = tracked();
+    ctl.input.subscribeFocusChange((focused) => {
+      if (focused) ctl.input.blur();
+    });
+    const blurred = inputFocusSettled(ctl, { move: 'blur', ran: true });
+
+    // act
+    ctl.input.focus();
+    await blurred;
+
+    // assert
+    expect(settled).toEqual([
+      { move: 'focus', ran: true, pending: true, focused: true },
+      { move: 'blur', ran: true, pending: false, focused: false }
+    ]);
+  });
+
+  it('no input element - ran', async () => {
+    // arrange
+    const { ctl, settled } = tracked();
+    ctl.input.handleInputElementChange(undefined);
+    const done = inputFocusSettled(ctl, { move: 'focus', ran: true });
+
+    // act
+    ctl.input.focus();
+    await done;
+
+    // assert
+    expect(settled).toEqual([{ move: 'focus', ran: true, pending: false, focused: false }]);
   });
 });

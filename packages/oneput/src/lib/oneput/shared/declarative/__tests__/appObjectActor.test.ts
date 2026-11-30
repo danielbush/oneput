@@ -8,7 +8,7 @@ import type { AppLayoutParams, FChildParams, FlexRealChild, UILayout } from '../
 import RowHarness from '../../components/WriteSafety.test.svelte';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
 import { StdMenuItemIds } from '../../ui/menuItems/stdMenuItem.js';
-import { swapInputElement, waitForState } from '../../test/index.js';
+import { inputFocusSettled, swapInputElement, waitForState } from '../../test/index.js';
 import { mountOneput } from '../../test/mountOneput.js';
 import {
   icons,
@@ -20,7 +20,7 @@ import {
   sendButton,
   sendClick
 } from './notesApp.js';
-import { focusedRow, inputFocused, rowFocused, runFocus, settle } from './focusApp.js';
+import { focusedRow, inputFocused, rowFocused, runFocus } from './focusApp.js';
 import {
   newStructure,
   nextTask,
@@ -894,10 +894,16 @@ test('a state change replaces and removes view key bindings', async () => {
   await shown;
   await ctl.input.typeText('hello');
   await menuShows(ctl, 'Text: [hello]');
+  const saveKey = () => ctl.keys.getCurrentBindings().SAVE?.bindings[0];
+  const rebound = waitForState(ctl, 'bindings-change', {
+    name: 'SAVE to move to $mod+s',
+    reached: () => saveKey() === '$mod+s',
+    seen: () => `SAVE on ${saveKey()}`
+  });
 
   // act
   await ctl.simulateKey('m', mod);
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await rebound;
   await ctl.simulateKey('m', mod);
   await ctl.simulateKey('Enter', mod);
   const savedByOldKey = [...state.saved];
@@ -1051,11 +1057,12 @@ test('input focus from the user sends INPUT_FOCUS_CHANGED once and the state foc
   await blurred;
   state.inputFocusEvents.length = 0;
   const onRow = rowFocused(ctl, 'input-row');
+  const settled = inputFocusSettled(ctl, { move: 'focus', ran: true });
 
   // act
   (ctl.currentProps.inputElement as HTMLElement).focus();
   await onRow;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await settled;
 
   // assert
   expect(state.state).toBe('typing');
@@ -1092,10 +1099,9 @@ test('a second run of the same AppObject sends one INPUT_FOCUS_CHANGED per focus
   ctl.app.exit();
   const input = ctl.currentProps.inputElement as HTMLElement;
   input.blur();
-  const shownAgain = rowFocused(ctl, 'input-row');
+  const shownAgain = inputFocusSettled(ctl, { move: 'focus', ran: true });
   ctl.app.run(app);
   await shownAgain;
-  await new Promise((resolve) => setTimeout(resolve, 0));
   input.blur();
   state.inputFocusEvents.length = 0;
 
@@ -1112,12 +1118,14 @@ test('an attached actor that starts and resumes in a blurred state keeps the inp
   const { ctl, app, state, shown } = runFocus(controllers, { initial: 'browsing', attach: true });
   await shown;
   const afterStart = { state: state.state, focused: ctl.input.isFocused };
+  const childFocused = inputFocusSettled(ctl, { move: 'focus', ran: true });
   ctl.app.run({ menu: () => ({ id: 'child', items: [] }) });
-  await settle();
+  await childFocused;
+  const blurred = inputFocusSettled(ctl, { move: 'blur', ran: true });
 
   // act
   ctl.app.exit();
-  await settle();
+  await blurred;
 
   // assert
   expect(afterStart).toEqual({ state: 'browsing', focused: false });
@@ -1154,10 +1162,13 @@ test('an exit during STARTED leaves no input focus subscription', async () => {
       ctl.app.replace(other);
     }
   });
-  await settle();
+  // `other` replaces the app, thus wait for Oneput's focus for `other`.
+  const otherFocused = inputFocusSettled(ctl, { move: 'focus', ran: true });
+  await otherFocused;
   const replacedAtOnce = ctl.app.isCurrent(other);
+  const shownAgain = inputFocusSettled(ctl, { move: 'focus', ran: true });
   ctl.app.run(app);
-  await settle();
+  await shownAgain;
   const input = ctl.currentProps.inputElement as HTMLElement;
   input.blur();
   state.inputFocusEvents.length = 0;
@@ -1175,13 +1186,19 @@ test('a menu open in a blurred state keeps the input blurred', async () => {
   // arrange
   const { ctl, state, shown } = runFocus(controllers, { initial: 'browsing' });
   await shown;
+  const closed = waitForState(ctl, 'menu-open-change', {
+    name: 'the menu to close',
+    reached: () => !ctl.menu.isMenuOpen,
+    seen: () => `open ${ctl.menu.isMenuOpen}`
+  });
   ctl.menu.closeMenu();
-  await settle();
+  await closed;
   state.inputFocusEvents.length = 0;
+  const blurred = inputFocusSettled(ctl, { move: 'blur', ran: true });
 
   // act
   await ctl.simulateOpenMenu();
-  await settle();
+  await blurred;
 
   // assert
   expect(ctl.menu.isMenuOpen).toBe(true);
@@ -1200,13 +1217,14 @@ test('an input element swap while a focus move waits ends the moves', async () =
   const refreshed = rowFocused(ctl, 'input-row');
   ctl.simulateMenuItemClick('go');
   await refreshed;
-  swapInputElement(ctl, 'textarea');
-  await settle();
-  const changes: boolean[] = [];
-  ctl.input.subscribeFocusChange((focused) => changes.push(focused));
+  const blurred = inputFocusSettled(ctl, { move: 'blur', ran: true });
 
   // act
-  await settle();
+  swapInputElement(ctl, 'textarea');
+  // Only a native focus change can lead to another move, so none means the end.
+  const changes: boolean[] = [];
+  ctl.input.subscribeFocusChange((focused) => changes.push(focused));
+  await blurred;
 
   // assert
   expect(changes).toEqual([]);

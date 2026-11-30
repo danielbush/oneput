@@ -145,6 +145,8 @@ export class UIController {
    *
    * It writes over what `setInputUI`, `setInnerUI` and `setOuterUI` set. Use
    * layout params (for example `input`) for things that must stay.
+   *
+   * It emits `set-layout-ui` after it writes the UI.
    */
   invalidate() {
     const params = this.ctl.app.layoutParams;
@@ -155,6 +157,7 @@ export class UIController {
     this.setMenuLayoutUI(this.layout?.menuUI);
     this.ctl.currentProps.innerUI = this.layout?.innerUI;
     this.ctl.currentProps.outerUI = this.layout?.outerUI;
+    this.ctl.events.emit({ type: 'set-layout-ui', payload: undefined });
   }
 
   /**

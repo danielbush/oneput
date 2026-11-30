@@ -350,7 +350,7 @@ test.each(['layout first', 'menu first'])(
     const { ctl, cells, listRow } = await runValues(controllers, { $from: 'rows' });
     const changes = [
       () => cells.title.set('Title 2'),
-      // No builder has this name, thus the full refresh fails.
+      // Unknown builder name forces the full refresh to fail.
       () => cells.rows.set([{ id: 'listed', build: 'missing' as never, params: { text: '' } }])
     ];
     if (order === 'menu first') changes.reverse();

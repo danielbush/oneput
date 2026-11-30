@@ -70,7 +70,7 @@ describe('declarative async search AppObject', () => {
 
     // act
     online.simulate(false);
-    // The signal and the layout update use only microtasks. No menu update follows.
+    // Wait a macrotask for the microtask-queued signal and layout updates; no menu refresh follows.
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     // assert

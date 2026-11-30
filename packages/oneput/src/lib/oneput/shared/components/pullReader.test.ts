@@ -4,12 +4,11 @@ import { Signal } from '@oneput/signals';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { get, toStore, writable } from 'svelte/store';
 import { afterEach, describe, expect, test } from 'vitest';
-import type { Controller } from '../../controllers/controller.js';
 import { fchild, hflex } from '../../lib/builder.js';
 import { cell, notifier, type Notifier, type Pull } from '../../lib/pull.js';
 import type { FlexRealChild } from '../../types.js';
 import { signalSource } from '../declarative/signalSource.js';
-import OneputController from './OneputController.svelte';
+import { mountOneput } from '../test/mountOneput.js';
 import { pullReader } from './pullReader.js';
 import Harness from './WriteSafety.test.svelte';
 
@@ -42,18 +41,8 @@ function render(params: FlexRealChild) {
 
 /** Mounts `params` in a real Oneput. Its props are deep Svelte state. */
 function renderInOneput(params: FlexRealChild) {
-  const target = document.createElement('div');
-  let ctl!: Controller;
-  const component = mount(OneputController, {
-    target,
-    props: {
-      run: (c: Controller) => {
-        ctl = c;
-      }
-    }
-  });
-  cleanups.push(() => unmount(component));
-  flushSync();
+  const { ctl, target, unmount } = mountOneput();
+  cleanups.push(unmount);
   const rebuild = (next: FlexRealChild) => {
     ctl.currentProps.innerUI = hflex({ id: 'inner', children: [next] });
     flushSync();

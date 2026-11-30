@@ -32,11 +32,11 @@ import {
   type ValuesMenu
 } from './valuesApp.js';
 import { appObjectActor, attachAppObjectActor } from '../appObjectActor.js';
-import type { RowParams } from '../RowBuilder.js';
-import { slot } from '../Slot.js';
-import type { ViewDef } from '../ViewDef.js';
-import { viewLayout, type LayoutSlots } from '../ViewLayout.js';
-import type { ViewSnapshot } from '../ViewSnapshot.js';
+import type { RowParams } from '../model/RowBuilder.js';
+import { slot } from '../model/Slot.js';
+import type { ViewDef } from '../model/ViewDef.js';
+import { viewLayout, type LayoutSlots } from '../model/ViewLayout.js';
+import type { ViewSnapshot } from '../model/ViewSnapshot.js';
 import type { OneputEvent } from '../oneputEvents.js';
 import { standardLayout } from '../standardLayout.js';
 import { standardRow } from '../standardRow.js';

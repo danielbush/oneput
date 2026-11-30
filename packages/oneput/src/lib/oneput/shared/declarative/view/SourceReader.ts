@@ -1,8 +1,8 @@
 import { err, ok, Result } from 'neverthrow';
-import { isReadable, type Readable, type ReadableSource } from '../Readable.js';
-import type { ParamMap } from '../RowBuilder.js';
-import { Live } from '../Slot.js';
-import type { ViewContext } from '../ViewSources.js';
+import { isReadable, type Readable, type ReadableSource } from '../model/Readable.js';
+import type { ParamMap } from '../model/RowBuilder.js';
+import { Live } from '../model/Slot.js';
+import type { ViewContext } from '../model/ViewSources.js';
 import { attempt, type ReadError } from './attempt.js';
 import { isFrom, slotRecord } from './Fill.js';
 import type { LivePull } from './LivePull.js';

@@ -1,5 +1,5 @@
 import type { Result } from 'neverthrow';
-import type { ReadableSource } from '../Readable.js';
+import type { ReadableSource } from '../model/Readable.js';
 import { attempt, type ReadError } from './attempt.js';
 
 /**

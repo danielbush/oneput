@@ -1,6 +1,6 @@
-import type { ViewFor } from '../../ViewDef.js';
-import type { SourceTypes, ViewContext, ViewSources } from '../../ViewSources.js';
-import type { Readable } from '../../Readable.js';
+import type { ViewFor } from '../../model/ViewDef.js';
+import type { SourceTypes, ViewContext, ViewSources } from '../../model/ViewSources.js';
+import type { Readable } from '../../model/Readable.js';
 import { gatherReadables } from '../gatherReadables.js';
 import {
   layouts,

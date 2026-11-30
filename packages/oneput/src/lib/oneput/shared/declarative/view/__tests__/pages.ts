@@ -8,11 +8,11 @@ import type {
   MenuItem,
   UILayout
 } from '../../../../types.js';
-import { slot } from '../../Slot.js';
-import { rowBuilder, type RowBuilders, type RowParams } from '../../RowBuilder.js';
-import { viewLayout, type LayoutSlots, type ViewLayouts } from '../../ViewLayout.js';
-import type { ViewDef } from '../../ViewDef.js';
-import type { ViewContext, ViewSources } from '../../ViewSources.js';
+import { slot } from '../../model/Slot.js';
+import { rowBuilder, type RowBuilders, type RowParams } from '../../model/RowBuilder.js';
+import { viewLayout, type LayoutSlots, type ViewLayouts } from '../../model/ViewLayout.js';
+import type { ViewDef } from '../../model/ViewDef.js';
+import type { ViewContext, ViewSources } from '../../model/ViewSources.js';
 import { resolveView } from '../resolveView.js';
 
 /** A context with no key for any action. */

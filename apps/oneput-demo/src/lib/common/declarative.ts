@@ -4,14 +4,14 @@
  */
 import type { Controller } from '@oneput/oneput';
 import { attachAppObjectActor } from '@oneput/oneput/shared/declarative/appObjectActor.js';
-import type { RowBuilders, RowParams } from '@oneput/oneput/shared/declarative/RowBuilder.js';
-import type { ViewFor } from '@oneput/oneput/shared/declarative/ViewDef.js';
-import type { LayoutSlots } from '@oneput/oneput/shared/declarative/ViewLayout.js';
+import type { RowBuilders, RowParams } from '@oneput/oneput/shared/declarative/model/RowBuilder.js';
+import type { ViewFor } from '@oneput/oneput/shared/declarative/model/ViewDef.js';
+import type { LayoutSlots } from '@oneput/oneput/shared/declarative/model/ViewLayout.js';
 import type {
   DeclaredSlots,
   ViewSnapshot
-} from '@oneput/oneput/shared/declarative/ViewSnapshot.js';
-import type { ViewSources } from '@oneput/oneput/shared/declarative/ViewSources.js';
+} from '@oneput/oneput/shared/declarative/model/ViewSnapshot.js';
+import type { ViewSources } from '@oneput/oneput/shared/declarative/model/ViewSources.js';
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
 import { infoRow, standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
 import { fromChild, type StateValue } from '@oneput/oneput/shared/routing/xstate/routeMachine.js';

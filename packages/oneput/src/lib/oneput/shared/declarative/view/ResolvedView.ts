@@ -1,9 +1,9 @@
 import type { Result } from 'neverthrow';
 import type { AppLayoutParams, Menu } from '../../../types.js';
-import type { ReadableSource } from '../Readable.js';
-import type { InputFocus, ViewAction, ViewSettings } from '../ViewDef.js';
-import type { ViewLayout } from '../ViewLayout.js';
-import type { RowEvent } from '../ViewRow.js';
+import type { ReadableSource } from '../model/Readable.js';
+import type { InputFocus, ViewAction, ViewSettings } from '../model/ViewDef.js';
+import type { ViewLayout } from '../model/ViewLayout.js';
+import type { RowEvent } from '../model/ViewRow.js';
 import type { ReadError } from './attempt.js';
 import type { NameError } from './SourceReader.js';
 

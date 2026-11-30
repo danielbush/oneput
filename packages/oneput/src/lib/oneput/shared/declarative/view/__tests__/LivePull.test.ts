@@ -2,10 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { menuItem } from '../../../../lib/builder.js';
 import { cell, currentValue, isPull } from '../../../../lib/pull.js';
 import type { MenuItem } from '../../../../types.js';
-import { live, slot } from '../../Slot.js';
-import { rowBuilder, type RowParams } from '../../RowBuilder.js';
-import type { ViewDef } from '../../ViewDef.js';
-import { readable } from '../../Readable.js';
+import { live, slot } from '../../model/Slot.js';
+import { rowBuilder, type RowParams } from '../../model/RowBuilder.js';
+import type { ViewDef } from '../../model/ViewDef.js';
+import { readable } from '../../model/Readable.js';
 import { resolveView } from '../resolveView.js';
 import {
   noBindings,

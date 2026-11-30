@@ -1,6 +1,6 @@
-import { slot } from '../../Slot.js';
-import { viewLayout, type LayoutSlots } from '../../ViewLayout.js';
-import type { ViewDef } from '../../ViewDef.js';
+import { slot } from '../../model/Slot.js';
+import { viewLayout, type LayoutSlots } from '../../model/ViewLayout.js';
+import type { ViewDef } from '../../model/ViewDef.js';
 import {
   component,
   type Layouts,

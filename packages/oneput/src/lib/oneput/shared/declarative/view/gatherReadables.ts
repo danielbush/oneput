@@ -1,4 +1,4 @@
-import { isReadable, type ReadableSource } from '../Readable.js';
+import { isReadable, type ReadableSource } from '../model/Readable.js';
 
 function sourcesOf(registry: object): unknown[] {
   return Object.keys(registry).map((name) => (registry as Record<string, unknown>)[name]);

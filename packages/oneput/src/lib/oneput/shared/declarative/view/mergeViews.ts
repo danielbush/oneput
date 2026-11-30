@@ -1,6 +1,6 @@
-import type { ViewAction, ViewDef, ViewSettings } from '../ViewDef.js';
-import type { TypesByName } from '../Slot.js';
-import { defaultRow, type RowEvent, type RowFields } from '../ViewRow.js';
+import type { ViewAction, ViewDef, ViewSettings } from '../model/ViewDef.js';
+import type { TypesByName } from '../model/Slot.js';
+import { defaultRow, type RowEvent, type RowFields } from '../model/ViewRow.js';
 import { slotRecord } from './Fill.js';
 
 /** A row with its builder and param types erased. */

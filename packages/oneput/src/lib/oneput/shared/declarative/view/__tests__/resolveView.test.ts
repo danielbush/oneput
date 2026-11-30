@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { InputKind } from '../../../../types.js';
-import type { RowBuilders } from '../../RowBuilder.js';
-import type { ViewLayouts } from '../../ViewLayout.js';
-import type { ViewContext } from '../../ViewSources.js';
+import type { RowBuilders } from '../../model/RowBuilder.js';
+import type { ViewLayouts } from '../../model/ViewLayout.js';
+import type { ViewContext } from '../../model/ViewSources.js';
 import { resolveView } from '../resolveView.js';
 import {
   noBindings,

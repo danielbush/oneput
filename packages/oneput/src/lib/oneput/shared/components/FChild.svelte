@@ -5,8 +5,8 @@
    * in the browser. It shows the first content that is set: `icon`,
    * `textSegments`, `htmlContent`, `textContent`.
    *
-   * `pullReader` reads each `Pull` before these checks. When a `Pull` changes,
-   * the new value goes through the same checks.
+   * `pullReader` unwraps any `Pull` values before `domSafety` checks run on
+   * both initial render and reactive updates.
    */
   import { onMount } from 'svelte';
   import { checkedElement, checkedRichContent } from '../../lib/domSafety.js';

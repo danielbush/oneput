@@ -2,9 +2,9 @@
   /**
    * Renders a builder `hflex` or `vflex` and its children. Each element's tag,
    * attributes and styles pass through `checkedElement`, and its attachments
-   * through `checkedAttachments`, before Svelte writes them. `pullReader` reads
-   * each `Pull` in `attr` before `checkedElement`, for the root and for nested
-   * flexes. Each `FChild` reads its own.
+   * through `checkedAttachments`, before Svelte writes them. `pullReader`
+   * unwraps any `Pull` values in `attr` (root and nested flexes) before
+   * `checkedElement` runs.
    */
   import FChild from './FChild.svelte';
   import { checkedElement, checkedAttachments } from '../../lib/domSafety.js';

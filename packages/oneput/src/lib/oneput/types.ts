@@ -15,9 +15,9 @@ import type { MaybePull, Notifier, Subscribable } from './lib/pull.js';
  */
 export type MountContext = {
   /**
-   * Tells the mounted pull widgets of this instance to paint again. A widget
-   * subscribes on mount and unsubscribes in the cleanup that `onMount`
-   * returns. Same as `Controller.pull`.
+   * Tells this instance to read its `Pull` values again. An `onMount` handler
+   * that subscribes must unsubscribe in the cleanup that it returns. Same as
+   * `Controller.pull`.
    */
   pull: Notifier;
 };

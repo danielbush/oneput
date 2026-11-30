@@ -1,18 +1,17 @@
 /**
- * Pull state for mounted widgets, and for `textContent`, `htmlContent` and
- * `attr` values in `FChild` and `Flex`.
+ * Pull state for `textContent`, `htmlContent` and `attr` values in `FChild`
+ * and `Flex`, and for mounted widgets.
  *
  * A menu row that must change without a menu rebuild reads its value from a
  * {@link Pull} source each time it paints. The caller keeps the state; the
- * widget only reads it. This is the opposite of the snapshot style, where the
+ * row only reads it. This is the opposite of the snapshot style, where the
  * value is copied into the menu item at build time and the caller must rebuild
  * the menu to show a new value.
  *
  * Two rules:
  *
  * - `get` must read live state. Do not close over a copy taken at `menu()`
- *   time; menu rows keep stable ids, so `invalidate` reuses the mounted widget
- *   and will not remount it.
+ *   time; that copy changes only on a rebuild.
  * - `subscribe` is only needed when a write somewhere else must move this row.
  *   A row that paints again after its own click does not need it.
  *

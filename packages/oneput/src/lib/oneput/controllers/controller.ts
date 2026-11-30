@@ -45,12 +45,10 @@ export class Controller {
   public ui: UIController;
   public app: AppController;
   /**
-   * Tells the mounted pull widgets of this instance to paint again.
+   * Tells this instance to read its `Pull` values again.
    *
-   * A pull row calls `notify()` after its own click. The row does not hold
-   * the widget: a rebuild makes a new row, but the widget from the first build
-   * stays on the node. The widget subscribes here on mount, so the click
-   * reaches it. See PULL_OBJECT in `docs/CONCEPTS.md`.
+   * A pull row calls `notify()` after its own click, so that a `Pull` without
+   * `subscribe` shows the new value. See REACTIVE_PROPS in `docs/CONCEPTS.md`.
    */
   public pull = notifier();
 

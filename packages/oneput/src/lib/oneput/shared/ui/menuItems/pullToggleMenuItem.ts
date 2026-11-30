@@ -2,7 +2,6 @@ import type { FlexChildBuilder } from '../../../lib/builder.js';
 import type { Pull } from '../../../lib/pull.js';
 import { randomId } from '../../../lib/utils.js';
 import type { FlexChildren, MenuItem } from '../../../types.js';
-import { PullToggleValue } from './pull/PullToggleValue.js';
 import { stdMenuItem } from './stdMenuItem.js';
 
 export type PullToggleMenuItemParams = {
@@ -35,6 +34,12 @@ export type PullToggleMenuItemParams = {
 export function pullToggleMenuItem(params: PullToggleMenuItemParams): MenuItem {
   const id = params.id ?? randomId();
   const valueId = `${id}-value`;
+  const { source, values } = params;
+  const value: Pull<string> = {
+    get: () => values[source.get()],
+    // `bind` keeps `this` for a source that is a class instance.
+    subscribe: source.subscribe?.bind(source)
+  };
 
   return stdMenuItem({
     id,
@@ -46,7 +51,7 @@ export function pullToggleMenuItem(params: PullToggleMenuItemParams): MenuItem {
       b.fchild({
         id: valueId,
         classes: ['oneput__toggle-value'],
-        onMount: PullToggleValue.onMount({ values: params.values, source: params.source })
+        textContent: value
       })
     ],
     bottom:

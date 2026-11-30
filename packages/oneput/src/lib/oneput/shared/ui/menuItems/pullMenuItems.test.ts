@@ -1,432 +1,286 @@
+// @vitest-environment jsdom
+import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, test } from 'vitest';
-import { Controller } from '../../../controllers/controller.js';
-import { cell } from '../../../lib/pull.js';
-import { walk } from '../../../lib/utils.js';
-import type { FChildParams, MenuItem } from '../../../types.js';
+import type { Controller } from '../../../controllers/controller.js';
+import { hflex } from '../../../lib/builder.js';
+import { cell, type Pull } from '../../../lib/pull.js';
+import type { MenuItem } from '../../../types.js';
+import OneputController from '../../components/OneputController.svelte';
 import { checkboxMenuItem } from './checkboxMenuItem.js';
 import { pullToggleMenuItem } from './pullToggleMenuItem.js';
 
-const controllers: Controller[] = [];
-const mounted: (() => void)[] = [];
-
+const cleanups: (() => void)[] = [];
 afterEach(() => {
-  for (const unmount of mounted) unmount();
-  mounted.length = 0;
-  for (const ctl of controllers) ctl._destroy();
-  controllers.length = 0;
+  for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-function createNull() {
-  const ctl = Controller.createNull();
-  controllers.push(ctl);
-  return ctl;
-}
-
-function findChild(item: MenuItem, id: string): FChildParams {
-  let found: FChildParams | undefined;
-  walk(item, (child) => {
-    if (child.type === 'fchild' && child.id === id) found = child as FChildParams;
-  });
-  if (!found) throw new Error(`no fchild with id ${id}`);
-  return found;
-}
-
 /**
- * Mount a menu item child the way FChild does, and track the teardown.
- *
- * `ctl` is the Oneput instance that owns the node. Clicks must use the same
- * `ctl` to reach the widget.
+ * Mounts rows in a real Oneput, so that their props are deep Svelte state.
+ * `rebuild` replaces the rows, as a menu rebuild does. The rows go in
+ * `innerUI` because the menu animates, which the test DOM cannot do.
  */
-function mountChild(item: MenuItem, id: string, tag: string, ctl: Controller) {
-  const child = findChild(item, id);
-  const node = document.createElement(tag);
-  document.body.appendChild(node);
-  const cleanup = child.onMount?.(node, { pull: ctl.pull });
-  const unmount = () => {
-    if (typeof cleanup === 'function') cleanup();
-    node.remove();
+function render(...items: MenuItem[]) {
+  const target = document.createElement('div');
+  let ctl!: Controller;
+  const component = mount(OneputController, {
+    target,
+    props: {
+      run: (c: Controller) => {
+        ctl = c;
+      }
+    }
+  });
+  cleanups.push(() => unmount(component));
+  flushSync();
+  const rebuild = (...next: MenuItem[]) => {
+    ctl.currentProps.innerUI = hflex({ id: 'inner', children: next });
+    flushSync();
   };
-  mounted.push(unmount);
-  return { node, unmount };
+  rebuild(...items);
+  const find = (id: string) => target.querySelector<HTMLElement>(`#${id}`)!;
+  return {
+    ctl,
+    rebuild,
+    find,
+    checked: (id: string) => find(id).getAttribute('aria-checked'),
+    value: (id: string) => find(`${id}-value`).textContent?.trim()
+  };
 }
 
-function mountToggle(item: MenuItem, id: string, ctl: Controller) {
-  return mountChild(item, `${id}-value`, 'div', ctl);
+/** A class instance, so `subscribe` needs its `this`. */
+class Source<T> implements Pull<T> {
+  listeners = new Set<() => void>();
+  constructor(private value: T) {}
+  get() {
+    return this.value;
+  }
+  set(value: T) {
+    this.value = value;
+    for (const listener of this.listeners) listener();
+  }
+  subscribe(onChange: () => void) {
+    this.listeners.add(onChange);
+    return () => {
+      this.listeners.delete(onChange);
+    };
+  }
 }
 
-/** Mount the checkbox row itself, the way Flex does. */
-function mountCheckbox(item: MenuItem, ctl: Controller) {
-  const node = document.createElement('button');
-  document.body.appendChild(node);
-  const cleanup = item.onMount?.(node, { pull: ctl.pull });
-  const unmount = () => {
-    if (typeof cleanup === 'function') cleanup();
-    node.remove();
-  };
-  mounted.push(unmount);
-  return { node, unmount };
+const values = ['closed', 'open', 'always'];
+
+function toggle(source: Pull<number>, onToggle: (index: number) => void = () => {}) {
+  return pullToggleMenuItem({ id: 'when', label: 'Menu open', values, source, onToggle });
+}
+
+function checkbox(source: Pull<boolean>, action: (next: boolean) => void = () => {}) {
+  return checkboxMenuItem({
+    id: 'box',
+    textContent: 'Display mode',
+    source,
+    action: (_, next) => action(next)
+  });
 }
 
 describe('pullToggleMenuItem', () => {
-  test('paints the current value on mount', () => {
+  test('source change', () => {
     // arrange
-    const ctl = createNull();
-    const index = cell(1);
-    const item = pullToggleMenuItem({
-      id: 'when',
-      label: 'Menu open',
-      values: ['closed', 'open', 'always'],
-      source: index,
-      onToggle: index.set
-    });
+    const source = new Source(1);
+    const { value } = render(toggle(source));
+    expect(value('when')).toBe('open');
 
     // act
-    const { node } = mountToggle(item, 'when', ctl);
+    source.set(2);
+    flushSync();
 
     // assert
-    expect(node.textContent).toBe('open');
+    expect(value('when')).toBe('always');
   });
 
-  test('click cycles the value and repaints', () => {
+  test('click with { get } source, wraps', () => {
     // arrange
-    const ctl = createNull();
-    const index = cell(0);
-    const item = pullToggleMenuItem({
-      id: 'when',
-      label: 'Menu open',
-      values: ['closed', 'open', 'always'],
-      source: { get: index.get },
-      onToggle: index.set
+    let index = 2;
+    const row = toggle({ get: () => index }, (next) => {
+      index = next;
     });
-    const { node } = mountToggle(item, 'when', ctl);
+    const { ctl, value } = render(row);
 
     // act
-    item.action?.(ctl);
+    row.action?.(ctl);
+    flushSync();
 
     // assert
-    expect(index.get()).toBe(1);
-    expect(node.textContent).toBe('open');
+    expect(value('when')).toBe('closed');
   });
 
-  test('click wraps at the last value', () => {
+  test('ctl.pull.notify()', () => {
     // arrange
-    const ctl = createNull();
-    const index = cell(2);
-    const item = pullToggleMenuItem({
-      id: 'when',
-      label: 'Menu open',
-      values: ['closed', 'open', 'always'],
-      source: { get: index.get },
-      onToggle: index.set
-    });
-    const { node } = mountToggle(item, 'when', ctl);
+    let index = 0;
+    const { ctl, value } = render(toggle({ get: () => index }));
 
     // act
-    item.action?.(ctl);
+    index = 1;
+    ctl.pull.notify();
+    flushSync();
 
     // assert
-    expect(node.textContent).toBe('closed');
+    expect(value('when')).toBe('open');
   });
 
-  test('a second row with the same source moves without a rebuild', () => {
+  test('rebuild with a new source', async () => {
     // arrange
-    const ctl = createNull();
-    const index = cell(0);
-    const values = ['closed', 'open', 'always'];
-    const clicked = pullToggleMenuItem({
-      id: 'clicked',
-      label: 'A',
-      values,
-      source: index,
-      onToggle: index.set
-    });
-    const other = pullToggleMenuItem({
-      id: 'other',
-      label: 'B',
-      values,
-      source: index,
-      onToggle: index.set
-    });
-    mountToggle(clicked, 'clicked', ctl);
-    const { node } = mountToggle(other, 'other', ctl);
+    const first = new Source(0);
+    const second = new Source(1);
+    const { find, rebuild, value } = render(toggle(first));
+    const node = find('when-value');
 
     // act
-    clicked.action?.(ctl);
+    rebuild(toggle(second));
+    await tick();
 
     // assert
-    expect(node.textContent).toBe('open');
+    expect(find('when-value')).toBe(node);
+    expect(value('when')).toBe('open');
+    expect([first.listeners.size, second.listeners.size]).toEqual([0, 1]);
+
+    // act
+    second.set(2);
+    flushSync();
+
+    // assert
+    expect(value('when')).toBe('always');
   });
 
-  test('unmount removes the value and stops listening', () => {
+  test('value node', () => {
     // arrange
-    const ctl = createNull();
-    const index = cell(0);
-    const item = pullToggleMenuItem({
-      id: 'when',
-      label: 'Menu open',
-      values: ['closed', 'open', 'always'],
-      source: index,
-      onToggle: index.set
-    });
-    const { node, unmount } = mountToggle(item, 'when', ctl);
+    const source = cell(0);
 
     // act
-    unmount();
-    index.set(1);
+    const { find } = render(toggle(source));
 
     // assert
-    expect(node.textContent).toBe('');
-  });
-
-  test('a rebuilt row paints the widget that is mounted', () => {
-    // arrange
-    const ctl = createNull();
-    const index = cell(0);
-    const build = () =>
-      pullToggleMenuItem({
-        id: 'when',
-        label: 'Menu open',
-        values: ['closed', 'open', 'always'],
-        source: { get: index.get },
-        onToggle: index.set
-      });
-    const { node } = mountToggle(build(), 'when', ctl);
-    // A rebuild reuses the node, so the later row never mounts.
-    const rebuilt = build();
-
-    // act
-    rebuilt.action?.(ctl);
-
-    // assert
-    expect(node.textContent).toBe('open');
-  });
-
-  test('a rebuilt row does nothing once the host is unmounted', () => {
-    // arrange
-    const ctl = createNull();
-    const index = cell(0);
-    const build = () =>
-      pullToggleMenuItem({
-        id: 'when',
-        label: 'Menu open',
-        values: ['closed', 'open', 'always'],
-        source: { get: index.get },
-        onToggle: index.set
-      });
-    const { node, unmount } = mountToggle(build(), 'when', ctl);
-    const rebuilt = build();
-
-    // act
-    unmount();
-    rebuilt.action?.(ctl);
-
-    // assert
-    expect(index.get()).toBe(1);
-    expect(node.textContent).toBe('');
-  });
-
-  test('leaves the title to Svelte so the row still filters', () => {
-    // arrange
-    const index = cell(0);
-    const item = pullToggleMenuItem({
-      id: 'when',
-      label: 'Menu open',
-      values: ['closed', 'open'],
-      source: index,
-      onToggle: index.set
-    });
-
-    // act
-    const title = findChild(item, 'when-title');
-
-    // assert
-    expect(title.textContent).toBe('Menu open');
-    expect(item.canFilter).toBeUndefined();
+    const node = find('when-value');
+    expect([...node.classList]).toEqual(['oneput__fchild', 'oneput__toggle-value']);
+    expect(node.hasAttribute('aria-hidden')).toBe(false);
+    expect(node.hasAttribute('title')).toBe(false);
+    expect(find('when-title').textContent?.trim()).toBe('Menu open');
   });
 });
 
 describe('checkboxMenuItem', () => {
-  test('paints the current state on mount', () => {
+  test('source change', () => {
     // arrange
-    const ctl = createNull();
-    const checked = cell(true);
-    const item = checkboxMenuItem({
-      id: 'box',
-      textContent: 'Display mode',
-      source: checked,
-      action: (_, next) => checked.set(next)
+    const source = new Source(true);
+    const { checked } = render(checkbox(source));
+    expect(checked('box')).toBe('true');
+
+    // act
+    source.set(false);
+    flushSync();
+
+    // assert
+    expect(checked('box')).toBe('false');
+  });
+
+  test('click with { get } source', () => {
+    // arrange
+    let state = false;
+    const row = checkbox({ get: () => state }, (next) => {
+      state = next;
     });
+    const { ctl, checked } = render(row);
 
     // act
-    const { node } = mountCheckbox(item, ctl);
+    row.action?.(ctl);
+    flushSync();
 
     // assert
-    expect(node.getAttribute('aria-checked')).toBe('true');
+    expect(checked('box')).toBe('true');
   });
 
-  test('click flips the state and repaints', () => {
+  test('ctl.pull.notify()', () => {
     // arrange
-    const ctl = createNull();
-    const checked = cell(false);
-    const item = checkboxMenuItem({
-      id: 'box',
-      textContent: 'Display mode',
-      source: { get: checked.get },
-      action: (_, next) => checked.set(next)
-    });
-    const { node } = mountCheckbox(item, ctl);
+    let state = false;
+    const { ctl, checked } = render(checkbox({ get: () => state }));
 
     // act
-    item.action?.(ctl);
+    state = true;
+    ctl.pull.notify();
+    flushSync();
 
     // assert
-    expect(checked.get()).toBe(true);
-    expect(node.getAttribute('aria-checked')).toBe('true');
+    expect(checked('box')).toBe('true');
   });
 
-  test('a write elsewhere moves the box when the source notifies', () => {
+  test('rebuild with a new source', async () => {
     // arrange
-    const ctl = createNull();
-    const checked = cell(false);
-    const item = checkboxMenuItem({
-      id: 'box',
-      textContent: 'Display mode',
-      source: checked,
-      action: (_, next) => checked.set(next)
-    });
-    const { node } = mountCheckbox(item, ctl);
+    const first = new Source(false);
+    const second = new Source(true);
+    const { find, rebuild, checked } = render(checkbox(first));
+    const node = find('box');
 
     // act
-    checked.set(true);
+    rebuild(checkbox(second));
+    await tick();
 
     // assert
-    expect(node.getAttribute('aria-checked')).toBe('true');
+    expect(find('box')).toBe(node);
+    expect(checked('box')).toBe('true');
+    expect([first.listeners.size, second.listeners.size]).toEqual([0, 1]);
+
+    // act
+    second.set(false);
+    flushSync();
+
+    // assert
+    expect(checked('box')).toBe('false');
   });
 
-  test('a rebuilt row paints the widget that is mounted', () => {
+  test('row removed', async () => {
     // arrange
-    const ctl = createNull();
-    const checked = cell(false);
-    const build = () =>
-      checkboxMenuItem({
-        id: 'box',
-        textContent: 'Display mode',
-        source: { get: checked.get },
-        action: (_, next) => checked.set(next)
-      });
-    const { node } = mountCheckbox(build(), ctl);
-    // This is the Katex shape: the click invalidates, so the row that gets
-    // clicked next is a later build whose widget never mounted.
-    const rebuilt = build();
+    const source = new Source(false);
+    const { rebuild } = render(checkbox(source));
 
     // act
-    rebuilt.action?.(ctl);
+    rebuild();
+    await tick();
 
     // assert
-    expect(node.getAttribute('aria-checked')).toBe('true');
+    expect(source.listeners.size).toBe(0);
   });
 
-  test('a rebuilt row does nothing once the host is unmounted', () => {
+  test('notify in one instance', () => {
     // arrange
-    const ctl = createNull();
-    const checked = cell(false);
-    const build = () =>
-      checkboxMenuItem({
-        id: 'box',
-        textContent: 'Display mode',
-        source: { get: checked.get },
-        action: (_, next) => checked.set(next)
-      });
-    const { node, unmount } = mountCheckbox(build(), ctl);
-    const rebuilt = build();
+    let state = false;
+    const a = render(checkbox({ get: () => state }));
+    const b = render(checkbox({ get: () => state }));
 
     // act
-    unmount();
-    rebuilt.action?.(ctl);
+    state = true;
+    a.ctl.pull.notify();
+    flushSync();
 
     // assert
-    expect(checked.get()).toBe(true);
-    expect(node.getAttribute('aria-checked')).toBe('false');
+    expect([a.checked('box'), b.checked('box')]).toEqual(['true', 'false']);
   });
 
-  test('unmount stops listening', () => {
-    // arrange
-    const ctl = createNull();
-    const checked = cell(false);
-    const item = checkboxMenuItem({
-      id: 'box',
-      textContent: 'Display mode',
-      source: checked,
-      action: (_, next) => checked.set(next)
-    });
-    const { node, unmount } = mountCheckbox(item, ctl);
-
-    // act
-    unmount();
-    checked.set(true);
-
-    // assert
-    expect(node.getAttribute('aria-checked')).toBe('false');
-  });
-
-  test('a click in one instance does not paint another', () => {
-    // arrange
-    const ctlA = createNull();
-    const ctlB = createNull();
-    let checkedA = false;
-    let checkedB = false;
-    const itemA = checkboxMenuItem({
-      id: 'box',
-      textContent: 'Display mode',
-      source: { get: () => checkedA },
-      action: (_, next) => (checkedA = next)
-    });
-    const itemB = checkboxMenuItem({
-      id: 'box',
-      textContent: 'Display mode',
-      source: { get: () => checkedB },
-      action: (_, next) => (checkedB = next)
-    });
-    mountCheckbox(itemA, ctlA);
-    const { node: nodeB } = mountCheckbox(itemB, ctlB);
-    // Change B's state without a click on B, so only a paint can show it.
-    checkedB = true;
-
-    // act
-    itemA.action?.(ctlA);
-
-    // assert
-    expect(nodeB.getAttribute('aria-checked')).toBe('false');
-  });
-});
-
-describe('checkboxMenuItem with checked', () => {
-  test.each([true, false])('checked: %s - row state', (checked) => {
-    // arrange
-    const params = { id: 'box', textContent: 'Display mode', action: () => {} };
-
-    // act
-    const item = checkboxMenuItem({ ...params, checked });
-
-    // assert
-    expect(item.attr?.role).toBe('checkbox');
-    expect(item.attr?.['aria-checked']).toBe(String(checked));
-  });
-
-  test.each([true, false])('checked: %s - click reports the opposite', (checked) => {
+  test.each([true, false])('checked: %s', (state) => {
     // arrange
     const reported: boolean[] = [];
     const item = checkboxMenuItem({
       id: 'box',
       textContent: 'Display mode',
-      checked,
+      checked: state,
       action: (_, next) => reported.push(next)
     });
+    const { ctl, find, checked } = render(item);
 
     // act
-    item.action?.(createNull());
+    item.action?.(ctl);
+    flushSync();
 
     // assert
-    expect(reported).toEqual([!checked]);
+    expect(find('box').getAttribute('role')).toBe('checkbox');
+    expect(checked('box')).toBe(String(state));
+    expect(reported).toEqual([!state]);
   });
 });

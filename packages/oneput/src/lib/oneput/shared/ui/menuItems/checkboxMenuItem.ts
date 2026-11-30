@@ -1,7 +1,6 @@
 import type { Controller } from '../../../controllers/controller.js';
-import type { Pull } from '../../../lib/pull.js';
+import type { MaybePull, Pull } from '../../../lib/pull.js';
 import type { MenuItem } from '../../../types.js';
-import { PullCheckbox } from './pull/PullCheckbox.js';
 import { stdMenuItem, type StdMenuItemParams } from './stdMenuItem.js';
 
 /** Give one of the two. */
@@ -28,25 +27,32 @@ export type CheckboxMenuItemParams = CheckboxState & {
  * With `checked`, the row shows that value. Rebuild the menu to show a new
  * value.
  *
- * With `source`, the row shows `source.get()` from mount and updates after each
- * click, without a menu rebuild. `action` must write the new value before it
+ * With `source`, the row shows `source.get()` and updates after each click,
+ * without a menu rebuild. `action` must write the new value before it
  * returns, so that `get()` reads it.
  *
  * Give `source.subscribe` only if something else can change the value, such as
  * a key binding. Use a rebuild for other things that the value changes, such
- * as preview content. Keep one mode (`checked` or `source`) for a given row `id`.
+ * as preview content.
  */
 export function checkboxMenuItem(params: CheckboxMenuItemParams): MenuItem {
+  const { source } = params;
+  const ariaChecked: MaybePull<string> = source
+    ? {
+        get: () => String(source.get()),
+        // `bind` keeps `this` for a source that is a class instance.
+        subscribe: source.subscribe?.bind(source)
+      }
+    : String(params.checked);
+
   return stdMenuItem({
     id: params.id,
     tag: 'button',
     attr: {
       type: 'button',
       role: 'checkbox',
-      // With `source`, only the widget writes `aria-checked`.
-      ...(params.source ? {} : { 'aria-checked': String(params.checked) })
+      'aria-checked': ariaChecked
     },
-    onMount: params.source ? PullCheckbox.onMount(params.source) : undefined,
     textContent: params.textContent,
     closeMenuOnAction: params.closeMenuOnAction,
     bindingHint: params.bindingHint,

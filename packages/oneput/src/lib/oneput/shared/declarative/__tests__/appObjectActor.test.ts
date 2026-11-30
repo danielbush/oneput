@@ -5,11 +5,11 @@ import { Controller } from '../../../controllers/controller.js';
 import { fchild, hflex } from '../../../lib/builder.js';
 import { isPull } from '../../../lib/pull.js';
 import type { AppLayoutParams, FChildParams, FlexRealChild, UILayout } from '../../../types.js';
-import OneputController from '../../components/OneputController.svelte';
 import RowHarness from '../../components/WriteSafety.test.svelte';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
 import { StdMenuItemIds } from '../../ui/menuItems/stdMenuItem.js';
 import { swapInputElement, waitForState } from '../../test/index.js';
+import { mountOneput } from '../../test/mountOneput.js';
 import {
   icons,
   markedView,
@@ -454,23 +454,8 @@ test('after a full refresh fails, a value change does a full refresh', async () 
 
 /** Run the values app in a mounted Oneput, whose props are deep Svelte state. */
 async function mountValues(menu: ValuesMenu) {
-  const target = document.createElement('div');
-  document.body.append(target);
-  let ctl!: Controller;
-  const component = mount(OneputController, {
-    target,
-    props: {
-      run: (c: Controller) => {
-        ctl = c;
-      }
-    }
-  });
-  cleanups.push(() => {
-    void unmount(component);
-    target.remove();
-  });
-  flushSync();
-  ctl.currentProps.menuAnimationDuration = 0;
+  const { ctl, target, unmount } = mountOneput();
+  cleanups.push(unmount);
   ctl.menu.openMenu();
   const values = await runValuesOn(ctl, menu);
   flushSync();

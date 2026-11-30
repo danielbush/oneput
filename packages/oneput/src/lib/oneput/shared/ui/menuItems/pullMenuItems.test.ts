@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, describe, expect, test } from 'vitest';
-import type { Controller } from '../../../controllers/controller.js';
 import { hflex } from '../../../lib/builder.js';
 import { cell, type Pull } from '../../../lib/pull.js';
 import type { MenuItem } from '../../../types.js';
-import OneputController from '../../components/OneputController.svelte';
+import { mountOneput } from '../../test/mountOneput.js';
 import { checkboxMenuItem } from './checkboxMenuItem.js';
 import { pullToggleMenuItem } from './pullToggleMenuItem.js';
 
@@ -20,18 +19,8 @@ afterEach(() => {
  * `innerUI` because the menu animates, which the test DOM cannot do.
  */
 function render(...items: MenuItem[]) {
-  const target = document.createElement('div');
-  let ctl!: Controller;
-  const component = mount(OneputController, {
-    target,
-    props: {
-      run: (c: Controller) => {
-        ctl = c;
-      }
-    }
-  });
-  cleanups.push(() => unmount(component));
-  flushSync();
+  const { ctl, target, unmount } = mountOneput();
+  cleanups.push(unmount);
   const rebuild = (...next: MenuItem[]) => {
     ctl.currentProps.innerUI = hflex({ id: 'inner', children: next });
     flushSync();

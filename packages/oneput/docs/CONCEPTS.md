@@ -237,16 +237,18 @@ Rules:
 - For the source (`Pull`, `cell()`, `notifier()`), see Parts in
   CONTROLLED_PATTERN.
 
-### REACTIVE_PROPS - a possible future UPDATE_MECHANISM
+### REACTIVE_PROPS - an UPDATE_MECHANISM
 
-Status: Oct-2026 - an idea only. It is not built. We record it here so we can come back
-to it.
+Status: Built (`shared/components/pullReader.ts`, `FChild.svelte`, `Flex.svelte`).
 
-The idea: an fchild takes a `Pull` directly as a prop, for example
-`attr: { checked: source }` or `textContent: source`. Inside `FChild`, Svelte's
-`createSubscriber` turns `get` + `subscribe` into a reactive read, and Svelte
-updates only that property when the source notifies. Consumers still write
-plain JS (`{ get }`, `cell()`, `notifier()`) and do not use Svelte.
+`FChild` and `Flex` accept a `Pull<T>` directly for `textContent`, `htmlContent`,
+or any individual attribute in `attr` (e.g. `attr: { disabled: isDisabled, 'aria-checked': isChecked }`).
+Inside `pullReader`, Svelte 5's `createSubscriber` turns `get` + `subscribe` (plus
+`MountContext.pull` for plain `{ get }` sources) into a reactive read, so Svelte
+updates only that DOM node or attribute when the source notifies — and every
+resolved value still passes through `checkedElement` / `checkedRichContent`.
+Consumers stay reactivity-agnostic: pass `{ get }`, `cell()`, `notifier()`, a
+Svelte store, or a TC39 signal from `@oneput/signals` via `signalSource(sig)`.
 
 What it changes, compared with PULL_OBJECT:
 
@@ -1166,7 +1168,10 @@ This is the question that the other two terms do not cover.
   `ctl.pull`, and it sets the DOM property itself. Use this for one value that
   must change without a rebuild. This is what Oneput uses now. See
   PULL_OBJECT.
-- **REACTIVE_PROPS**: not built. See REACTIVE_PROPS.
+- **REACTIVE_PROPS**: built (`pullReader.ts`, `FChild.svelte`, `Flex.svelte`).
+  Pass a `Pull` directly to `textContent`, `htmlContent`, or any `attr` value
+  (including TC39 signals via `signalSource(sig)`), and Svelte updates that DOM
+  spot in place through `domSafety`. See REACTIVE_PROPS.
 
 Questions 1 and 2 are about who may change the value. Question 3 is about how
 the screen catches up. You can combine any answer to 3 with any answer to 1 or 2.

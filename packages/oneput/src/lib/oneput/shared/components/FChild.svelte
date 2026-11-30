@@ -14,7 +14,7 @@
   import { renderIcon } from '../../lib/icons.js';
   import type { FChildParams } from '../../types.js';
   import { getMountContext } from './mountContext.js';
-  import { pullReader } from './reactivePull.js';
+  import { pullReader } from './pullReader.js';
 
   type Props = FChildParams;
   let node: HTMLElement | null = $state(null);

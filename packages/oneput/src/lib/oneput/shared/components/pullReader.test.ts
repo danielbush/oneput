@@ -10,7 +10,7 @@ import { cell, notifier, type Notifier, type Pull } from '../../lib/pull.js';
 import type { FlexRealChild } from '../../types.js';
 import { signalSource } from '../declarative/signalSource.js';
 import OneputController from './OneputController.svelte';
-import { pullReader } from './reactivePull.js';
+import { pullReader } from './pullReader.js';
 import Harness from './WriteSafety.test.svelte';
 
 const cleanups: (() => void)[] = [];

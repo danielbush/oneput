@@ -17,7 +17,7 @@
     type MountContext
   } from '../../types.js';
   import { getMountContext } from './mountContext.js';
-  import { pullReader } from './reactivePull.js';
+  import { pullReader } from './pullReader.js';
 
   type Props = { class: string } & FlexParams;
   let { class: topLevelClass, ...props }: Props = $props();

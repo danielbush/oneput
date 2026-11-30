@@ -182,7 +182,7 @@ export class InputController {
     // input element.
     //
     // TODO: I think we could use svelte tick() here?
-    this.afterThisTask(() => this.inputElement?.focus());
+    this.afterThisTask('focus');
   };
 
   private pendingMove?: ReturnType<typeof setTimeout>;
@@ -193,13 +193,20 @@ export class InputController {
    * undo each other. Another AppObject activation (a run, replace, exit or
    * resume) before the task also cancels it: a focus move belongs to the
    * activation that asked for it.
+   *
+   * Emits `input-focus-settled` when the latest move runs or is cancelled by
+   * an activation. A replaced move emits nothing.
    */
-  private afterThisTask(move: () => void) {
+  private afterThisTask(move: 'focus' | 'blur') {
     clearTimeout(this.pendingMove);
     const generation = this.ctl.app.currentGeneration;
     this.pendingMove = setTimeout(() => {
       this.pendingMove = undefined;
-      if (generation === this.ctl.app.currentGeneration) move();
+      const ran = generation === this.ctl.app.currentGeneration;
+      if (ran) this.inputElement?.[move]();
+      // Read after the move: its native focus or blur handlers can queue another.
+      const pending = this.pendingMove !== undefined;
+      this.ctl.events.emit({ type: 'input-focus-settled', payload: { move, ran, pending } });
     }, 0);
   }
 
@@ -216,7 +223,7 @@ export class InputController {
    * activation before the task cancels it.
    */
   blur = () => {
-    this.afterThisTask(() => this.inputElement?.blur());
+    this.afterThisTask('blur');
   };
 
   /** True when the input element has native browser focus. */

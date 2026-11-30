@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { Controller } from '../controller.js';
+import { hflex } from '../../lib/builder.js';
 import { walk } from '../../lib/utils.js';
 import type { FChildParams, FlexParams } from '../../types.js';
 import { StandardLayout } from '../../shared/ui/layout/StandardLayout.js';
@@ -87,5 +88,48 @@ describe('invalidate', () => {
 
     // assert
     expect(ctl.currentProps.inputUI?.input).toBeUndefined();
+  });
+});
+
+describe('set-layout-ui', () => {
+  test('setParams - emitted once, after all the layout UI is written', () => {
+    // arrange
+    const ctl = createNull();
+    const ui = (text: string) => ({
+      inputUI: { left: hflex({ id: `input-${text}`, children: [] }) },
+      menuUI: { layoutHeader: hflex({ id: `menu-${text}`, children: [] }) },
+      innerUI: hflex({ id: `inner-${text}`, children: [] }),
+      outerUI: hflex({ id: `outer-${text}`, children: [] })
+    });
+    let shown = ui('old');
+    ctl.ui.setLayout({
+      configure: ({ menuTitle }) => {
+        shown = ui(String(menuTitle));
+      },
+      get inputUI() {
+        return shown.inputUI;
+      },
+      get menuUI() {
+        return shown.menuUI;
+      },
+      get innerUI() {
+        return shown.innerUI;
+      },
+      get outerUI() {
+        return shown.outerUI;
+      }
+    });
+    ctl.ui.invalidate();
+    const seen: (string | undefined)[][] = [];
+    ctl.events.on('set-layout-ui', () => {
+      const { inputUI, menuUI, innerUI, outerUI } = ctl.currentProps;
+      seen.push([inputUI?.left?.id, menuUI?.layoutHeader?.id, innerUI?.id, outerUI?.id]);
+    });
+
+    // act
+    ctl.ui.setParams({ menuTitle: 'new' });
+
+    // assert
+    expect(seen).toEqual([['input-new', 'menu-new', 'inner-new', 'outer-new']]);
   });
 });

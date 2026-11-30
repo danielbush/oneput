@@ -6,7 +6,7 @@
  */
 import { Controller } from '../../../controllers/controller.js';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
-import { waitForState } from '../../test/index.js';
+import { inputFocusSettled, waitForState } from '../../test/index.js';
 import { appObjectActor, attachAppObjectActor } from '../appObjectActor.js';
 import type { LayoutSlots, RowParams, ViewDef } from '../interpreter.js';
 import type { OneputEvent } from '../oneputEvents.js';
@@ -119,11 +119,6 @@ export function rowFocused(ctl: Controller, id: string) {
   });
 }
 
-/** Let Oneput's queued focus and refreshes run. */
-export async function settle() {
-  for (let task = 0; task < 3; task++) await new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 type FocusOptions = {
   initial?: FocusState['state'];
   /** Attach the actor (`attachAppObjectActor`) instead of owning it. */
@@ -135,9 +130,9 @@ type FocusOptions = {
 
 /**
  * Run the focus app over a home AppObject, with the input in the document so
- * that it can get native focus. In `typing` with the menu open, `shown`
- * resolves when `input-row` and the input have focus; otherwise after
- * {@link settle}.
+ * that it can get native focus. `shown` resolves when the first view's input
+ * focus or blur has run. In `typing` with the menu open, it also needs
+ * `input-row` and the input to have focus.
  */
 export function runFocus(
   controllers: Controller[],
@@ -162,9 +157,12 @@ export function runFocus(
   const app = attach
     ? attachAppObjectActor(ctl, actor, sources, layouts)
     : appObjectActor(ctl, actor, sources, layouts);
-  const focused = initial === 'typing' && menuOpen;
-  const ready = focused && Promise.all([rowFocused(ctl, 'input-row'), inputFocused(ctl, true)]);
+  const move = initial === 'typing' ? 'focus' : 'blur';
+  const settled = inputFocusSettled(ctl, { move, ran: true });
+  const shown =
+    initial === 'typing' && menuOpen
+      ? Promise.all([rowFocused(ctl, 'input-row'), inputFocused(ctl, true), settled])
+      : settled;
   ctl.app.run(app);
-  const shown = ready || settle();
   return { ctl, app, home, state, shown };
 }

@@ -2414,3 +2414,82 @@ describe('AppController', () => {
     });
   });
 });
+
+describe('set-layout-ui listener replaces the app', () => {
+  it('does not start the outgoing app', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const started: string[] = [];
+    const replacement: AppObject = { onStart: () => started.push('replacement') };
+    const stop = ctl.events.on('set-layout-ui', () => {
+      stop();
+      ctl.app.replace(replacement);
+    });
+
+    // act
+    ctl.app.run({
+      layout: { layout: () => layout('outgoing'), params: {} },
+      onStart: () => started.push('outgoing')
+    });
+
+    // assert
+    expect(started).toEqual(['replacement']);
+    expect(ctl.app.isCurrent(replacement)).toBe(true);
+  });
+
+  it('does not resume the outgoing app', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const resumed: string[] = [];
+    const replacement: AppObject = {};
+    ctl.app.run({
+      layout: { layout: () => layout('parent'), params: {} },
+      onResume: () => resumed.push('parent')
+    });
+    ctl.app.run({});
+    const stop = ctl.events.on('set-layout-ui', () => {
+      stop();
+      ctl.app.replace(replacement);
+    });
+
+    // act
+    ctl.app.exit();
+
+    // assert
+    expect(resumed).toEqual([]);
+    expect(ctl.app.isCurrent(replacement)).toBe(true);
+  });
+
+  it('ends the watch refresh of the outgoing app', async () => {
+    // arrange
+    const ctl = Controller.createNull({ menuOpen: true });
+    const model = notifier();
+    const replaced = Promise.withResolvers<void>();
+    let key = '$mod+a';
+    const replacement: AppObject = {
+      actions: () => ({
+        SAVE: { action: () => {}, binding: { bindings: [key], description: 'Save' } }
+      })
+    };
+    ctl.app.run({
+      layout: { layout: () => layout('outgoing'), params: {} },
+      watch: () => [model],
+      actions: () => ({}),
+      onRefresh: () => {
+        const stop = ctl.events.on('set-layout-ui', () => {
+          stop();
+          ctl.app.replace(replacement);
+          // Only a later binding invalidation can publish this key.
+          key = '$mod+b';
+          replaced.resolve();
+        });
+      }
+    });
+
+    // act
+    await replaced.promise;
+
+    // assert
+    expect(ctl.keys.getCurrentBindings().SAVE?.bindings).toEqual(['$mod+a']);
+  });
+});

@@ -1,7 +1,12 @@
+import { flushSync, mount, unmount } from 'svelte';
+import { writable } from 'svelte/store';
 import { afterEach, expect, test } from 'vitest';
 import { Controller } from '../../../controllers/controller.js';
 import { fchild, hflex } from '../../../lib/builder.js';
-import type { AppLayoutParams, UILayout } from '../../../types.js';
+import { isPull } from '../../../lib/pull.js';
+import type { AppLayoutParams, FChildParams, FlexRealChild, UILayout } from '../../../types.js';
+import OneputController from '../../components/OneputController.svelte';
+import RowHarness from '../../components/WriteSafety.test.svelte';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
 import { StdMenuItemIds } from '../../ui/menuItems/stdMenuItem.js';
 import { swapInputElement, waitForState } from '../../test/index.js';
@@ -21,6 +26,7 @@ import {
   nextTask,
   oldStructure,
   runValues,
+  runValuesOn,
   shownStructure,
   shownValues,
   type ValuesMenu
@@ -122,8 +128,10 @@ function createPageActor(second: PageView = secondView) {
 }
 
 const controllers: Controller[] = [];
+const cleanups: (() => void)[] = [];
 
 afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
   for (const ctl of controllers) ctl._destroy();
   controllers.length = 0;
 });
@@ -442,6 +450,200 @@ test('after a full refresh fails, a value change does a full refresh', async () 
   expect(afterError).toEqual(oldStructure);
   expect(shownValues(ctl).status).toBe('Status 2');
   expect(shownStructure(ctl)).toEqual(newStructure);
+});
+
+/** Run the values app in a mounted Oneput, whose props are deep Svelte state. */
+async function mountValues(menu: ValuesMenu) {
+  const target = document.createElement('div');
+  document.body.append(target);
+  let ctl!: Controller;
+  const component = mount(OneputController, {
+    target,
+    props: {
+      run: (c: Controller) => {
+        ctl = c;
+      }
+    }
+  });
+  cleanups.push(() => {
+    void unmount(component);
+    target.remove();
+  });
+  flushSync();
+  ctl.currentProps.menuAnimationDuration = 0;
+  ctl.menu.openMenu();
+  const values = await runValuesOn(ctl, menu);
+  flushSync();
+  return {
+    ...values,
+    textNode: () => target.querySelector('#live-text'),
+    /** The `textContent` prop of the live row, as Svelte gives it to `FChild`. */
+    textProp: () => {
+      const row = ctl.currentProps.menuItems?.find(({ id }) => id === 'live');
+      return (row?.children?.[0] as FChildParams | undefined)?.textContent;
+    }
+  };
+}
+
+const liveMenu: ValuesMenu = {
+  items: [{ id: 'live', build: 'live', params: { text: { $from: 'live' } } }]
+};
+
+test('a live param updates its DOM node without a menu rebuild', async () => {
+  // arrange
+  const { ctl, cells, changeView, textNode } = await mountValues(liveMenu);
+  const node = textNode();
+  const textBefore = node?.textContent?.trim();
+  changeView();
+
+  // act
+  cells.live.set('Live 2');
+  await nextTask();
+
+  // assert
+  expect(textBefore).toBe('Live 1');
+  expect(textNode()).toBe(node);
+  expect(node?.textContent?.trim()).toBe('Live 2');
+  expect(shownStructure(ctl)).toEqual(oldStructure);
+});
+
+test('a live param keeps the same Pull in Svelte state after a full refresh', async () => {
+  // arrange
+  const { ctl, actor, cells, changeView, textNode, textProp } = await mountValues(liveMenu);
+  const pull = textProp();
+  changeView();
+
+  // act
+  actor.notifyNew();
+  await nextTask();
+  const pullAfter = textProp();
+  cells.live.set('Live 2');
+  await nextTask();
+
+  // assert
+  expect(isPull(pull)).toBe(true);
+  expect(shownStructure(ctl)).toEqual(newStructure);
+  expect(pullAfter).toBe(pull);
+  expect(textNode()?.textContent?.trim()).toBe('Live 2');
+});
+
+test('a live source that throws notifies, keeps its text, and can recover', async () => {
+  // arrange
+  // Mount only the row: a mounted notification animates, which the test DOM cannot do.
+  const { ctl, cells, changeView } = await runValues(controllers, liveMenu);
+  const target = document.createElement('div');
+  const row = ctl.currentProps.menuItems?.find(({ id }) => id === 'live') as FlexRealChild;
+  const component = mount(RowHarness, { target, props: { source: writable(row) } });
+  cleanups.push(() => void unmount(component));
+  flushSync();
+  const textNode = () => target.querySelector('#live-text');
+  changeView();
+
+  // act
+  cells.live.set('broken');
+  await nextTask();
+  const notified = JSON.stringify(ctl.currentProps.injectUI);
+  const textAfterError = textNode()?.textContent?.trim();
+  cells.live.set('Live 2');
+  await nextTask();
+
+  // assert
+  expect(notified).toContain('Expected each source to read without an error');
+  expect(textAfterError).toBe('Live 1');
+  expect(textNode()?.textContent?.trim()).toBe('Live 2');
+  expect(shownStructure(ctl)).toEqual(oldStructure);
+});
+
+test('a broken live source notifies and does not stop other value updates', async () => {
+  // arrange
+  const { ctl, state, cells, changeView } = await runValues(controllers, liveMenu);
+  const disabledBefore = sendButton(ctl).attr?.disabled;
+  state.canSave = true;
+  changeView();
+
+  // act
+  cells.live.set('broken');
+  cells.placeholder.set('Placeholder 2');
+  await nextTask();
+
+  // assert
+  expect(JSON.stringify(ctl.currentProps.injectUI)).toContain(
+    'Expected each source to read without an error'
+  );
+  expect(shownValues(ctl).placeholder).toBe('Placeholder 2');
+  expect(disabledBefore).toBe(true);
+  expect(sendButton(ctl).attr?.disabled).toBeFalsy();
+  expect(shownStructure(ctl)).toEqual(oldStructure);
+});
+
+test('a row that changes its live source shows only the new source', async () => {
+  // arrange
+  const menu: ValuesMenu = { ...liveMenu };
+  const { actor, cells, changeView, textNode } = await mountValues(menu);
+  const shownText = () => textNode()?.textContent?.trim();
+  menu.items = [{ id: 'live', build: 'live', params: { text: { $from: 'row' } } }];
+  changeView();
+  actor.notifyNew();
+  await nextTask();
+  const afterSwitch = shownText();
+
+  // act
+  cells.row.set('Row 2');
+  cells.live.set('Live 2');
+  await nextTask();
+  const afterBoth = shownText();
+  cells.live.set('Live 3');
+  await nextTask();
+
+  // assert
+  expect(afterSwitch).toBe('Row 1');
+  expect(afterBoth).toBe('Row 2');
+  expect(shownText()).toBe('Row 2');
+});
+
+test('a readable in a live param and a static param does a full refresh', async () => {
+  // arrange
+  const from = { $from: 'live' } as const;
+  const { ctl, cells, changeView } = await runValues(controllers, {
+    items: [{ id: 'live', build: 'live', params: { text: from, label: from } }]
+  });
+  changeView();
+
+  // act
+  cells.live.set('Live 2');
+  await nextTask();
+
+  // assert
+  expect(JSON.stringify(ctl.currentProps.menuItems)).toContain('Live 2');
+  expect(shownStructure(ctl)).toEqual(newStructure);
+});
+
+test('a change to a live-only source keeps the layout and input and updates Send', async () => {
+  // arrange
+  const { ctl, state, cells, changeView } = await runValues(controllers, liveMenu);
+  await ctl.input.typeText(' draft');
+  ctl.input.setPlaceholder('Placeholder 9');
+  const before = shownValues(ctl);
+  const disabledBefore = sendButton(ctl).attr?.disabled;
+  changeView();
+
+  // act
+  cells.live.set('Live 2');
+  await nextTask();
+  const layoutBefore = ctl.currentProps.outerUI;
+  cells.live.set('Live 3');
+  await nextTask();
+  const layoutAfter = ctl.currentProps.outerUI;
+  state.canSave = true;
+  cells.live.set('Live 4');
+  await nextTask();
+
+  // assert
+  expect(layoutAfter).toBe(layoutBefore);
+  expect(shownValues(ctl)).toEqual(before);
+  expect(disabledBefore).toBe(true);
+  expect(sendButton(ctl).attr?.disabled).toBeFalsy();
+  expect(shownStructure(ctl)).toEqual(oldStructure);
 });
 
 test('a queued value update does not change a child, and resume shows the value', async () => {

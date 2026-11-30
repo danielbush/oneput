@@ -4,11 +4,15 @@
  * refresh re-reads metadata and picks up the new rows, key bindings, and focus.
  */
 import { Controller } from '../../../controllers/controller.js';
-import { cell } from '../../../lib/pull.js';
+import { menuItem } from '../../../lib/builder.js';
+import { cell, type Cell } from '../../../lib/pull.js';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
 import { appObjectActor } from '../appObjectActor.js';
 import {
+  live,
   readable,
+  rowBuilder,
+  slot,
   type LayoutSlots,
   type RowParams,
   type ViewDef,
@@ -20,9 +24,22 @@ import { focusedRow } from './focusApp.js';
 import { icons } from './notesApp.js';
 
 const layouts = { standard: standardLayout(icons) };
-const builders = { default: standardRow };
+const builders = {
+  default: standardRow,
+  live: rowBuilder({
+    params: { text: live<string>(), label: slot<string | undefined>() },
+    build: ({ id, params: { text, label } }) =>
+      menuItem({
+        id,
+        children: (b) => [
+          b.fchild({ id: `${id}-text`, textContent: text }),
+          b.fchild({ id: `${id}-label`, textContent: label })
+        ]
+      })
+  })
+};
 type Rows = RowParams<typeof builders>;
-type Sources = Record<'status' | 'title' | 'placeholder' | 'text' | 'row', string>;
+type Sources = Record<'status' | 'title' | 'placeholder' | 'text' | 'row' | 'live', string>;
 type SaveEvent = { type: 'SAVE' };
 export type ValuesMenu = NonNullable<ValuesView['menu']>;
 type ValuesView = ViewDef<Sources, 'rows', SaveEvent, Rows, LayoutSlots<typeof layouts>>;
@@ -57,10 +74,26 @@ export function nextTask() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
-/** Start the values app, merging optional `menu` config into its view. */
+/** A source that throws while its cell holds 'broken'. */
+function breakable(source: Cell<string>) {
+  return {
+    ...source,
+    get: () => {
+      if (source.get() === 'broken') throw new Error('Broken');
+      return source.get();
+    }
+  };
+}
+
+/** Start the values app on a null controller, merging optional `menu` config into its view. */
 export async function runValues(controllers: Controller[], menu: ValuesMenu = {}) {
   const ctl = Controller.createNull({ menuOpen: true });
   controllers.push(ctl);
+  return runValuesOn(ctl, menu);
+}
+
+/** Start the values app on `ctl`, for example that of a mounted Oneput. */
+export async function runValuesOn(ctl: Controller, menu: ValuesMenu) {
   ctl.app.run({
     layout: {
       layout: (c: Controller, params: object) => StandardLayout.create(c, params, icons),
@@ -78,6 +111,7 @@ export async function runValues(controllers: Controller[], menu: ValuesMenu = {}
     placeholder: cell('Placeholder 1'),
     text: cell('Text 1'),
     row: cell('Row 1'),
+    live: cell('Live 1'),
     rows: cell<readonly ViewRow<Rows, Sources, SaveEvent>[]>([listRow('List 1')])
   };
   const snapshot = () => ({
@@ -103,23 +137,17 @@ export async function runValues(controllers: Controller[], menu: ValuesMenu = {}
       listeners.forEach((listener) => listener());
     }
   };
-  const status = {
-    ...cells.status,
-    get: () => {
-      if (cells.status.get() === 'broken') throw new Error('Broken');
-      return cells.status.get();
-    }
-  };
   const app = appObjectActor(
     ctl,
     actor,
     {
       slot: {
-        status: readable(status),
+        status: readable(breakable(cells.status)),
         title: readable(cells.title),
         placeholder: readable(cells.placeholder),
         text: readable(cells.text),
-        row: readable(cells.row)
+        row: readable(cells.row),
+        live: readable(breakable(cells.live))
       },
       menu: { rows: readable(cells.rows) },
       menuItem: builders

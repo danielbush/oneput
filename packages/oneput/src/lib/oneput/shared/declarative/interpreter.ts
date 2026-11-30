@@ -1,6 +1,6 @@
 import type { Controller } from '../../controllers/controller.js';
 import type { ActionBinding } from '../../lib/bindings.js';
-import type { Pull } from '../../lib/pull.js';
+import type { MaybePull, Pull } from '../../lib/pull.js';
 import type { AppLayoutParams, Menu, MenuItem, UIFlags, UILayout } from '../../types.js';
 import { err, ok, Result } from 'neverthrow';
 
@@ -147,12 +147,29 @@ function named<Name extends string, Source>(
 
 declare const slotType: unique symbol;
 
-/** Phantom type marker for a layout slot or row param. Create with {@link slot}. */
+/** Phantom type marker for a layout slot or static row param. Create with {@link slot}. */
 export type Slot<T> = { readonly [slotType]?: T };
 
 /** Declares the type of a layout slot or row builder param (e.g. `slot<string>()`). */
 export function slot<T>(): Slot<T> {
   return {};
+}
+
+/** Marker for a row param that can update without a menu rebuild. Create with {@link live}. */
+export class Live<T> {
+  /** Type only: carries `T` and keeps `Live` and `Slot` from being interchangeable. */
+  declare protected readonly type: T;
+}
+
+/**
+ * Declares a row builder param that can update without a menu rebuild.
+ * Views fill it like a `slot<T>()` param, but `build` receives `MaybePull<T>`:
+ * a `Pull<T>` for a {@link readable} source, or a plain `T` for a literal or a
+ * snapshot function. Pass it to a prop that accepts `MaybePull`, or derive
+ * another `Pull` from it. Do not read it in `build`: that copy would go stale.
+ */
+export function live<T>(): Live<T> {
+  return new Live();
 }
 
 type SlotMap = Record<string, Slot<unknown>>;
@@ -188,23 +205,35 @@ export type LayoutSlots<Layouts extends ViewLayouts> = {
   [Name in keyof Layouts]: SlotTypes<Layouts[Name]['slots']>;
 };
 
+type ParamMap = Record<string, Slot<unknown> | Live<unknown>>;
+
+/** The type that a view gives for a param. */
+type ParamType<Param> = Param extends Live<infer T> ? T : Param extends Slot<infer T> ? T : never;
+
+/** The type that `build` receives for a param. */
+type BuildType<Param> = Param extends Live<infer T> ? MaybePull<T> : ParamType<Param>;
+
 /**
  * Defines a menu row builder registered under `sources.menuItem`.
  * `activate` is passed when the row declares `send`.
  */
-export type RowBuilder<Params extends SlotMap = SlotMap> = {
+export type RowBuilder<Params extends ParamMap = ParamMap> = {
   params: Params;
   build(
-    row: { id: string; params: OptionalUndefined<SlotTypes<Params>> },
+    row: {
+      id: string;
+      params: OptionalUndefined<{ [Name in keyof Params]: BuildType<Params[Name]> }>;
+    },
     activate?: () => void
   ): MenuItem;
 };
 
 /**
  * Defines a {@link RowBuilder}. Params are required on rows unless their type
- * includes `undefined` (e.g. `slot<string | undefined>()`).
+ * includes `undefined` (e.g. `slot<string | undefined>()`). Declare each param
+ * with {@link slot}, or with {@link live} to update it without a menu rebuild.
  */
-export function rowBuilder<Params extends SlotMap>(
+export function rowBuilder<Params extends ParamMap>(
   builder: RowBuilder<Params> & {
     params: { [Name in keyof Params & InheritedName]: never };
   }
@@ -215,7 +244,9 @@ export function rowBuilder<Params extends SlotMap>(
 export type RowBuilders = Record<string, RowBuilder>;
 
 export type RowParams<Builders extends RowBuilders> = {
-  [Name in keyof Builders]: SlotTypes<Builders[Name]['params']>;
+  [Name in keyof Builders]: {
+    [Param in keyof Builders[Name]['params']]: ParamType<Builders[Name]['params'][Param]>;
+  };
 };
 
 type TypesByName = Record<string, object>;
@@ -360,9 +391,38 @@ export type ViewSnapshot<
 /** Reactive external source (`get` + `subscribe`), e.g. an adapted signal. */
 export type ReadableSource<T> = Required<Pull<T>>;
 
+/**
+ * The `Pull` that `live` params share for one readable source. If the source
+ * throws, `get` returns the last value that was read, because an error thrown
+ * while Svelte renders would stop its update. `checkLive` reports the error.
+ *
+ * Must be a class instance: Svelte `$state` wraps a plain object in a new proxy
+ * on each menu refresh, and `pullReader` would then subscribe again.
+ */
+class LivePull<T> implements ReadableSource<T> {
+  readonly #source: ReadableSource<T>;
+  #last: T;
+
+  constructor(source: ReadableSource<T>, initial: T) {
+    this.#source = source;
+    this.#last = initial;
+  }
+
+  /** Reads the source. Each successful read becomes the fallback of `get`. */
+  sample(): Result<T, ReadError> {
+    return attempt(() => this.#source.get()).map((value) => (this.#last = value));
+  }
+
+  // Arrow functions, so a builder can pass `get` or `subscribe` on its own.
+  readonly get = (): T => this.sample().unwrapOr(this.#last);
+
+  readonly subscribe = (onChange: () => void) => this.#source.subscribe(onChange);
+}
+
 /** Branded wrapper for external reactive sources. Create with {@link readable}. */
 export class Readable<T> {
   readonly #source: ReadableSource<T>;
+  #pull?: LivePull<T>;
 
   private constructor(source: ReadableSource<T>) {
     this.#source = source;
@@ -375,12 +435,22 @@ export class Readable<T> {
   get source(): ReadableSource<T> {
     return this.#source;
   }
+
+  /** The same `Pull` on each call, or an error if the source cannot be read now. */
+  livePull(): Result<LivePull<T>, ReadError> {
+    const pull = this.#pull;
+    if (pull) return pull.sample().map(() => pull);
+    return attempt(() => this.#source.get()).map(
+      (value) => (this.#pull = new LivePull(this.#source, value))
+    );
+  }
 }
 
 /**
  * Wraps an external reactive source (`get` + `subscribe`) for use in `ViewSources`.
  * The adapter subscribes to it and rebuilds the menu only when the menu list or a
- * row param reads it; otherwise it updates only the layout and input. Return a new
+ * `slot` row param reads it; otherwise it updates only the layout and input. A
+ * {@link live} row param updates its own row props. Return a new
  * object when a value changes—layout updates compare values with `Object.is` and
  * ignore in-place mutations.
  */
@@ -424,6 +494,7 @@ export type ViewContext = {
  * Each `slot`/`menu` entry can be either a snapshot function or a {@link readable} source.
  * Source functions and row builders must not read a readable source directly, because
  * the adapter cannot track that read; reference the source by `$from` in the view or row.
+ * A builder that shows a readable source without a menu rebuild takes it as a {@link live} param.
  */
 export type ViewSources<
   Snapshot,
@@ -518,10 +589,16 @@ export type ViewValues = {
 
 export type OneputView<Event extends RowEvent = RowEvent> = ViewValues & {
   menu: Menu;
-  /** Readable sources read by the menu list or row params. */
+  /** Readable sources read by the menu list or `slot` row params (not `live` ones). */
   menuReadables: ReadonlySet<ReadableSource<unknown>>;
   /** Re-reads {@link ViewValues} for the same snapshot without rebuilding rows. */
   readValues: () => Result<ViewValues, ViewError>;
+  /**
+   * Reads the sources of the `live` params of this view's rows, and gives an
+   * error if one cannot be read. Separate from `readValues`, so that a broken
+   * row source does not stop other updates.
+   */
+  checkLive: () => Result<void, ReadError>;
   settings: ViewSettings;
   inputFocus?: InputFocus;
   /** Row ID to focus (`menu.focusItem`). */
@@ -593,23 +670,34 @@ export function renderActiveView<
   }
 
   const menuReadables = new Set<ReadableSource<unknown>>();
+  const livePulls = new Set<LivePull<unknown>>();
+
+  type ReadReadable = (readable: Readable<unknown>) => Result<unknown, ReadError>;
+  const readCurrent: ReadReadable = ({ source }) => attempt(() => source.get());
+  const readForMenu: ReadReadable = (readable) => {
+    menuReadables.add(readable.source);
+    return readCurrent(readable);
+  };
+  const readLive: ReadReadable = (readable) =>
+    readable.livePull().map((pull) => {
+      livePulls.add(pull);
+      return pull;
+    });
 
   const read = (
     value: unknown,
-    used?: Set<ReadableSource<unknown>>
+    readReadable = readCurrent
   ): Result<unknown, NameError | ReadError> =>
     isFrom(value)
-      ? named(slotSources, value.$from as keyof Source & string).andThen((source) => {
-          if (!isReadable(source)) return attempt(() => source(snapshot, context));
-          used?.add(source.source);
-          return attempt(() => source.source.get());
-        })
+      ? named(slotSources, value.$from as keyof Source & string).andThen((source) =>
+          isReadable(source) ? readReadable(source) : attempt(() => source(snapshot, context))
+        )
       : ok(value);
 
-  const readAll = (record: Record<string, unknown>, used?: Set<ReadableSource<unknown>>) =>
+  const readAll = (record: Record<string, unknown>, readerOf?: (name: string) => ReadReadable) =>
     Result.combine(
       Object.keys(record).map((name) =>
-        read(record[name], used).map((value) => [name, value] as const)
+        read(record[name], readerOf?.(name)).map((value) => [name, value] as const)
       )
     ).map((entries) => {
       const values = slotRecord<unknown>();
@@ -636,12 +724,14 @@ export function renderActiveView<
       }))
     );
 
+  const checkLive = (): Result<void, ReadError> =>
+    Result.combine([...livePulls].map((pull) => pull.sample())).map(() => undefined);
+
   let listRows: readonly AnyRow<Event>[] = [];
   if (menu.$from !== undefined) {
     const list = named(menuSources, menu.$from).andThen((source) => {
       if (!isReadable(source)) return attempt(() => source(snapshot));
-      menuReadables.add(source.source);
-      return attempt(() => source.source.get());
+      return readForMenu(source);
     });
     if (list.isErr()) return err(list.error);
     listRows = list.value as readonly AnyRow<Event>[];
@@ -656,8 +746,10 @@ export function renderActiveView<
   const renderRow = (row: AnyRow<Event>): Result<MenuItem, ViewError> => {
     const { id, build = defaultRow, send, params = {} } = row;
     const raise = send === undefined ? undefined : () => activate(send);
-    return Result.combine([named(sources.menuItem, build), readAll(params, menuReadables)]).andThen(
-      ([builder, values]) => attempt(() => builder.build({ id, params: values }, raise))
+    return named(sources.menuItem, build).andThen((builder) =>
+      readAll(params, (name) =>
+        builder.params[name] instanceof Live ? readLive : readForMenu
+      ).andThen((values) => attempt(() => builder.build({ id, params: values }, raise)))
     );
   };
 
@@ -669,6 +761,7 @@ export function renderActiveView<
     menu: { id: menuId, focusBehaviour: menu.focusBehaviour, items },
     menuReadables,
     readValues,
+    checkLive,
     settings,
     inputFocus: activeInputFocus(snapshot),
     focusItem: menu.focusItem,

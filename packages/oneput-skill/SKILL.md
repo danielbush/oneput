@@ -340,7 +340,7 @@ import { infoMenuItem } from "@oneput/oneput/shared/ui/menuItems/infoMenuItem.js
 import { toggleMenuItem } from "@oneput/oneput/shared/ui/menuItems/toggleMenuItem.js";
 import { pullToggleMenuItem } from "@oneput/oneput/shared/ui/menuItems/pullToggleMenuItem.js";
 
-// Checkbox with label. The box paints itself from `source`. If you rebuild the
+// Checkbox with label. The box follows `source`. If you rebuild the
 // menu after each change, give `checked: boolean` instead of `source`.
 checkboxMenuItem({
   id: "toggle",
@@ -366,7 +366,7 @@ toggleMenuItem({
   },
 });
 
-// Same row, but it paints itself. Use when the menu must not rebuild.
+// Same row, but the value follows `source`. Use when the menu must not rebuild.
 pullToggleMenuItem({
   id: "visibility",
   label: "Neighbors",
@@ -417,9 +417,9 @@ through to the textarea. Keep focus in step with the AppObject `onMenuItemFocus`
 
 ### Pull rows: display without a rebuild
 
-`checkboxMenuItem` and `pullToggleMenuItem` mount a widget that owns its part
-of the row. The widget reads `source.get()` on mount and again after each
-click, so the tick or the label moves without `invalidate` or `setMenu`.
+`checkboxMenuItem` (with `source`) and `pullToggleMenuItem` read a `Pull`, so
+the tick or the value changes without `invalidate` or `setMenu`. The row reads
+`source.get()` on render, after its own click, and when `source` notifies.
 
 ```typescript
 type Pull<T> = {
@@ -430,9 +430,8 @@ type Pull<T> = {
 
 Rules:
 
-- `get` must read live state. A menu row keeps its id, so a rebuild reuses the
-  mounted widget and does not remount it. A value copied at `menu()` time goes
-  stale.
+- `get` must read live state. A value copied at `menu()` time changes only on a
+  rebuild.
 - Your `action` / `onToggle` must make the write visible to `get()` before it
   returns.
 - Add `subscribe` when a write from somewhere else must move this row: a
@@ -443,8 +442,8 @@ Rules:
 - Keep `invalidate` for what a rebuild is for: which rows exist, preview
   content, filter results.
 - Both toggle rows render as label in the title, value on the right
-  (`oneput__toggle-value`). The widget owns only that right-hand node, so the
-  title stays filterable.
+  (`oneput__toggle-value`). Only the value follows `source`, so the title stays
+  filterable.
 
 ### Pull values in `textContent`, `htmlContent`, and `attr`
 

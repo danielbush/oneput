@@ -100,7 +100,9 @@ help, because the problem is the logic, not the number of actions.
   - is `Subscribable` interface which is the interface that defines how a reactivity system is consumed in Oneput.
   - `subscribe(onChange) => unsubscribe` (`Pull.subscribe`, `Subscribable`) as an interface
   - consumers of reactivity systems like REFRESH_PATTERN are agnostic to reactivity system used and assume `Subscribable = { subscribe }`. `watch` only listens and never reads; `onRefresh` reads through the model.
-- PULL_OBJECT (see further down)
+- REACTIVE_PROPS (see further down)
+  - consumes a SOURCE (`Pull<T>`) passed directly to `FChild` (`textContent`, `htmlContent`, `attr`) or `Flex` (`attr`); `pullReader` listens to `source.subscribe` (if present) and `CTL_PULL`, and Svelte updates only that DOM node or attribute.
+- PULL_OBJECT (see further down; escape hatch for custom `onMount` widgets)
   - consumes one SOURCE: it calls get() to read the value, and if the source is also SUBSCRIBABLE, it listens on the source's subscribe; and it consumes CTL_PULL, which is also SUBSCRIBABLE (a notifier). It always listens on it.
   - it does two other things:
     - it lives on one DOM node (created in onMount and destroyed with the node),
@@ -124,24 +126,23 @@ There's 2 reactivity systems we've used at this point:
   - `derived` gives derived state, declared once
   - default for app models (MODEL_NOTIFIES); e.g. `KatexFormula`
 - REFRESH_PATTERN is a consumer of a reactivity system; my preference is to use SVELTE_STORE
-- KatexDemo's `formula` is in `watch` (REFRESH_PATTERN), and its `subscribe` is the checkbox's Pull source (CONTROLLED_PATTERN / PULL_OBJECT).
+- KatexDemo's `formula` is in `watch` (REFRESH_PATTERN), and its `subscribe` is the checkbox's Pull source (CONTROLLED_PATTERN / REACTIVE_PROPS).
 
 ### CTL_PULL (ctl.pull)
 
 - is a system built on top of ONEPUT_NOTIFIER
 - ctl.pull is one notifier() held by `Controller` (public pull = notifier()), with two things added on top:
-  - Delivery: OneputController.svelte puts it in MountContext, so each onMount(node, ctx) gets the right instance's channel.
+  - Delivery: `OneputController.svelte` puts it in `MountContext`, so `pullReader` (in `FChild` and `Flex`) and `onMount(node, ctx)` get the right instance's channel.
   - A convention:
     - a row calls `ctl.pull.notify()` after its own action;
-    - pull objects subscribe to it and paint again.
-- designed to help you build pull-backed widgets like `checkboxMenuItem` (in `source` mode) and `pullToggleMenuItem`.
+    - `pullReader` (for REACTIVE_PROPS) and any custom `onMount` pull objects subscribe to it and read again.
+- used by pull-backed rows such as `checkboxMenuItem` (in `source` mode) and `pullToggleMenuItem`.
 - it exists so a row can repaint after its own action when its `Pull` source has no `subscribe` (for example a plain `let` variable):
-  - An example is the BindingsEditor toggle, whose state is a plain `let whenIndex`. The click changes the variable, but a plain variable cannot notify listeners. So the row calls `ctl.pull.notify()`, and the pull object repaints.
+  - An example is the BindingsEditor toggle, whose state is a plain `let whenIndex`. The click changes the variable, but a plain variable cannot notify listeners. So the row calls `ctl.pull.notify()`, and `pullReader` triggers Svelte to repaint.
     - COMMENT: maybe we need to convert BindingsEditor to REFRESH_PATTERN
-  - If the source can notify (a store, signal, or cell), the source notifies the pull object directly.
-- "`checkboxMenuItem` is controlled (`CONTROLLED_PATTERN`). In `source` mode it paints `aria-checked` through a `PULL_OBJECT` (`PullCheckbox`), which listens to `CTL_PULL` and to the source. In `checked` mode Svelte writes `aria-checked` directly on each rebuild."
-- PULL_OBJECT is fine-grained. It paints one DOM node with no rebuild.
-- REACTIVE_PROP (proposal only) is an alternative to PULL_OBJECT that doesn't use CTL_PULL or ONEPUT_NOTIFIER; it avoids writing a PULL_OBJECT (`onMount` + paint code) for each kind of control, because FChild props would follow the state by themselves.
+  - If the source can notify (a store, signal, or cell), the source notifies `pullReader` (or the widget) directly.
+- `checkboxMenuItem` is controlled (`CONTROLLED_PATTERN`). In `source` mode it passes a `Pull<string>` to `attr['aria-checked']` (`REACTIVE_PROPS`), so `pullReader` listens to `ctl.pull` and to the source. In `checked` mode Svelte writes `aria-checked` directly on each rebuild.
+- `REACTIVE_PROPS` (via `pullReader`) is fine-grained: Svelte updates only that DOM node or attribute with no menu rebuild, and avoids writing custom `onMount` + paint code (`PULL_OBJECT`) for each kind of control.
 
 ### CONTROLLED_PATTERN / ctl.pull
 
@@ -161,25 +162,27 @@ Checkbox example (`checkboxMenuItem` in `source` mode). What one click does:
 
 1. The click runs the row's `action`. The row reads `source.get()` and calls
    `action(ctl, !value)`. The app writes its state.
-2. The row calls `ctl.pull.notify()` synchronously. `PullCheckbox` sets
-   `aria-checked` on the row `<button>` from `source.get()`.
+2. The row calls `ctl.pull.notify()` synchronously. `FChild`'s `pullReader` sees
+   the notification, re-reads `source.get()`, and Svelte sets `aria-checked` on
+   the row `<button>` through `checkedElement`.
 
-In `checked` mode (snapshot-driven), Svelte writes `aria-checked` directly on
-each menu rebuild; no `PullCheckbox` or `ctl.pull.notify()` is used.
+In `checked` mode (snapshot-driven), `aria-checked` is a plain string and
+Svelte writes it directly on each menu rebuild; no `Pull` or `ctl.pull.notify()`
+is used.
 
 Parts:
 
 - `checkboxMenuItem`
   - returns `MenuItem` built with `stdMenuItem` that is a row description (plain data)
+  - in `source` mode, passes a `Pull<string>` to `attr['aria-checked']` (and binds `source.subscribe` if present)
   - it runs again each time `menu()` runs, which is on every invalidate.
   - In this case, we've created one and shared it; but the consumer could create their own using the language of oneput
-- `PullCheckbox` - An object attached to the row `<button role="checkbox">` (in `source` mode)
-  - one per DOM node, lives as long as the node does (up to a svelte destroy)
-  - stores the node and the pull source - `source.get`
+- `pullReader` (`REACTIVE_PROPS` in `FChild.svelte` / `Flex.svelte`) - reads the `Pull<string>` on `attr['aria-checked']` in `source` mode (the old `PullCheckbox` `onMount` object was removed)
+  - tied to the mounted `FChild` via `MountContext.pull` and Svelte 5's `createSubscriber`, cleaned up when the `Pull` is replaced or the component unmounts
   - subscribes to `source.subscribe` (if present) and to `ctl.pull`
-  - it is the only code that writes `aria-checked` in `source` mode.
+  - Svelte (via `pullReader` and `checkedElement`) is the only code that writes `aria-checked` in `source` mode.
     - COMMENT: important link to CONTROLLED_PATTERN
-  - created by `onMount` that `checkboxMenuItem` supplies when the row mounts
+  - on rebuild, Svelte keeps the same DOM node and passes the new row's `Pull` prop to `FChild`, so swapping the source works cleanly without re-running `onMount`
     - COMMENT: svelte only does this once per node even though there are multiple invalidations because the id stays the same
 - `Pull`
   - pull source; it is HOW the row reads the state `({ get, subscribe? })`.
@@ -201,35 +204,40 @@ Parts:
   - A cell is not the only way to support outside writers.
     - Any Pull with subscribe works. For example, a notifier() works when the state lives elsewhere (an editor). A cell is just the easiest way when you own the state.
     - KatexDemo now uses its model's Svelte store, not a cell (see the Pull example above).
-  - Create the cell once, eg as a field in an AppObject, never inside menu(). Otherwise each rebuild makes a new cell at its initial value, while the mounted PullCheckbox still reads the old one.
+  - Create the cell once, eg as a field in an AppObject, never inside menu(). Otherwise each rebuild makes a new cell at its initial value, resetting the state on each rebuild.
 
-### PULL_OBJECT - an object on a node that reads live state
+### PULL_OBJECT - an object on a node that reads live state (`onMount` escape hatch)
+
+Built-in Pull-backed rows no longer use `PULL_OBJECT` (`PullCheckbox` and
+`PullToggleValue` were removed when `checkboxMenuItem` and
+`pullToggleMenuItem` moved to `REACTIVE_PROPS`). `onMount` remains as the
+escape hatch for custom DOM widgets that need direct DOM access.
 
 Rows keep stable ids, so a rebuild reuses the mounted node and does not run
-`onMount` again. A value copied into the row at build time then goes stale. So
-a row that must change without a rebuild gives its fchild an `onMount`
-handler. The handler creates a small object on that node. The object reads a
-`Pull<T>` source (`lib/pull.ts`), and it is the only code that writes that part
-of the node.
+`onMount` again. A value copied into the row at build time then goes stale. A
+custom widget that uses `onMount(node, ctx)` creates a small object on that
+node, reads a `Pull<T>` source (`lib/pull.ts`), and is the only code that
+writes that part of the node.
 
-The row is built again on each rebuild, but the object is not, so the row never
-holds the object. After its own click, the row calls `ctl.pull.notify()`. Each
-object subscribes to `ctl.pull` on mount and unsubscribes when its `FChild` is
-destroyed. `onMount(node, ctx)` gets `ctx.pull` (a `MountContext`), which
-`OneputController.svelte` provides through Svelte context. There is one per
-Oneput instance, so two instances on a page do not update each other.
+Because `onMount` runs once per node, an `onMount` widget keeps the first
+build's `Pull` source across rebuilds; prefer `REACTIVE_PROPS` when a row can
+pass a `Pull` directly to `textContent`, `htmlContent`, or `attr`. Each
+`onMount` widget subscribes to `ctx.pull` (`MountContext.pull`, provided per
+Oneput instance by `OneputController.svelte`) and unsubscribes when destroyed.
 
 Rows:
 
-- `checkboxMenuItem` — in `source` mode, `PullCheckbox` owns `aria-checked` on
-  the row `<button role="checkbox">`; in `checked` mode, Svelte writes
-  `aria-checked` on each rebuild. Both modes are controlled (`CONTROLLED_PATTERN`).
-- `pullToggleMenuItem` — `PullToggleValue` owns an fchild on the right that
-  shows the value. The title stays the label, so the row still filters.
-- `toggleMenuItem` — not a pull object. It is snapshot-based, for callers that
-  rebuild after each toggle. It has the same layout.
+- `checkboxMenuItem` — in `source` mode, uses `REACTIVE_PROPS` (passes a
+  `Pull<string>` to `attr['aria-checked']` on `<button role="checkbox">`); in
+  `checked` mode, Svelte writes `aria-checked` on each rebuild. Both modes are
+  controlled (`CONTROLLED_PATTERN`).
+- `pullToggleMenuItem` — uses `REACTIVE_PROPS` (passes a `Pull<string>` to
+  `textContent` on its value `fchild` on the right). The title stays the
+  label, so the row still filters.
+- `toggleMenuItem` — snapshot-based, for callers that rebuild after each
+  toggle. It has the same layout.
 
-Rules:
+Rules for custom `onMount` widgets:
 
 - Never write a text node that Svelte owns. Give the object its own fchild.
 - Use `FChild` `onMount`, not the Flex mount map: Flex runs `onMount` once, on
@@ -239,11 +247,14 @@ Rules:
 
 ### REACTIVE_PROPS - an UPDATE_MECHANISM
 
-Status: Built (`shared/components/pullReader.ts`, `FChild.svelte`, `Flex.svelte`).
+Status: Built and active (`shared/components/pullReader.ts`, `FChild.svelte`,
+`Flex.svelte`). Used by `checkboxMenuItem` (in `source` mode) and
+`pullToggleMenuItem`.
 
-`FChild` and `Flex` accept a `Pull<T>` directly for `textContent`, `htmlContent`,
-or any individual attribute in `attr` (e.g. `attr: { disabled: isDisabled, 'aria-checked': isChecked }`).
-Inside `pullReader`, Svelte 5's `createSubscriber` turns `get` + `subscribe` (plus
+`FChild` accepts a `Pull<T>` directly for `textContent`, `htmlContent`, or any
+individual attribute in `attr` (e.g. `attr: { disabled: isDisabled, 'aria-checked': isChecked }`),
+and `Flex` accepts a `Pull<T>` for any individual attribute in `attr`. Inside
+`pullReader`, Svelte 5's `createSubscriber` turns `get` + `subscribe` (plus
 `MountContext.pull` for plain `{ get }` sources) into a reactive read, so Svelte
 updates only that DOM node or attribute when the source notifies — and every
 resolved value still passes through `checkedElement` / `checkedRichContent`.
@@ -252,19 +263,22 @@ Svelte store, or a TC39 signal from `@oneput/signals` via `signalSource(sig)`.
 
 What it changes, compared with PULL_OBJECT:
 
-- Props flow on every rebuild. Svelte keeps the same `FChild` but gives it the
-  new row's props, including the new source. So the problem "the node still
-  holds the first build's object" does not occur.
-- `PullCheckbox`, `PullToggleValue` and the pull part of `onMount(node, ctx)`
-  go away.
+- Props flow on every rebuild. Svelte keeps the same `FChild` (or `Flex`) and
+  gives it the new row's props, including a new `Pull` source. Swapping a
+  `Pull` source on rebuild works cleanly: the old "the node still holds the
+  first build's object" problem does not occur.
+- `PullCheckbox`, `PullToggleValue`, and the pull boilerplate in `onMount(node, ctx)`
+  are gone. `checkboxMenuItem` passes a `Pull<string>` to `attr['aria-checked']`,
+  and `pullToggleMenuItem` passes a `Pull<string>` to `textContent` on its
+  value `fchild`.
 
 What it does not change:
 
 - The checkbox is still controlled and ONE_WAY. REACTIVE_PROPS only changes how
   the DOM is updated.
 - A plain `{ get }` source has no `subscribe`, so something must still say
-  "read again" after a click. That could still be `ctl.pull`, used inside
-  `FChild`.
+  "read again" after a click. That is still `ctl.pull`, passed to `pullReader`
+  inside `FChild` and `Flex` via `MountContext.pull`.
 
 The main concern is which props get this treatment:
 
@@ -285,9 +299,9 @@ Note: a `Pull` is not a full signal. It has no automatic dependency tracking:
 a source must say when it changed (`subscribe`). Svelte's `$state` tracks
 reads by itself.
 
-For now, keep PULL_OBJECT. `onMount` is a general escape hatch, and `FChild`
-does not need to know about checkboxes. Look at REACTIVE_PROPS again if we
-write a third or fourth pull object.
+`REACTIVE_PROPS` is now the active mechanism for Pull-backed rows
+(`checkboxMenuItem`, `pullToggleMenuItem`). `onMount` (`PULL_OBJECT`) remains
+the escape hatch for custom DOM widgets that need direct DOM access.
 
 ### DEC_PULL - favour pulling and invalidation vs imperative
 
@@ -1163,15 +1177,17 @@ This is the question that the other two terms do not cover.
 - **REBUILD**: call `invalidate`. `menu()` runs again, and Svelte compares the
   new rows by id. Use this for the shape of the menu: which rows exist,
   preview content, filter results. See DEC_PULL.
-- **PULL_OBJECT**: an `onMount` handler creates a small object on one node,
-  such as `PullCheckbox`. The object subscribes to the source and to
-  `ctl.pull`, and it sets the DOM property itself. Use this for one value that
-  must change without a rebuild. This is what Oneput uses now. See
+- **PULL_OBJECT**: an `onMount` handler creates a small object on one node that
+  subscribes to a source and `ctl.pull` and writes the DOM itself. Built-in
+  rows no longer use this (`PullCheckbox` and `PullToggleValue` were removed);
+  `onMount` remains as the escape hatch for custom DOM widgets. See
   PULL_OBJECT.
-- **REACTIVE_PROPS**: built (`pullReader.ts`, `FChild.svelte`, `Flex.svelte`).
-  Pass a `Pull` directly to `textContent`, `htmlContent`, or any `attr` value
-  (including TC39 signals via `signalSource(sig)`), and Svelte updates that DOM
-  spot in place through `domSafety`. See REACTIVE_PROPS.
+- **REACTIVE_PROPS**: active mechanism for Pull-backed rows (`pullReader.ts`,
+  `FChild.svelte`, `Flex.svelte`). Pass a `Pull` directly to `textContent`,
+  `htmlContent`, or any `attr` value (including TC39 signals via
+  `signalSource(sig)`), and Svelte updates that DOM spot in place through
+  `domSafety`. Used by `checkboxMenuItem` (in `source` mode) and
+  `pullToggleMenuItem`. See REACTIVE_PROPS.
 
 Questions 1 and 2 are about who may change the value. Question 3 is about how
 the screen catches up. You can combine any answer to 3 with any answer to 1 or 2.

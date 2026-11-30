@@ -30,3 +30,12 @@ Checkable rules: how to tell that work was done well. Work must also follow the 
 - In the report, list the paths you did not test, and why.
 - In the report, list every guard, fallback or workaround you added or kept, with the case that needs it.
 - Work is ready only after a second reviewer (another agent or model) has checked it against this file and CODE.md.
+
+## State machines (XState)
+
+- Test every path, including after a wait. For each state that waits (for example `loading`), test where the machine ends up once the wait is over, for each way into that state.
+- The machine config holds only literals, so the VS Code XState extension can draw it: no spreads, no shared constants, no identifiers such as `undefined` as values. Leave an optional context key out instead of setting it to `undefined`. Inline `input`/`context`/`params` functions are fine; an inline `params` function narrows the event, so a named action can take typed params instead of calling `assertEvent`.
+- One named guard per case; a guard checks one thing, and its name says what.
+- A `description` on every state and transition, in plain words.
+- Forwarding an event to a child actor is an explicit action (`sendTo`), never implicit.
+- Never commit an `// @xstate-layout` comment.

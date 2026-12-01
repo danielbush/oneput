@@ -32,14 +32,15 @@ export type ActorLifecycle = {
 };
 
 /**
- * Connect `AppObject` hooks to the actor's events, and its views to a
- * {@link Refresher}. The type parameters that describe the views stop here.
+ * Connect `AppObject` hooks to the actor's events, and its views to a {@link Refresher}.
+ * The type parameters that describe the views stop here.
  *
- * Type inference, the same in `appObjectActor` and `attachAppObjectActor`:
- * - `actor` infers `Snapshot` and `Event`; `sources` infers `Source`, `List`, and `Builders`; `layouts` infers `Layouts`.
- * - `NoInfer` stops `sources` from inferring `Snapshot` (from source callbacks) or `Event` (from row `send`).
- * - Constraining `Snapshot` rather than intersecting rejects views with only undeclared slots;
- *   `DeclaredSlots` catches undeclared slots alongside declared ones.
+ * Inference is the same in `appObjectActor` and `attachAppObjectActor`:
+ * - `actor` gives `Snapshot` and `Event`; `sources` gives `Source`, `List` and `Builders`;
+ *   `layouts` gives `Layouts`.
+ * - `NoInfer` stops `sources` from also inferring `Snapshot` or `Event`.
+ * - `Snapshot` is constrained, not intersected, so views with only undeclared slots fail;
+ *   `DeclaredSlots` catches undeclared slots next to declared ones.
  */
 export function connectActor<
   Event extends { type: string },

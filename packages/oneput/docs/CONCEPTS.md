@@ -90,6 +90,79 @@ help, because the problem is the logic, not the number of actions.
 
 ## state and reactivity in oneput
 
+### REACTIVE_TERMS - three separate questions
+
+COMMENT: this came from a discussion with opus 5.5 on CONTROLLED_PATTERN vs REACTIVE_PROPS after tidying how checkboxMenuItem was being used in KatexDemo (Oct-2026).
+
+Three terms are easy to mix up. Each one answers a different question. Oneput
+makes one choice for each.
+
+- 1 and 2 are about who may change the value.
+- 3 is about how the screen catches up. You can combine any answer to 3 with any answer to 1 or 2.
+
+#### 1. Controlled vs uncontrolled: who owns the value? (CONTROL)
+
+- **Controlled**: the app state owns the value. The input only shows it. See
+  CONTROLLED_PATTERN.
+- **Uncontrolled**: the DOM owns the value. The app reads it when it needs it,
+  for example on submit.
+
+Oneput: **controlled** (`checkboxMenuItem`).
+
+#### 2. ONE_WAY One-way vs TWO_WAY two-way: does the input write back to the state by itself?
+
+- **One-way**: data goes from state to input only. A user change comes back as
+  an event, and the app decides what to write. In Oneput that event is the
+  row's `action`.
+- **Two-way**: the browser changes the input, and a binding writes the new value
+  back to the state automatically, such as Svelte's `bind:checked` or Vue's
+  `v-model`. The source must be writable (`get` / `set` / `subscribe`, as in a
+  `Cell`). It needs no `preventDefault` and no deferred paint. But if the app
+  refuses a write, it must set the input back from the state, because the
+  browser has already changed it. Svelte's `bind:` with a setter that refuses
+  has this problem.
+
+Oneput: **one-way**. Controlled is always one-way. Two-way is close to
+uncontrolled, with a write-back step added.
+
+#### 3. UPDATE_MECHANISM: how does the DOM follow the state?
+
+This is the question that the other two terms do not cover.
+
+- **REBUILD**: call `invalidate`. `menu()` runs again, and Svelte compares the
+  new rows by id. Use this for the shape of the menu: which rows exist,
+  preview content, filter results. See DEC_PULL.
+- **PULL_OBJECT**: an `onMount` handler creates a small object on one node that
+  subscribes to a source and `ctl.pull` and writes the DOM itself. Built-in
+  rows no longer use this (`PullCheckbox` and `PullToggleValue` were removed);
+  `onMount` remains as the escape hatch for custom DOM widgets. See
+  PULL_OBJECT.
+- **REACTIVE_PROPS**: active mechanism for Pull-backed rows (`pullReader.ts`,
+  `FChild.svelte`, `Flex.svelte`). Pass a `Pull` directly to `textContent`,
+  `htmlContent`, or any `attr` value (including TC39 signals via
+  `signalSource(sig)`), and Svelte updates that DOM spot in place through
+  `domSafety`. Used by `checkboxMenuItem` (in `source` mode) and
+  `pullToggleMenuItem`. See REACTIVE_PROPS.
+
+### List of key components
+
+- SIGNAL
+  - COMMENT: use `signalSource` to turn it in to a PULL which can be used by Oneput
+  - @oneput/signals — TC39 Signal.State / Signal.Computed + effect and subscribe. Default home for frequently changing state (previews, toggles, counters) outside XState.
+- PULL
+  - COMMENT: a system that lets us trigger fine-grained changes; it's wired into Oneput's ui (REACTIVE_PROPS); it can be used by other reactive systems such as svelte stores (which are just subscriptions with no getter) and SIGNAL's
+  - `Pull<T>` — Oneput's minimal { get(), subscribe?() } boundary so Oneput core stays reactivity-agnostic (signalSource(sig) adapts a signal; cell() is a tiny standalone Pull).
+- REACTIVE_PROPS
+  - COMMENT: is Oneput's way of combining PULL into how it generates its interface, allowing for reactivity in the DOM
+    — FChild (textContent, htmlContent, attr) and Flex (attr) accept a `Pull<T>` directly and patch just that DOM node in place with no menu rebuild.
+- REFRESH_PATTERN
+  - COMMENT: a general way to trigger the current AppObject to update based on some event; the original motivation was replacing ad-hoc ctl.menu.invalidate() / ctl.ui.update() calls scattered across every action and async callback with one idempotent
+    onRefresh() driven by AppObject.watch (originally motivated by KatexDemo); it is also used by DECLARATIVE_APPOBJECTS
+    — AppObject.watch + onRefresh for redrawing the view when structure or modes change.
+- Declarative views (appObjectActor)
+  - COMMENT: key pattern for DECLARATIVE_APPOBJECTS
+    — XState owns modes and structure (meta.view); `slot<T>()` params read static values on refresh, while `live<T>()` row params pass a stable `Pull<T>` into REACTIVE_PROPS so signal updates bypass menu rebuilds.
+
 ### SUBSCRIBABLE and ONEPUT_NOTIFIER, SVELTE_STORE
 
 - SOURCE
@@ -141,7 +214,7 @@ There's 2 reactivity systems we've used at this point:
 ### CONTROLLED_PATTERN / ctl.pull
 
 COMMENT: The checkbox below is controlled, and in `source` mode it uses a PULL_OBJECT to
-update `aria-checked`. These are two separate ideas; see INPUT_STATE_TERMS.
+update `aria-checked`. These are two separate ideas; see REACTIVE_TERMS.
 
 A controlled control only displays state and never mutates itself, so the DOM and state cannot disagree.
 
@@ -188,6 +261,8 @@ Rules for custom `onMount` widgets:
 
 ### REACTIVE_PROPS - an UPDATE_MECHANISM
 
+COMMENT: oneput lets us build DOM structure/skeleton using `FChild` and `Flex`; these components have attr and `textContent` / `htmlContent` (our "props") that let us set more arbitrary content. SIGNAL_PATTERN lets us use SIGNAL's with this system.
+
 Status: Built and active (`shared/components/pullReader.ts`, `FChild.svelte`, `Flex.svelte`). Used by `checkboxMenuItem` (`source` mode) and `pullToggleMenuItem`.
 
 `FChild` accepts `Pull<T>` for `textContent`, `htmlContent`, or any `attr` key; `Flex` accepts `Pull<T>` for any `attr` key. `pullReader` uses Svelte 5's `createSubscriber` to wire `get` + `subscribe` (with `MountContext.pull` as fallback for plain `{ get }` sources), so Svelte updates only that DOM node or attribute through `checkedElement` / `checkedRichContent`. Consumers stay reactivity-agnostic: pass `{ get }`, `cell()`, `notifier()`, a Svelte store, or `signalSource(sig)` from `@oneput/signals`.
@@ -208,6 +283,10 @@ Open design choice — which props support `Pull`:
 - **General form** (any `attr` value and `textContent` can be a `Pull`) removes that prop list, but makes `Pull` part of the description language rather than a helper in `lib/`.
 
 Note: a `Pull` is not a full signal—a `Pull` has no automatic dependency tracking and needs `subscribe` (unlike Svelte `$state`).
+
+### SIGNAL_PATTERN
+
+Use @oneput/signals (Signal.State/Signal.Computed) for frequently changing state, adapt to PULL with `signalSource(sig)`, and plug it into either imperative REACTIVE_PROPS/`watch` or for DECLARATIVE_APPOBJECT use declarative ViewSources with `live<T>()` (leaving XState for modes and structure).
 
 ### DEC_PULL - favour pulling and invalidation vs imperative
 
@@ -1043,57 +1122,3 @@ menuItem({ id: 'katex-preview-pane', type: 'vflex', class: 'katex-preview-pane',
 ```
 
 A custom `class` replaces `oneput__menu-item`, thus the row also loses the default row background.
-
-## Appendix - INPUT_STATE_TERMS - three separate questions
-
-COMMENT: this came from a discussion with opus 5.5 on CONTROLLED_PATTERN vs REACTIVE_PROPS after tidying how checkboxMenuItem was being used in KatexDemo (Oct-2026).
-
-Three terms are easy to mix up. Each one answers a different question. Oneput
-makes one choice for each.
-
-### 1. Controlled vs uncontrolled: who owns the value?
-
-- **Controlled**: the app state owns the value. The input only shows it. See
-  CONTROLLED_PATTERN.
-- **Uncontrolled**: the DOM owns the value. The app reads it when it needs it,
-  for example on submit.
-
-Oneput: **controlled** (`checkboxMenuItem`).
-
-### 2. ONE_WAY One-way vs TWO_WAY two-way: does the input write back to the state by itself?
-
-- **One-way**: data goes from state to input only. A user change comes back as
-  an event, and the app decides what to write. In Oneput that event is the
-  row's `action`.
-- **Two-way**: the browser changes the input, and a binding writes the new value
-  back to the state automatically, such as Svelte's `bind:checked` or Vue's
-  `v-model`. The source must be writable (`get` / `set` / `subscribe`, as in a
-  `Cell`). It needs no `preventDefault` and no deferred paint. But if the app
-  refuses a write, it must set the input back from the state, because the
-  browser has already changed it. Svelte's `bind:` with a setter that refuses
-  has this problem.
-
-Oneput: **one-way**. Controlled is always one-way. Two-way is close to
-uncontrolled, with a write-back step added.
-
-### 3. UPDATE_MECHANISM: how does the DOM follow the state?
-
-This is the question that the other two terms do not cover.
-
-- **REBUILD**: call `invalidate`. `menu()` runs again, and Svelte compares the
-  new rows by id. Use this for the shape of the menu: which rows exist,
-  preview content, filter results. See DEC_PULL.
-- **PULL_OBJECT**: an `onMount` handler creates a small object on one node that
-  subscribes to a source and `ctl.pull` and writes the DOM itself. Built-in
-  rows no longer use this (`PullCheckbox` and `PullToggleValue` were removed);
-  `onMount` remains as the escape hatch for custom DOM widgets. See
-  PULL_OBJECT.
-- **REACTIVE_PROPS**: active mechanism for Pull-backed rows (`pullReader.ts`,
-  `FChild.svelte`, `Flex.svelte`). Pass a `Pull` directly to `textContent`,
-  `htmlContent`, or any `attr` value (including TC39 signals via
-  `signalSource(sig)`), and Svelte updates that DOM spot in place through
-  `domSafety`. Used by `checkboxMenuItem` (in `source` mode) and
-  `pullToggleMenuItem`. See REACTIVE_PROPS.
-
-Questions 1 and 2 are about who may change the value. Question 3 is about how
-the screen catches up. You can combine any answer to 3 with any answer to 1 or 2.

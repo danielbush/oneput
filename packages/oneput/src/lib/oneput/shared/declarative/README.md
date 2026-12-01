@@ -10,9 +10,10 @@ Write an AppObject as an XState machine whose states describe what Oneput shows.
 - `model/ViewSources.ts`, `model/Readable.ts`: the content that a view names, the `ViewContext` that `slot` functions get, and the mark for a source outside the machine (`readable`).
 - `model/ViewSnapshot.ts`: the snapshot type that the adapter needs, and the check for misspelt slot names (`DeclaredSlots`).
 - `view/`: private. It turns the active view into a Oneput menu, layout and input, and writes nothing to Oneput. Start at `view/resolveView.ts`.
+- `refresh/`: private. It plans the writes for each refresh as data (`RefreshPlan`), then executes them. Only `appObjectActor.ts` imports it. `connectActor.ts` connects the `AppObject` hooks to the actor, `watchRefreshes.ts` starts the refreshes, and `Refresher.ts` resolves the view, plans and executes. `planRefresh.ts` and `planValues.ts` hold the decisions, with no writes. `executePlan.ts` holds the write order. Start at `refresh/Refresher.ts`.
 - `oneputEvents.ts`: the standard events Oneput sends into a machine, such as `STARTED`, `BACK`, `INPUT_CHANGED`, `ITEM_FOCUSED` and `INPUT_FOCUS_CHANGED`. A row sends its own event.
 - `standardLayout.ts`: a ready-made layout built on Oneput's standard layout, with a `status` slot; `StandardLayout` itself draws the `menuTitle` and `busy` params. An app can register its own layouts instead.
 - `standardRow.ts`: ready-made row builders: `standardRow` for a Oneput standard menu item, `infoRow` for an information message and `dividerRow` for a divider. An app registers them, often `standardRow` as `default` (the builder for rows that name no builder), or registers its own instead.
 - `signalSource.ts`: adapts a TC39 signal into a readable source, for data the machine doesn't own. Wraps `subscribe` from `@oneput/signals`.
 
-Tests sit in `__tests__/` and `view/__tests__/` as `*.test.ts`; the `*.test.types.ts` files there hold the compile-time checks.
+Tests sit in `__tests__/`, `view/__tests__/` and `refresh/__tests__/` as `*.test.ts`; the `*.test.types.ts` files hold the compile-time checks.

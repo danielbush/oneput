@@ -2,16 +2,14 @@
 
 Write a Oneput UI as an XState machine instead of calling `Controller` methods by hand. Each active state declares what should be on screen in `meta.view` (layout, slots, menu rows, input, focus, actions). Your app passes the running actor, its `sources` (functions or external reactive values), and its `layouts` to `appObjectActor` (or `attachAppObjectActor` when a parent machine owns the actor), then hands the returned `AppObject` to Oneput's `AppController`.
 
-## Big picture: gather → resolve → plan → execute
+## Big picture: gather, resolve, plan, execute
 
-```
-XState snapshot / signal / Oneput event
-  │
-  ▼  1. Gather & Merge   (view/)     collect active states' meta.view, parent → child
-  ▼  2. Resolve          (view/)     read { $from } sources, build menu rows & layout params
-  ▼  3. Plan             (refresh/)  diff against what's currently shown → RefreshPlan data
-  ▼  4. Execute          (refresh/)  write only the changed pieces to Oneput Controller
-```
+Whenever the state machine transitions, a reactive signal changes, or Oneput fires an event (like opening the menu or rebinding keys), the adapter runs four steps:
+
+1. **Gather & merge (`view/`)** — collect `meta.view` from each active state and merge parent into child.
+2. **Resolve (`view/`)** — read `{ $from }` data sources and build the menu rows and layout params.
+3. **Plan (`refresh/`)** — compare against what is already on screen and produce a plain `RefreshPlan`.
+4. **Execute (`refresh/`)** — write only the changed pieces to Oneput's `Controller`.
 
 ## Key pieces
 

@@ -128,7 +128,8 @@ export class Refresher<Event extends ViewEvent> {
    * the writes stays, so the next full refresh applies the view's focus.
    */
   #apply(plan: RefreshPlan<Event>) {
-    if (plan.publish) this.#publish(plan.publish);
+    if (plan.menu) this.#menu = plan.menu;
+    if (plan.actions) this.#publishActions(plan.actions);
     const { focus } = this.#shown;
     executePlan(this.#ctl, plan, this.#machine);
     // Each reset makes a new `focus` object.
@@ -136,8 +137,7 @@ export class Refresher<Event extends ViewEvent> {
     this.#shown = { ...this.#shown, ...plan.nextShown, ...(focusReset && { focus: {} }) };
   }
 
-  #publish({ menu, actions }: NonNullable<RefreshPlan<Event>['publish']>) {
-    this.#menu = menu;
+  #publishActions(actions: NonNullable<RefreshPlan<Event>['actions']>) {
     this.#actions = Object.fromEntries(
       Object.entries(actions).map(([id, { send, binding }]) => [
         id,

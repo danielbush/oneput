@@ -1,5 +1,6 @@
 import type { AppLayoutParams, Menu, UIFlags } from '../../../types.js';
 import type { InputFocus } from '../model/ViewDef.js';
+import type { ViewAction } from '../model/ViewDef.js';
 import type { ViewLayout } from '../model/ViewLayout.js';
 import type { ViewEvent } from '../model/ViewEvent.js';
 import type { ResolvedView, ViewError } from '../view/ResolvedView.js';
@@ -35,8 +36,10 @@ export type Shown<Event extends ViewEvent> = {
  */
 export type RefreshPlan<Event extends ViewEvent> = {
   notify?: readonly ViewError[];
-  /** What `menu()` and `actions()` give from now on. */
-  publish?: Pick<ResolvedView<Event>, 'menu' | 'actions'>;
+  /** Updates what `AppObject.menu()` returns. */
+  menu?: Menu;
+  /** Updates what `AppObject.actions()` returns. */
+  actions?: Record<string, ViewAction<Event>>;
   layout?: {
     /** Set only when the layout component changes. */
     create?: ViewLayout['create'];

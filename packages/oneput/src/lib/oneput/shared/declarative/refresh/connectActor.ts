@@ -1,4 +1,5 @@
 import type { Controller } from '../../../controllers/controller.js';
+import { notifier } from '../../../lib/pull.js';
 import type { AppObject } from '../../../types.js';
 import type { RowBuilders, RowParams } from '../model/RowBuilder.js';
 import type { LayoutSlots, ViewLayouts } from '../model/ViewLayout.js';
@@ -56,13 +57,17 @@ export function connectActor<
 ): AppObject {
   const back = { type: 'BACK' } as const;
   let stopInputFocus = () => {};
+  /** Notifies after a row sends its event. */
+  const rowCommandSent = notifier();
+  /** Notifies after an action or Send sends its event. */
+  const commandSent = notifier();
 
   const sendIfCurrent = (event: OneputEvent | Event) => {
     if (ctl.app.isCurrent(app)) actor.send(event);
   };
   const activate = (event: Event) => {
     sendIfCurrent(event);
-    refresher.forgetFocus();
+    rowCommandSent.notify();
   };
   /** Reads the bindings from their owner on each render; a change redraws (see `watchRefreshes`). */
   const context: ViewContext = {
@@ -82,7 +87,7 @@ export function connectActor<
     accept(event) {
       if (!ctl.app.isCurrent(app) || !actor.getSnapshot().can(event)) return false;
       actor.send(event);
-      refresher.forgetFocus();
+      commandSent.notify();
       return true;
     }
   });
@@ -131,7 +136,12 @@ export function connectActor<
     onInputChange({ value }) {
       sendIfCurrent({ type: 'INPUT_CHANGED', value });
     },
-    watch: () => watchRefreshes(ctl, actor, gatherReadables(sources), refresher),
+    watch: () =>
+      watchRefreshes(
+        ctl,
+        { actor, rowCommandSent, commandSent, readables: gatherReadables(sources) },
+        refresher
+      ),
     onRefresh() {
       const { status, output } = actor.getSnapshot();
       if (status === 'done') {

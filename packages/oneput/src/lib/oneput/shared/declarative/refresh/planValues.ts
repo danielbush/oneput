@@ -2,7 +2,7 @@ import type { Result } from 'neverthrow';
 import type { ViewEvent } from '../model/ViewEvent.js';
 import type { ReadError } from '../view/attempt.js';
 import type { ResolvedValues, ViewError } from '../view/ResolvedView.js';
-import type { CurrentView, Gates, RefreshPlan } from './RefreshPlan.js';
+import type { CurrentView, Gates, RefreshPlan, Shown } from './RefreshPlan.js';
 
 function layoutInputs({ view, gates }: CurrentView<ViewEvent>) {
   return [...view.layout.inputs, gates.canSend, gates.canGoBack];
@@ -10,12 +10,14 @@ function layoutInputs({ view, gates }: CurrentView<ViewEvent>) {
 
 /**
  * Plan an update of the layout params, placeholder and input text, for the
- * same snapshot. It writes only what changed, so an unrelated update keeps the
- * user's draft. A broken `live` source does not stop the update, but a broken
- * value source does.
+ * same snapshot. It
+ * applies the view's focus only after a focus reset. It writes only what
+ * changed, so an unrelated update keeps the user's draft. A broken `live`
+ * source does not stop the update. A broken value source keeps the shown
+ * values, but the focus still applies.
  */
 export function planValues<Event extends ViewEvent>(
-  current: CurrentView<Event>,
+  { current, focus }: { current: CurrentView<Event>; focus: Shown<Event>['focus'] },
   {
     live,
     values
@@ -25,7 +27,19 @@ export function planValues<Event extends ViewEvent>(
   }
 ): RefreshPlan<Event> {
   const notify: ViewError[] = live.isErr() ? [live.error] : [];
-  if (values.isErr()) return { notify: [...notify, values.error], nextShown: {} };
+  const { inputFocus, focusItem } = current.view;
+  const focusWrites = {
+    inputFocus: inputFocus === focus.inputFocus ? undefined : inputFocus,
+    focusItem: focusItem === focus.focusItem ? undefined : focusItem
+  };
+  const nextFocus = { inputFocus, focusItem };
+  if (values.isErr()) {
+    return {
+      notify: [...notify, values.error],
+      ...focusWrites,
+      nextShown: { focus: nextFocus }
+    };
+  }
 
   const { gates } = values.value;
   const view = { ...current.view, ...values.value.values };
@@ -39,6 +53,7 @@ export function planValues<Event extends ViewEvent>(
       : undefined,
     placeholder: placeholder === current.view.placeholder ? undefined : { to: placeholder },
     inputValue: inputValue === current.view.inputValue ? undefined : inputValue,
-    nextShown: { current: next }
+    ...focusWrites,
+    nextShown: { current: next, focus: nextFocus }
   };
 }

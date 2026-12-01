@@ -24,7 +24,7 @@ export type Shown<Event extends ViewEvent> = {
   layout?: string;
   /** The menu ID and row IDs, as one key. */
   rows?: string;
-  /** Empty when the next full refresh must apply the view's focus again. */
+  /** Empty when the next refresh must apply the view's focus again. */
   focus: Pick<ResolvedView, 'inputFocus' | 'focusItem'>;
   /** Absent when the next source change needs a full refresh. */
   current?: CurrentView<Event>;
@@ -55,9 +55,9 @@ export type RefreshPlan<Event extends ViewEvent> = {
   focusItem?: string;
   /**
    * The changes to {@link Shown}. `current: undefined` clears it. A plan gives
-   * only the fields that it owns, so a value update cannot undo a focus reset
-   * that occurs during its writes. A focus reset during the writes of a full
-   * refresh also stays: see `Refresher`.
+   * only the fields that it owns, so a value update keeps the rows and the
+   * layout name. A focus reset that occurs during the writes stays: see
+   * `Refresher`.
    */
   nextShown: Partial<Shown<Event>>;
 };

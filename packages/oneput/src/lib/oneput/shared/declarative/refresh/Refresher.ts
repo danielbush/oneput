@@ -9,6 +9,9 @@ import { planRefresh } from './planRefresh.js';
 import { planValues } from './planValues.js';
 import type { Gates, RefreshPlan, Shown } from './RefreshPlan.js';
 
+/** Starts each kind of refresh. */
+type Schedule = { full: () => void; values: () => void };
+
 /** The machine, as the refresher sees it. */
 export type RefreshMachine<Event extends ViewEvent> = Commands<Event> & {
   getSnapshot(): unknown;
@@ -53,8 +56,9 @@ export class Refresher<Event extends ViewEvent> {
   }
 
   /**
-   * Make the next full refresh apply the view's focus again. Call it when
-   * Oneput moves focus, and after the user's command: a click on a row blurs
+   * Make the next refresh, full or value, apply the view's focus again. Call
+   * it when Oneput moves focus. `requestAfterCommand` also calls it, for the
+   * user's command: a click on a row blurs
    * the input before the row runs, and the command's state says where focus
    * goes next.
    */
@@ -73,13 +77,42 @@ export class Refresher<Event extends ViewEvent> {
   }
 
   /** Request the refresh that a change to `source` needs. */
-  requestFor(source: ReadableSource<unknown>, schedule: { full: () => void; values: () => void }) {
-    const { current } = this.#shown;
-    if (current === undefined || current.view.menuReadables.has(source)) {
+  requestFor(source: ReadableSource<unknown>, schedule: Schedule) {
+    if (this.#shown.current?.view.menuReadables.has(source)) this.requestFull(schedule.full);
+    else this.requestValues(schedule);
+  }
+
+  /** Request a value update, or a full refresh when no view is shown. */
+  requestValues(schedule: Schedule) {
+    if (this.#shown.current === undefined) {
       this.requestFull(schedule.full);
     } else if (this.#pending !== 'full') {
       this.#pending = 'values';
       schedule.values();
+    }
+  }
+
+  /**
+   * Request the refresh that applies the view's focus again after a command
+   * from a key or Send. Oneput does not rebuild the menu for it.
+   */
+  requestAfterCommand(schedule: Schedule) {
+    this.forgetFocus();
+    this.requestValues(schedule);
+  }
+
+  /**
+   * As {@link requestAfterCommand}, for a command from a row. With
+   * `clearInputAfterAction`, Oneput rebuilds the menu after a row's action, and
+   * the menu's focus rule then moves the focus. Only a full refresh keeps the
+   * view's focus in that rebuild.
+   */
+  requestAfterRowCommand(schedule: Schedule) {
+    if (this.#shown.current?.view.settings.clearInputAfterAction === false) {
+      this.requestAfterCommand(schedule);
+    } else {
+      this.forgetFocus();
+      this.requestFull(schedule.full);
     }
   }
 
@@ -103,7 +136,7 @@ export class Refresher<Event extends ViewEvent> {
   refreshValues(scheduleFull: () => void) {
     if (this.#pending !== 'values') return;
     this.clearPending();
-    const { current } = this.#shown;
+    const { current, focus } = this.#shown;
     if (current === undefined || current.snapshot !== this.#machine.getSnapshot()) {
       this.requestFull(scheduleFull);
       return;
@@ -111,7 +144,9 @@ export class Refresher<Event extends ViewEvent> {
     const { view } = current;
     const live = view.checkLive();
     const values = view.readValues().map((values) => ({ values, gates: this.#gatesOf(view) }));
-    this.#apply(planValues(current, { live, values }));
+    this.#apply(planValues({ current, focus }, { live, values }));
+    // A `live` param can disable the focused row, and no rebuild follows.
+    this.#ctl.menu._leaveUnfocusableRow();
   }
 
   #gatesOf({ inputSend }: ResolvedView<Event>): Gates {
@@ -125,7 +160,7 @@ export class Refresher<Event extends ViewEvent> {
    * Publish before the writes, because a write can make Oneput read `menu()`
    * or `actions()`. Save after the writes, so the plan's fields win over a
    * `forget` that a write causes. The focus is the exception: a reset during
-   * the writes stays, so the next full refresh applies the view's focus.
+   * the writes stays, so the next refresh applies the view's focus.
    */
   #apply(plan: RefreshPlan<Event>) {
     if (plan.menu) this.#menu = plan.menu;

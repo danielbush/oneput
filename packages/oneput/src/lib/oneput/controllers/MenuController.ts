@@ -250,20 +250,23 @@ export class MenuController {
   /**
    * Run the action of the focused menu item.
    *
-   * Returns false when nothing ran — actions are disabled, or no item has the
-   * focus (e.g. `enableMenuItemFocus: false`). A key binding that returns this
+   * Returns false when nothing ran — actions are disabled, no item has the
+   * focus (e.g. `enableMenuItemFocus: false`), or the focused item cannot have
+   * it now (e.g. a `Pull` disabled it). A key binding that returns this
    * value leaves the browser default alone. See ENTER_SEMANTICS in
    * `docs/CONCEPTS.md`.
    */
   doMenuAction(): boolean {
-    return this.runMenuItemAction(this.currentMenu.focusedMenuItem);
+    return this.runMenuItemAction(
+      this.currentMenu.getFocusable(this.currentMenu.focusedMenuItemIndex)
+    );
   }
 
   /**
    * Run one menu item's action. A click can move menu focus before activation,
    * even without a preceding pointer enter. Returns false when nothing ran.
    */
-  private runMenuItemAction(menuItem?: MenuItemAny, clickedIndex?: number): boolean {
+  private runMenuItemAction(menuItem?: MenuItemAny | null, clickedIndex?: number): boolean {
     if (this.disableActions) {
       return false;
     }
@@ -854,6 +857,20 @@ export class MenuController {
           this.focusFirstMenuItem(cause);
         }
         return;
+      }
+    }
+  }
+
+  /**
+   * Move focus to the first focusable row if the focused row cannot have it
+   * now, for example when a `Pull` disables the row. A rebuild also does this.
+   * If no row can have focus, no row keeps it.
+   */
+  _leaveUnfocusableRow() {
+    if (this.isMenuOpenImmediate && this.isMenuOpen) {
+      this.runFocusBehaviour('none', 'invalidate');
+      if (!this.currentMenu.getFocusable(this.currentMenu.focusedMenuItemIndex)) {
+        this.clearMenuItemFocus();
       }
     }
   }

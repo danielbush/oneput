@@ -4,7 +4,8 @@ import type { RowBuilders, RowParams } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
 import type { Fill, Text } from '../view/Fill.js';
 import type { LayoutSlots, NoLayouts, ViewLayouts } from './ViewLayout.js';
-import type { NoRows, ViewEvent, ViewRow } from './ViewRow.js';
+import type { NoRows, ViewRow } from './ViewRow.js';
+import type { ViewEvent } from './ViewEvent.js';
 import type { SourceTypes } from './ViewSources.js';
 
 /**

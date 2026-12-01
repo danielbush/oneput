@@ -1,6 +1,6 @@
 import type { Controller } from '../../../controllers/controller.js';
 import type { AppLayoutParams } from '../../../types.js';
-import type { ViewEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewEvent.js';
 import type { RefreshPlan } from './RefreshPlan.js';
 
 /** The machine's side of an action or the send control. */

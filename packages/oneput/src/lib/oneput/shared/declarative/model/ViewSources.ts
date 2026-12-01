@@ -1,6 +1,7 @@
 import type { Readable } from './Readable.js';
 import type { RowBuilders, RowParams } from './RowBuilder.js';
-import type { NoRows, ViewEvent, ViewRow } from './ViewRow.js';
+import type { NoRows, ViewRow } from './ViewRow.js';
+import type { ViewEvent } from './ViewEvent.js';
 
 /** Read-only ambient context passed as the second argument to `slot` source functions. */
 export type ViewContext = {

@@ -1,6 +1,6 @@
 import type { Result } from 'neverthrow';
 import type { Menu } from '../../../types.js';
-import type { ViewEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewEvent.js';
 import type { ResolvedView, ViewError } from '../view/ResolvedView.js';
 import type { RefreshPlan, Shown } from './RefreshPlan.js';
 

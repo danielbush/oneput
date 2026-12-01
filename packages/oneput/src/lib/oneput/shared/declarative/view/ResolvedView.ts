@@ -3,7 +3,7 @@ import type { AppLayoutParams, Menu } from '../../../types.js';
 import type { ReadableSource } from '../model/Readable.js';
 import type { InputFocus, ViewAction, ViewSettings } from '../model/ViewDef.js';
 import type { ViewLayout } from '../model/ViewLayout.js';
-import type { ViewEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewEvent.js';
 import type { ReadError } from './attempt.js';
 import type { NameError } from './SourceReader.js';
 

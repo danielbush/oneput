@@ -1,5 +1,5 @@
 import type { Result } from 'neverthrow';
-import type { ViewEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewEvent.js';
 import type { ReadError } from '../view/attempt.js';
 import type { ResolvedValues, ViewError } from '../view/ResolvedView.js';
 import type { CurrentView, Gates, RefreshPlan } from './RefreshPlan.js';

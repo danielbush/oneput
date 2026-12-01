@@ -1,8 +1,7 @@
+import type { ViewEvent } from './ViewEvent.js';
 import type { OptionalUndefined } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
 import type { Fill } from '../view/Fill.js';
-
-export type ViewEvent = { type: string };
 
 export type RowFields<Event extends ViewEvent> = {
   id: string;

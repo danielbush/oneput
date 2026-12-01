@@ -8,6 +8,8 @@ export default defineConfig({
     projects: [
       {
         extends: true,
+        // Svelte's browser build, so that tests can mount components.
+        resolve: { conditions: ['browser'] },
         test: {
           name: 'server',
           testTimeout: 1000,

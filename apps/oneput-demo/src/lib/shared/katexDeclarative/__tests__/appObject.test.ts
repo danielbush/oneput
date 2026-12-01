@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { Controller, currentValue, type MenuItem } from '@oneput/oneput';
 import { appObjectActor } from '@oneput/oneput/shared/declarative/appObjectActor.js';
+import { WordFilter } from '@oneput/oneput/shared/filters/WordFilter.js';
 import {
   inputFocusSettled,
   swapInputElement,
+  waitFor,
   waitForState
 } from '@oneput/oneput/shared/test/index.js';
 import type { FChildParams } from '@oneput/oneput';
+import { mountOneput } from '@oneput/oneput/shared/test/mountOneput.js';
 import { OneputAction } from '@oneput/oneput/shared/actions/OneputAction.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { safeHtmlText } from '@oneput/safe-html';
@@ -14,14 +17,17 @@ import { createActor } from 'xstate';
 import { Layout, viewLayouts } from '../../../common/layout.js';
 import { DemoDocument } from '../../katex/katex.js';
 import { createContent } from '../content.js';
+import { KatexFormula } from '../KatexFormula.js';
 import { createKatexMachine } from '../machine.js';
 
 // tinykeys maps $mod to Meta on a mac and to Control elsewhere.
 const mod = /Mac|iPod|iPhone|iPad/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
 
 const controllers: Controller[] = [];
+const cleanups: (() => void)[] = [];
 
 afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
   for (const ctl of controllers) ctl._destroy();
   controllers.length = 0;
 });
@@ -32,23 +38,32 @@ function row(ctl: Controller, id: string): MenuItem | undefined {
 
 /** Type a valid formula, so the Insert row is enabled and can get focus. */
 async function typeFormula(ctl: Controller) {
-  const valid = viewShows(ctl, 'a formula', () => preview(ctl)?.htmlContent !== undefined);
+  const valid = sendShows(ctl, { disabled: false });
   await ctl.input.typeText('x');
   await valid;
 }
 
-/** The preview row's formula child. */
+/** The HTML that the preview row shows now. */
 function preview(ctl: Controller) {
-  return row(ctl, 'katex-preview')?.children?.[0] as FChildParams | undefined;
+  return currentValue(childById(row(ctl, 'katex-preview'), 'katex-preview-formula')?.htmlContent);
 }
 
-/** The `aria-checked` value of the display mode row. */
-function modeChecked(ctl: Controller) {
-  return row(ctl, 'katex-display-mode')?.attr?.['aria-checked'];
+function previewText(ctl: Controller) {
+  const html = preview(ctl);
+  return html ? safeHtmlText(html) : undefined;
 }
 
+/** The value that attribute `name` of row `id` has now. */
+function rowAttr(ctl: Controller, id: string, name: string) {
+  return currentValue(row(ctl, id)?.attr?.[name]);
+}
+
+/** The text that the help row shows now. */
 function help(ctl: Controller) {
-  return JSON.stringify(row(ctl, 'katex-instructions') ?? null);
+  const texts = row(ctl, 'katex-instructions')?.children?.map((child) =>
+    child && child.type === 'fchild' ? currentValue(child.textContent) : undefined
+  );
+  return texts?.find(Boolean) ?? '';
 }
 
 /** Find the child titled `title` in a layout tree. */
@@ -92,7 +107,16 @@ function viewShows(ctl: Controller, name: string, reached: () => boolean) {
   return waitForState(ctl, 'set-menu-items', {
     name,
     reached,
-    seen: () => `preview ${JSON.stringify(preview(ctl))}, help ${help(ctl)}`
+    seen: () => `preview ${previewText(ctl)}, help ${help(ctl)}`
+  });
+}
+
+/** Wait until a layout redraw shows the Send button in this state. */
+function sendShows(ctl: Controller, { disabled }: { disabled: boolean }) {
+  return waitForState(ctl, 'set-layout-ui', {
+    name: disabled ? 'Send to be disabled' : 'Send to be enabled',
+    reached: () => sendDisabled(ctl) === disabled,
+    seen: () => `disabled ${sendDisabled(ctl)}`
   });
 }
 
@@ -142,14 +166,12 @@ async function runKatex(beforeFocus: (ctl: Controller) => void = () => {}) {
   // The root menu's single-line input has focus.
   input.focus();
   const page = document.createElement('div');
-  const actor = createActor(createKatexMachine(DemoDocument.createNull(page)));
-  const shown = viewShows(
-    ctl,
-    'the empty preview',
-    () => preview(ctl)?.textContent === '(preview)'
-  );
+  const doc = DemoDocument.createNull(page);
+  const formula = new KatexFormula(doc);
+  const actor = createActor(createKatexMachine(doc, formula));
+  const shown = viewShows(ctl, 'the empty preview', () => previewText(ctl) === '(preview)');
   const settled = inputFocusSettled(ctl, { move: 'focus', ran: true });
-  ctl.app.run(appObjectActor(ctl, actor, createContent(), viewLayouts));
+  ctl.app.run(appObjectActor(ctl, actor, createContent(formula), viewLayouts));
   // The view sets the rows, then queues the textarea focus.
   await shown;
   beforeFocus(ctl);
@@ -163,42 +185,36 @@ describe('declarative KaTeX AppObject', () => {
     // arrange
     const { ctl } = await runKatex();
     const disabledAtStart = sendDisabled(ctl);
-    const valid = viewShows(ctl, 'a formula', () => preview(ctl)?.htmlContent !== undefined);
-    await ctl.input.typeText('x^2');
-    await valid;
-    const validHtml = preview(ctl)?.htmlContent;
-    const insertEnabled = row(ctl, 'katex-insert')?.attr?.disabled;
-    const sendEnabled = sendDisabled(ctl);
-    const invalid = viewShows(ctl, 'the error', () => help(ctl).includes('Invalid katex'));
+    await typeFormula(ctl);
+    const validHtml = preview(ctl);
+    const insertDisabled = rowAttr(ctl, 'katex-insert', 'disabled');
+    const invalid = sendShows(ctl, { disabled: true });
 
     // act
-    await ctl.input.typeText('x^');
+    await ctl.input.typeText('^');
     await invalid;
 
     // assert
     expect(disabledAtStart).toBe(true);
-    expect(insertEnabled).toBe(false);
-    expect(sendEnabled).toBe(false);
-    expect(validHtml).toBeDefined();
-    expect(preview(ctl)?.htmlContent).toBe(validHtml);
-    expect(row(ctl, 'katex-insert')?.attr?.disabled).toBe(true);
-    expect(sendDisabled(ctl)).toBe(true);
+    expect(insertDisabled).toBe(false);
+    expect(previewText(ctl)).not.toBe('(preview)');
+    expect(preview(ctl)).toBe(validHtml);
+    expect(help(ctl)).toContain('Invalid katex');
+    expect(rowAttr(ctl, 'katex-insert', 'disabled')).toBe(true);
   });
 
   it('toggles display mode from its row and from $mod+d', async () => {
     // arrange
     const { ctl } = await runKatex();
-    const on = viewShows(ctl, 'display mode on', () => modeChecked(ctl) === 'true');
-    ctl.simulateMenuItemClick('katex-display-mode');
-    await on;
-    const off = viewShows(ctl, 'display mode off', () => modeChecked(ctl) === 'false');
 
     // act
+    ctl.simulateMenuItemClick('katex-display-mode');
+    const afterClick = rowAttr(ctl, 'katex-display-mode', 'aria-checked');
     await ctl.simulateKey('d', mod);
-    await off;
 
     // assert
-    expect(modeChecked(ctl)).toBe('false');
+    expect(afterClick).toBe('true');
+    expect(rowAttr(ctl, 'katex-display-mode', 'aria-checked')).toBe('false');
   });
 
   it('inserts a display formula with $mod+Enter and clears the input', async () => {
@@ -206,14 +222,8 @@ describe('declarative KaTeX AppObject', () => {
     const { ctl, page } = await runKatex();
     const declined = await ctl.simulateKey('Enter', mod);
     await ctl.simulateKey('d', mod);
-    const valid = viewShows(ctl, 'a formula', () => preview(ctl)?.htmlContent !== undefined);
-    await ctl.input.typeText('x');
-    await valid;
-    const cleared = viewShows(
-      ctl,
-      'the empty preview',
-      () => preview(ctl)?.textContent === '(preview)'
-    );
+    await typeFormula(ctl);
+    const cleared = sendShows(ctl, { disabled: true });
 
     // act
     const inserted = await ctl.simulateKey('Enter', mod);
@@ -224,7 +234,108 @@ describe('declarative KaTeX AppObject', () => {
     expect(inserted.defaultPrevented).toBe(true);
     expect(page.querySelector('.katex-display')).not.toBeNull();
     expect(page.querySelector('p')).toBeNull();
+    expect(previewText(ctl)).toBe('(preview)');
+    expect(rowAttr(ctl, 'katex-display-mode', 'aria-checked')).toBe('true');
     expect(ctl.input.getInputValue()).toBe('');
+  });
+});
+
+describe('declarative KaTeX in a mounted Oneput', () => {
+  /** Mount the KaTeX AppObject with the menu open, as the demo page does. */
+  async function mountKatex() {
+    const { ctl, target, unmount } = mountOneput();
+    cleanups.push(unmount);
+    // The demo sets a default filter, and the view turns it off.
+    ctl.menu.setDefaultFilter(WordFilter.create().filter);
+    const opened = waitForState(ctl, 'menu-open-change', {
+      name: 'the menu to open',
+      reached: () => ctl.menu.isMenuOpen === true,
+      seen: () => `open ${ctl.menu.isMenuOpen}`
+    });
+    ctl.menu.openMenu();
+    await opened;
+    ctl.app.run({ layout: { layout: Layout.create, params: {} } });
+    const doc = DemoDocument.createNull();
+    const formula = new KatexFormula(doc);
+    const actor = createActor(createKatexMachine(doc, formula));
+    const settled = inputFocusSettled(ctl, { move: 'focus', ran: true, pending: false });
+    ctl.app.run(appObjectActor(ctl, actor, createContent(formula), viewLayouts));
+    await settled;
+    const find = (selector: string) => target.querySelector<HTMLElement>(selector);
+    const shown = () => ({
+      formula: find('#katex-preview .katex') !== null,
+      display: find('#katex-preview .katex-display') !== null,
+      checked: find('#katex-display-mode')?.getAttribute('aria-checked'),
+      insertDisabled: find('#katex-insert')?.hasAttribute('disabled'),
+      sendDisabled: find('[title="Send"]')?.hasAttribute('disabled')
+    });
+    return {
+      ctl,
+      find,
+      shown,
+      /** Wait until the DOM shows `expected`. */
+      domShows: (expected: ReturnType<typeof shown>) =>
+        waitFor(
+          (onChange) => {
+            const observer = new MutationObserver(onChange);
+            observer.observe(target, { subtree: true, childList: true, attributes: true });
+            return () => observer.disconnect();
+          },
+          {
+            name: JSON.stringify(expected),
+            reached: () => JSON.stringify(shown()) === JSON.stringify(expected),
+            seen: () => JSON.stringify(shown())
+          }
+        )
+    };
+  }
+
+  // Over 100ms: jsdom renders all of Oneput for the first time. The updates take about 30ms.
+  it('updates the DOM in place as the user types and toggles, with no menu rebuild', async () => {
+    // arrange
+    const { ctl, find, shown, domShows } = await mountKatex();
+    const atStart = shown();
+    const nodes = () => ['#katex-preview', '#katex-insert', '#katex-display-mode'].map(find);
+    const nodesAtStart = nodes();
+    const menuUpdates: string[] = [];
+    ctl.events.on('set-menu-items', ({ cause }) => menuUpdates.push(cause));
+    const valid = {
+      formula: true,
+      display: false,
+      checked: 'false',
+      insertDisabled: false,
+      sendDisabled: false
+    };
+    const typed = domShows(valid);
+
+    // act
+    await ctl.input.typeText('x^2');
+    await typed;
+    const toggled = domShows({ ...valid, display: true, checked: 'true' });
+    // As a click in a browser: the textarea loses focus before the row runs.
+    const blurred = inputFocused(ctl, false);
+    find('textarea')?.blur();
+    await blurred;
+    const focusedBeforeClick = ctl.input.isFocused;
+    // The update applies the textarea focus in a later task, thus after any rebuild.
+    const settled = inputFocusSettled(ctl, { move: 'focus', ran: true });
+    find('#katex-display-mode')?.click();
+    await Promise.all([toggled, settled]);
+
+    // assert
+    expect(atStart).toEqual({
+      formula: false,
+      display: false,
+      checked: 'false',
+      insertDisabled: true,
+      sendDisabled: true
+    });
+    expect(focusedBeforeClick).toBe(false);
+    expect(menuUpdates).toEqual([]);
+    expect(nodesAtStart).not.toContain(null);
+    nodes().forEach((node, index) => expect(node).toBe(nodesAtStart[index]));
+    expect(ctl.input.isFocused).toBe(true);
+    expect(focusedRow(ctl)).toBe('katex-preview');
   });
 });
 
@@ -298,6 +409,29 @@ describe('declarative KaTeX focus (INPUT_ROW)', () => {
     expect(focusedRow(ctl)).toBe('katex-preview');
   });
 
+  it('inserts on Enter from the keyboard-focused Insert row and returns to typing', async () => {
+    // arrange
+    const { ctl, page } = await runKatex();
+    await typeFormula(ctl);
+    const blurred = inputFocused(ctl, false);
+    await focusByKeyboard(ctl, 'katex-insert');
+    await blurred;
+    const rowBeforeEnter = focusedRow(ctl);
+    const refocused = inputFocused(ctl, true);
+    const onPreview = rowFocused(ctl, 'katex-preview');
+
+    // act
+    const enter = await ctl.simulateKey('Enter');
+    await Promise.all([refocused, onPreview]);
+
+    // assert
+    expect(rowBeforeEnter).toBe('katex-insert');
+    expect(enter.defaultPrevented).toBe(true);
+    expect(page.querySelector('.katex')).not.toBeNull();
+    expect(ctl.input.isFocused).toBe(true);
+    expect(focusedRow(ctl)).toBe('katex-preview');
+  });
+
   it('writes a newline on Enter while typing, also with Insert under the pointer', async () => {
     // arrange
     const { ctl, page } = await runKatex();
@@ -319,8 +453,8 @@ describe('declarative KaTeX focus (INPUT_ROW)', () => {
     // arrange
     const { ctl, page } = await runKatex();
     await typeFormula(ctl);
-    // The click moves menu focus to Insert. The insert disables the row, and
-    // Oneput moves focus off a disabled row to the first row, the preview.
+    // The click moves menu focus to Insert. After the command, the adapter
+    // applies the focus of `typing` again.
     const onPreview = rowFocused(ctl, 'katex-preview');
 
     // act
@@ -350,6 +484,42 @@ describe('declarative KaTeX focus (INPUT_ROW)', () => {
     // assert
     expect(page.querySelector('.katex')).not.toBeNull();
     expect(ctl.input.isFocused).toBe(true);
+    expect(focusedRow(ctl)).toBe('katex-preview');
+  });
+});
+
+describe('declarative KaTeX focus with no new snapshot', () => {
+  it('focuses the textarea and the preview again after a click on Display mode', async () => {
+    // arrange
+    const { ctl } = await runKatex();
+    const blurred = inputFocused(ctl, false);
+    (ctl.currentProps.inputElement as HTMLElement).blur();
+    await blurred;
+    const refocused = inputFocused(ctl, true);
+
+    // act
+    ctl.simulateMenuItemClick('katex-display-mode');
+    await refocused;
+
+    // assert
+    expect(ctl.input.isFocused).toBe(true);
+    expect(focusedRow(ctl)).toBe('katex-preview');
+  });
+
+  it('moves menu focus off Insert when the source becomes invalid', async () => {
+    // arrange
+    const { ctl } = await runKatex();
+    await typeFormula(ctl);
+    ctl.menu.focusMenuItemById('katex-insert', 'pointer');
+    const rowUnderPointer = focusedRow(ctl);
+    const onPreview = rowFocused(ctl, 'katex-preview');
+
+    // act
+    await ctl.input.typeText('^');
+    await onPreview;
+
+    // assert
+    expect(rowUnderPointer).toBe('katex-insert');
     expect(focusedRow(ctl)).toBe('katex-preview');
   });
 });

@@ -2,7 +2,7 @@ import type { Result } from 'neverthrow';
 import type { Controller } from '../../../controllers/controller.js';
 import type { AppActions, Menu } from '../../../types.js';
 import type { ReadableSource } from '../model/Readable.js';
-import type { RowEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewRow.js';
 import type { ResolvedView, ViewError } from '../view/ResolvedView.js';
 import { executePlan, type Commands } from './executePlan.js';
 import { planRefresh } from './planRefresh.js';
@@ -10,7 +10,7 @@ import { planValues } from './planValues.js';
 import type { Gates, RefreshPlan, Shown } from './RefreshPlan.js';
 
 /** The machine, as the refresher sees it. */
-export type RefreshMachine<Event extends RowEvent> = Commands<Event> & {
+export type RefreshMachine<Event extends ViewEvent> = Commands<Event> & {
   getSnapshot(): unknown;
   /** Resolves the active view. `snapshot` is the one that it read. */
   resolve(): { snapshot: unknown; view: Result<ResolvedView<Event>, ViewError> };
@@ -21,7 +21,7 @@ export type RefreshMachine<Event extends RowEvent> = Commands<Event> & {
  * owns what the adapter last showed, the published menu and actions, and which
  * kind of refresh is pending.
  */
-export class Refresher<Event extends RowEvent> {
+export class Refresher<Event extends ViewEvent> {
   readonly #ctl: Controller;
   readonly #machine: RefreshMachine<Event>;
   #menu: Menu = { id: '', items: [] };

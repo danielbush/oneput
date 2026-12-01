@@ -1,14 +1,14 @@
 import { Result } from 'neverthrow';
 import type { MenuItem } from '../../../types.js';
 import type { RowBuilders } from '../model/RowBuilder.js';
-import { defaultRow, type RowEvent } from '../model/ViewRow.js';
+import { defaultRow, type ViewEvent } from '../model/ViewRow.js';
 import { attempt } from './attempt.js';
 import type { AnyRow } from './mergeViews.js';
 import type { ViewError } from './ResolvedView.js';
 import { named, type SourceReader } from './SourceReader.js';
 
 /** Builds a menu item for each row, with its params read and its `send` as the action. */
-export function resolveRows<Event extends RowEvent, Snapshot, Source, List extends string>(
+export function resolveRows<Event extends ViewEvent, Snapshot, Source, List extends string>(
   rows: readonly AnyRow<Event>[],
   builders: RowBuilders,
   reader: SourceReader<Snapshot, Source, List>,

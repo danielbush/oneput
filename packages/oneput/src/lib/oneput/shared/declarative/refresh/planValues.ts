@@ -1,10 +1,10 @@
 import type { Result } from 'neverthrow';
-import type { RowEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewRow.js';
 import type { ReadError } from '../view/attempt.js';
 import type { ResolvedValues, ViewError } from '../view/ResolvedView.js';
 import type { CurrentView, Gates, RefreshPlan } from './RefreshPlan.js';
 
-function layoutInputs({ view, gates }: CurrentView<RowEvent>) {
+function layoutInputs({ view, gates }: CurrentView<ViewEvent>) {
   return [...view.layout.inputs, gates.canSend, gates.canGoBack];
 }
 
@@ -14,7 +14,7 @@ function layoutInputs({ view, gates }: CurrentView<RowEvent>) {
  * user's draft. A broken `live` source does not stop the update, but a broken
  * value source does.
  */
-export function planValues<Event extends RowEvent>(
+export function planValues<Event extends ViewEvent>(
   current: CurrentView<Event>,
   {
     live,

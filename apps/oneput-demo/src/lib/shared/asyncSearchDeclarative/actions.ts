@@ -5,11 +5,11 @@ import { viewLayouts } from '../../common/layout.js';
 import { SearchService, type SearchFailure, type SearchItem } from '../../service/SearchService.js';
 import type { SearchContext, SearchContent } from './content.js';
 
-type RowEvent = { type: 'RETRY_SEARCH' } | { type: 'RESULT_ACTIVATED'; id: string };
+type ViewEvent = { type: 'RETRY_SEARCH' } | { type: 'RESULT_ACTIVATED'; id: string };
 type FetchEvent =
   | { type: 'SEARCH_SUCCEEDED'; results: readonly SearchItem[] }
   | { type: 'SEARCH_FAILED'; error: SearchFailure };
-type SearchView = ViewFor<SearchContent, typeof viewLayouts, RowEvent>;
+type SearchView = ViewFor<SearchContent, typeof viewLayouts, ViewEvent>;
 
 function resultById(context: SearchContext, id: string) {
   return context.results.find((result) => result.id === id);
@@ -33,7 +33,7 @@ export function searchActions(service: SearchService) {
   return setup({
     types: {
       context: {} as SearchContext,
-      events: {} as OneputEvent | RowEvent | FetchEvent,
+      events: {} as OneputEvent | ViewEvent | FetchEvent,
       meta: {} as { view?: SearchView }
     },
     actors: { fetchResults: fetchResults(service) },

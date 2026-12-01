@@ -1,7 +1,7 @@
 import type { AppLayoutParams, Menu, UIFlags } from '../../../types.js';
 import type { InputFocus } from '../model/ViewDef.js';
 import type { ViewLayout } from '../model/ViewLayout.js';
-import type { RowEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewRow.js';
 import type { ResolvedView, ViewError } from '../view/ResolvedView.js';
 
 /**
@@ -11,14 +11,14 @@ import type { ResolvedView, ViewError } from '../view/ResolvedView.js';
 export type Gates = { canSend: boolean; canGoBack: boolean };
 
 /** A resolved view, with the snapshot and gates that it was resolved for. */
-export type CurrentView<Event extends RowEvent> = {
+export type CurrentView<Event extends ViewEvent> = {
   view: ResolvedView<Event>;
   snapshot: unknown;
   gates: Gates;
 };
 
 /** What the adapter last applied, to compare with the next view. */
-export type Shown<Event extends RowEvent> = {
+export type Shown<Event extends ViewEvent> = {
   /** The layout name. */
   layout?: string;
   /** The menu ID and row IDs, as one key. */
@@ -33,7 +33,7 @@ export type Shown<Event extends RowEvent> = {
  * The writes for one refresh, as data. An absent field means "leave alone".
  * See `executePlan` for the write order.
  */
-export type RefreshPlan<Event extends RowEvent> = {
+export type RefreshPlan<Event extends ViewEvent> = {
   notify?: readonly ViewError[];
   /** What `menu()` and `actions()` give from now on. */
   publish?: Pick<ResolvedView<Event>, 'menu' | 'actions'>;

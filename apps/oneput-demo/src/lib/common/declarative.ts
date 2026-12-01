@@ -26,10 +26,10 @@ const defaultContent = {
 };
 
 /** The view type for a machine that uses {@link defaultContent}. */
-export type DefaultView<RowEvent extends { type: string } = never> = ViewFor<
+export type DefaultView<ViewEvent extends { type: string } = never> = ViewFor<
   typeof defaultContent,
   Layouts,
-  RowEvent
+  ViewEvent
 >;
 
 /** What the AppObject reads from a snapshot of the machine. */

@@ -4,7 +4,7 @@ import type { RowBuilders, RowParams } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
 import type { Fill, Text } from '../view/Fill.js';
 import type { LayoutSlots, NoLayouts, ViewLayouts } from './ViewLayout.js';
-import type { NoRows, RowEvent, ViewRow } from './ViewRow.js';
+import type { NoRows, ViewEvent, ViewRow } from './ViewRow.js';
 import type { SourceTypes } from './ViewSources.js';
 
 /**
@@ -13,7 +13,7 @@ import type { SourceTypes } from './ViewSources.js';
  * the browser handles the key normally. Omit `send` to explicitly decline (e.g.
  * letting Enter insert a newline in a textarea).
  */
-export type ViewAction<Event extends RowEvent> = {
+export type ViewAction<Event extends ViewEvent> = {
   send?: Event;
   /** Key binding override. If omitted, keeps the action ID's existing binding (e.g. SUBMIT). */
   binding?: ActionBinding;
@@ -69,7 +69,7 @@ export type SharedParams = Omit<AppLayoutParams, 'inputSend' | 'inputAccept' | '
 export type ViewDef<
   Source = NoSources,
   List extends string = never,
-  Event extends RowEvent = never,
+  Event extends ViewEvent = never,
   Rows extends TypesByName = NoRows,
   Layouts extends TypesByName = NoLayouts
 > = LayoutChoice<Layouts, Source> & {
@@ -109,7 +109,7 @@ type RegistryOf<Content, Key> = Key extends keyof Content ? NonNullable<Content[
 export type ViewFor<
   Content extends { slot?: object; menu?: object; menuItem: RowBuilders },
   Layouts extends ViewLayouts,
-  Event extends RowEvent = never
+  Event extends ViewEvent = never
 > = ViewDef<
   SourceTypes<RegistryOf<Content, 'slot'>>,
   keyof RegistryOf<Content, 'menu'> & string,

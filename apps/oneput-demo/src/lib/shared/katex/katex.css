@@ -13,3 +13,8 @@
   outline: 2px dashed color-mix(in srgb, currentColor 40%, transparent);
   outline-offset: -4px;
 }
+
+/* A formula in the declarative preview is larger than the placeholder text. */
+.katex-preview-formula:has(.katex) {
+  font-size: 150%;
+}

@@ -1,51 +1,34 @@
-import type { SafeHtml } from '@oneput/safe-html';
 import type { ViewFor } from '@oneput/oneput/shared/declarative/model/ViewDef.js';
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
-import { assign, setup } from 'xstate';
+import { setup } from 'xstate';
 import { viewLayouts } from '../../common/layout.js';
-import { renderFormula, type DemoDocument } from '../katex/katex.js';
-import { canInsert, previewRowId, type KatexContent, type KatexContext } from './content.js';
+import type { DemoDocument } from '../katex/katex.js';
+import type { KatexContent } from './content.js';
+import type { KatexFormula } from './KatexFormula.js';
 
 /** The events that the rows, the actions and the Send button send. */
 export type KatexEvent = { type: 'INSERT' } | { type: 'TOGGLE_DISPLAY_MODE' };
 type KatexView = ViewFor<KatexContent, typeof viewLayouts, KatexEvent>;
 
-/** The formula with no source: nothing to show or insert. */
-export const emptyFormula: KatexContext = {
-  source: '',
-  displayMode: false,
-  preview: null,
-  error: null
-};
+/**
+ * The preview row in the machine's view. It stands for the input (INPUT_ROW):
+ * it has no action, thus while it has menu focus, Enter writes a newline in
+ * the textarea.
+ */
+const previewRowId = 'katex-preview';
 
 /**
- * Compile `source`. While it is invalid, the preview keeps the last valid
- * formula, so it does not flicker as the user types.
+ * Link the named operations to the formula, and to the page that accepted
+ * formulas go in. Both stay out of the machine's context.
  */
-function compile(
-  doc: DemoDocument,
-  source: string,
-  displayMode: boolean,
-  lastPreview: SafeHtml | null
-): KatexContext {
-  const result = renderFormula(source, displayMode, doc);
-  if ('empty' in result) return { ...emptyFormula, source, displayMode };
-  if ('html' in result) {
-    return { source, displayMode, preview: result.html, error: null };
-  }
-  return { source, displayMode, preview: lastPreview, error: result.error };
-}
-
-/** Link the named operations to the page that accepted formulas go in. */
-export function katexActions(doc: DemoDocument) {
+export function katexActions(doc: DemoDocument, formula: KatexFormula) {
   return setup({
     types: {
-      context: {} as KatexContext,
       events: {} as OneputEvent | KatexEvent,
       meta: {} as { view?: KatexView }
     },
     guards: {
-      canInsert: ({ context }) => canInsert(context),
+      canInsert: () => formula.canInsert.get(),
       // Keyboard focus only: pointer hover and Oneput's own focus moves must
       // not take the input away while the user types.
       keyboardOnPreview: ({ event }) =>
@@ -55,17 +38,15 @@ export function katexActions(doc: DemoDocument) {
       inputFocused: ({ event }) => event.type === 'INPUT_FOCUS_CHANGED' && event.focused
     },
     actions: {
-      writeSource: assign(({ context }, params: { value: string }) =>
-        compile(doc, params.value, context.displayMode, context.preview)
-      ),
-      toggleDisplayMode: assign(({ context }) =>
-        compile(doc, context.source, !context.displayMode, context.preview)
-      ),
+      resetFormula: () => formula.reset(),
+      writeSource: (_, params: { value: string }) => formula.setSource(params.value),
+      toggleDisplayMode: () => formula.toggleDisplayMode(),
       // The `canInsert` guard runs first; the check narrows the type.
-      insert: ({ context }) => {
-        if (context.preview) doc.append(context.preview, context.displayMode);
+      insert: () => {
+        const compiled = formula.compiled.get();
+        if ('html' in compiled) doc.append(compiled.html, formula.displayMode.get());
       },
-      clearSource: assign(({ context }) => ({ ...emptyFormula, displayMode: context.displayMode }))
+      clearSource: () => formula.setSource('')
     }
   });
 }

@@ -14,7 +14,7 @@ Whenever the state machine transitions, a reactive signal changes, or Oneput fir
 ## Key pieces
 
 - **`appObjectActor.ts`** — the entry point. Wraps an XState actor as an `AppObject` (`appObjectActor` owns start/stop/back/exit; `attachAppObjectActor` lets a parent machine own lifecycle).
-- **`model/`** — the data shapes and markers you declare views with (`ViewDef`, `ViewSources`, `slot`/`live`, `readable`).
+- **`model/`** — the data shapes and markers you declare views with (`ViewDef`, `ViewSources`, `slot`/`live`, `ReadableSource`).
 - **`view/`** — pure pipeline (`resolveView.ts`) that gathers active states' `meta.view`, merges parent into child, reads `{ $from }` sources, and returns a `ResolvedView`.
 - **`refresh/`** — stateful bridge (`Refresher.ts`) that watches the actor and reactive sources, runs pure planners (`planRefresh` / `planValues`) to build a `RefreshPlan`, and applies it with `executePlan`.
 
@@ -26,9 +26,9 @@ In a `rowBuilder`, each param is marked as either **`slot<T>()`** (read once as 
 
 Suppose a search view shows a `status` slot, a `query` input, and rows with a `live<string>()` `badge` param:
 
-1. **Full refresh** — Machine transitions (e.g. `idle` → `loading`) or a `readable` used by `menu.$from` or a static `slot<T>()` row param changes → `Refresher.refresh()` → `resolveView` → `planRefresh` → `executePlan` updates layout, menu rows, actions, and focus.
-2. **Value-only update** — A `readable` used only by a layout `slot`, `placeholder`, `inputValue`, or `can` guard changes (same snapshot) → `Refresher.refreshValues()` → `planValues` → `executePlan` updates only changed layout params or input text, leaving the menu untouched. Focus moves only after a command, or off a row that a `live()` param disabled.
-3. **In-place `live<T>()` update** — A `readable` wired into a `live()` row param changes → Svelte reads its `LivePull` directly to patch that row's DOM in place with no menu rebuild (`planValues` only runs `checkLive()` to report errors and refreshes `Send` if needed).
+1. **Full refresh** — Machine transitions (e.g. `idle` → `loading`) or a readable source used by `menu.$from` or a static `slot<T>()` row param changes → `Refresher.refresh()` → `resolveView` → `planRefresh` → `executePlan` updates layout, menu rows, actions, and focus.
+2. **Value-only update** — A readable source used only by a layout `slot`, `placeholder`, `inputValue`, or `can` guard changes (same snapshot) → `Refresher.refreshValues()` → `planValues` → `executePlan` updates only changed layout params or input text, leaving the menu untouched. Focus moves only after a command, or off a row that a `live()` param disabled.
+3. **In-place `live<T>()` update** — A readable source wired into a `live()` row param changes → Svelte reads its `LivePull` directly to patch that row's DOM in place with no menu rebuild (`planValues` only runs `checkLive()` to report errors and refreshes `Send` if needed).
 
 ## Where to read next
 

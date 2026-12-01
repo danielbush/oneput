@@ -17,7 +17,7 @@ export class Live<T> {
 /**
  * Declares a row builder param that can update without a menu rebuild.
  * Views fill it like a `slot<T>()` param, but `build` receives `MaybePull<T>`:
- * a `Pull<T>` for a {@link readable} source, or a plain `T` for a literal or a
+ * a `Pull<T>` for a {@link ReadableSource}, or a plain `T` for a literal or a
  * snapshot function. Pass it to a prop that accepts `MaybePull`, or derive
  * another `Pull` from it. Do not read it in `build`: that copy would go stale.
  */

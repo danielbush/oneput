@@ -1,6 +1,5 @@
 import type { ViewFor } from '../../model/ViewDef.js';
 import type { SourceTypes, ViewContext, ViewSources } from '../../model/ViewSources.js';
-import type { Readable } from '../../model/Readable.js';
 import { gatherReadables } from '../gatherReadables.js';
 import {
   layouts,
@@ -22,6 +21,14 @@ const contextTypes: { key: string | undefined; known: string } = {} as SourceTyp
 // @ts-expect-error The context source gives text, not a number.
 const contextNumber: { key: number } = {} as SourceTypes<{
   key: (snapshot: Snapshot, context: ViewContext) => string;
+}>;
+// A callable that also has `get` is read by its call, as at runtime.
+const callableTypes: { key: string } = {} as SourceTypes<{
+  key: (() => string) & { get: () => boolean; subscribe: () => () => void };
+}>;
+// @ts-expect-error The callable gives text, not the boolean of its `get`.
+const callableBoolean: { key: boolean } = {} as SourceTypes<{
+  key: (() => string) & { get: () => boolean; subscribe: () => () => void };
 }>;
 const wrongSource: ViewSources<Snapshot, Sources, never> = {
   // @ts-expect-error The 'flag' source must give a boolean.
@@ -96,13 +103,12 @@ const noNamesOmitted: ViewSources<Snapshot, Record<never, never>, never, never, 
 // Content with no registry can be given to `gatherReadables`.
 gatherReadables(noRegistries);
 
-// @ts-expect-error Only readable() makes a Readable.
-const forged: Readable<string> = { source: { get: () => '', subscribe: () => () => {} } };
-
 void [
   registryTypes,
   contextTypes,
   contextNumber,
+  callableTypes,
+  callableBoolean,
   wrongSource,
   listSources,
   wrongListRow,
@@ -115,6 +121,5 @@ void [
   noRegistriesName,
   namedSlotOmitted,
   namedListOmitted,
-  noNamesOmitted,
-  forged
+  noNamesOmitted
 ];

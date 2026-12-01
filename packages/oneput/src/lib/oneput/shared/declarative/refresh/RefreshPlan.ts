@@ -1,7 +1,7 @@
 import type { AppLayoutParams, Menu, UIFlags } from '../../../types.js';
 import type { InputFocus } from '../model/ViewDef.js';
 import type { ViewLayout } from '../model/ViewLayout.js';
-import type { ViewEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewEvent.js';
 import type { ResolvedView, ViewError } from '../view/ResolvedView.js';
 
 /**

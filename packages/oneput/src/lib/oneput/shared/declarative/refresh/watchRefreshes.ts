@@ -2,7 +2,7 @@ import type { Controller } from '../../../controllers/controller.js';
 import { coalesce } from '../../../controllers/helpers/coalesce.js';
 import type { Subscribable } from '../../../lib/pull.js';
 import type { ReadableSource } from '../model/Readable.js';
-import type { ViewEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewEvent.js';
 import type { Refresher } from './Refresher.js';
 
 type SnapshotActor = {

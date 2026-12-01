@@ -2,7 +2,7 @@ import type { Result } from 'neverthrow';
 import type { Controller } from '../../../controllers/controller.js';
 import type { AppActions, Menu } from '../../../types.js';
 import type { ReadableSource } from '../model/Readable.js';
-import type { ViewEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewEvent.js';
 import type { ResolvedView, ViewError } from '../view/ResolvedView.js';
 import { executePlan, type Commands } from './executePlan.js';
 import { planRefresh } from './planRefresh.js';

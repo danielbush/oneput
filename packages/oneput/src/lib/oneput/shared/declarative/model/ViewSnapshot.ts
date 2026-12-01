@@ -1,7 +1,8 @@
 import type { AllNames, TypesByName } from './Slot.js';
 import type { ViewDef } from './ViewDef.js';
 import type { LayoutSlots, NoLayouts, ViewLayouts } from './ViewLayout.js';
-import type { NoRows, ViewEvent } from './ViewRow.js';
+import type { NoRows } from './ViewRow.js';
+import type { ViewEvent } from './ViewEvent.js';
 
 /** Extracts view types from a snapshot's metadata, ignoring `any`-typed views. */
 type ViewsOf<Snapshot> = Snapshot extends { getMeta(): infer Meta }

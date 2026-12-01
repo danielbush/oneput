@@ -2,6 +2,7 @@ import { err, ok, type Result } from 'neverthrow';
 import { afterEach, describe, expect, test } from 'vitest';
 import { Controller } from '../../../../controllers/controller.js';
 import { cell } from '../../../../lib/pull.js';
+import { inputFocusSettled } from '../../../test/index.js';
 import type { ResolvedView, ViewError } from '../../view/ResolvedView.js';
 import {
   createPages,
@@ -157,12 +158,8 @@ describe('refresh', () => {
     ctl.events.on('menu-item-focus', ({ menuItem, cause }) => {
       if (cause === 'programmatic') lookAtFocus(`row ${menuItem?.id}`);
     });
-    const inputSettled = new Promise<void>((resolve) =>
-      ctl.events.on('input-focus-settled', ({ move }) => {
-        lookAtFocus(`input ${move}`);
-        resolve();
-      })
-    );
+    ctl.events.on('input-focus-settled', ({ move }) => lookAtFocus(`input ${move}`));
+    const inputSettled = inputFocusSettled(ctl, { move: 'focus', ran: true });
     ctl.events.on('set-layout-ui', () => look('params'));
     ctl.events.on('set-menu-items', () => look('menu'));
 

@@ -5,7 +5,7 @@ import type { MenuItem } from '../../../../types.js';
 import { live, slot } from '../../model/Slot.js';
 import { rowBuilder, type RowParams } from '../../model/RowBuilder.js';
 import type { ViewDef } from '../../model/ViewDef.js';
-import { readable } from '../../model/Readable.js';
+import { livePullFor } from '../LivePull.js';
 import { resolveView } from '../resolveView.js';
 import {
   noBindings,
@@ -46,7 +46,7 @@ describe('live params', () => {
       }
     };
     const registry = {
-      slot: { ...sources.slot, labelText: readable(source) },
+      slot: { ...sources.slot, labelText: source },
       menuItem: liveBuilders
     };
     const snapshot = {
@@ -205,5 +205,63 @@ describe('live params', () => {
 
     // assert
     expect(result._unsafeUnwrapErr()).toBe('Expected a source for each name');
+  });
+
+  test.each([
+    ['null', null],
+    ['a primitive', 3],
+    ['a get-only object', { get: () => 'Got' }]
+  ])('live param from %s gives the read error', (_, odd) => {
+    // arrange
+    const { render } = livePages(textFrom);
+    const registry = { slot: { labelText: odd }, menuItem: liveBuilders };
+    const snapshot = {
+      page: 1,
+      machine: { getStateNodeById: () => ({ path: [] }) },
+      getMeta: () => ({
+        root: { view: { layout: 'plain', menu: { id: 'pages', items: textFrom } } }
+      })
+    };
+
+    // act
+    const result = resolveView(snapshot as never, registry as never, layouts, {
+      activate: (_: PageEvent) => {},
+      context: noBindings
+    });
+
+    // assert
+    expect(render().isOk()).toBe(true);
+    expect(result._unsafeUnwrapErr()).toBe('Expected each source to read without an error');
+  });
+});
+
+describe('livePullFor', () => {
+  test('failed first read, then cached, then a failed read keeps the pull and last value', () => {
+    // arrange
+    const state = { value: 'broken' };
+    const source = {
+      get: () => {
+        if (state.value === 'broken') throw new Error('Broken');
+        return state.value;
+      },
+      subscribe: () => () => {}
+    };
+    const first = livePullFor(source);
+    state.value = 'Good';
+    const second = livePullFor(source)._unsafeUnwrap();
+    const third = livePullFor(source)._unsafeUnwrap();
+
+    // act
+    state.value = 'broken';
+    const failed = livePullFor(source);
+
+    // assert
+    expect(first._unsafeUnwrapErr()).toBe('Expected each source to read without an error');
+    expect(third).toBe(second);
+    expect(failed._unsafeUnwrapErr()).toBe('Expected each source to read without an error');
+    expect(second.get()).toBe('Good');
+    expect(livePullFor({ ...source, get: () => 'x' }).isOk()).toBe(true);
+    state.value = 'Later';
+    expect(livePullFor(source)._unsafeUnwrap()).toBe(second);
   });
 });

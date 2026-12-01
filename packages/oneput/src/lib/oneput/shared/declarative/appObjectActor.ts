@@ -21,8 +21,8 @@ type OwnedViewActor<Snapshot, Event extends { type: string }> = AttachedViewActo
  *   `EXITED` (unless `done` or `stopped`) and calls `stop()`. When
  *   `status === 'done'`, the AppObject exits with `snapshot.output`. Unhandled
  *   `BACK` calls `ctl.app.exit()` when current and the stack can go back.
- * - Rendering: a new snapshot triggers a full refresh. A `readable`
- *   source triggers a full refresh only when read by the menu list or a `slot`
+ * - Rendering: a new snapshot triggers a full refresh. A readable source
+ *   triggers a full refresh only when read by the menu list or a `slot`
  *   row param; otherwise it updates only changed layout params, placeholder,
  *   and input text, leaving the menu, actions, keys, settings, and focus
  *   intact, except for the focus rules below. A source that only `live` params

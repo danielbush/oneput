@@ -14,7 +14,6 @@ import type { FChildParams, MenuItem } from '../../../types.js';
 import { waitFor, waitForState } from '../../test/index.js';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
 import { appObjectActor } from '../appObjectActor.js';
-import { readable } from '../model/Readable.js';
 import { rowBuilder, type RowParams } from '../model/RowBuilder.js';
 import { live, slot } from '../model/Slot.js';
 import type { ViewDef } from '../model/ViewDef.js';
@@ -124,14 +123,14 @@ export async function runValuesOn(ctl: Controller, menu: ValuesMenu) {
     actor,
     {
       slot: {
-        status: readable(breakable(cells.status)),
-        title: readable(cells.title),
-        placeholder: readable(cells.placeholder),
-        text: readable(cells.text),
-        row: readable(cells.row),
-        live: readable(breakable(cells.live))
+        status: breakable(cells.status),
+        title: cells.title,
+        placeholder: cells.placeholder,
+        text: cells.text,
+        row: cells.row,
+        live: breakable(cells.live)
       },
-      menu: { rows: readable(cells.rows) },
+      menu: { rows: cells.rows },
       menuItem: builders
     },
     layouts

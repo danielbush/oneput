@@ -3,7 +3,6 @@ import type { MaybePull } from '../../../../lib/pull.js';
 import { live, slot } from '../../model/Slot.js';
 import { rowBuilder, type RowParams } from '../../model/RowBuilder.js';
 import type { ViewDef, ViewFor } from '../../model/ViewDef.js';
-import { readable } from '../../model/Readable.js';
 import {
   layouts,
   type Sources,
@@ -142,7 +141,7 @@ const liveRow = rowBuilder({
 });
 const liveContent = {
   slot: {
-    flag: readable<boolean>({ get: () => true, subscribe: () => () => {} }),
+    flag: { get: () => true, subscribe: () => () => {} },
     known: () => 'Known'
   },
   menuItem: { live: liveRow }

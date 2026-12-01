@@ -1,6 +1,5 @@
 import { currentValue, isPull, menuItem } from '@oneput/oneput';
 import { OneputAction } from '@oneput/oneput/shared/actions/OneputAction.js';
-import { readable } from '@oneput/oneput/shared/declarative/model/Readable.js';
 import { rowBuilder } from '@oneput/oneput/shared/declarative/model/RowBuilder.js';
 import { live, slot } from '@oneput/oneput/shared/declarative/model/Slot.js';
 import type { ViewContext } from '@oneput/oneput/shared/declarative/model/ViewSources.js';
@@ -35,12 +34,12 @@ export function createContent(formula: KatexFormula) {
   );
   return {
     slot: {
-      source: readable(signalSource(formula.source)),
-      displayMode: readable(signalSource(formula.displayMode)),
-      error: readable(signalSource(formula.error)),
-      preview: readable(signalSource(preview)),
-      insertDisabled: readable(signalSource(insertDisabled)),
-      status: readable(signalSource(status)),
+      source: signalSource(formula.source),
+      displayMode: signalSource(formula.displayMode),
+      error: signalSource(formula.error),
+      preview: signalSource(preview),
+      insertDisabled: signalSource(insertDisabled),
+      status: signalSource(status),
       placeholder: (_: unknown, { bindingOf }: ViewContext) => {
         const key = bindingOf(OneputAction.SUBMIT);
         return key ? `Type some katex and hit ${key}...` : 'Type some katex...';

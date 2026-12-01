@@ -6,7 +6,6 @@ import { rowBuilder } from '../../model/RowBuilder.js';
 import { viewLayout } from '../../model/ViewLayout.js';
 import type { ViewRow } from '../../model/ViewRow.js';
 import type { ViewSources } from '../../model/ViewSources.js';
-import { readable } from '../../model/Readable.js';
 import { resolveView } from '../resolveView.js';
 import { gatherReadables } from '../gatherReadables.js';
 import {
@@ -42,8 +41,8 @@ describe('readable sources', () => {
     ]);
     const mixed = {
       ...sources,
-      slot: { pageText: readable(heading), labelText: readable(label), page: sources.slot.page },
-      menu: { pages: readable(rows) }
+      slot: { pageText: heading, labelText: label, page: sources.slot.page },
+      menu: { pages: rows }
     } satisfies ViewSources<Snapshot, PageSources, 'pages', PageEvent, typeof builders>;
     const pages = createPages<PageView>({
       layout: 'plain',
@@ -58,7 +57,7 @@ describe('readable sources', () => {
     return { heading, rows, label, mixed, pages, render };
   }
 
-  test('each source is read by its own mark', () => {
+  test('each source is read by its own structure', () => {
     // arrange
     const { heading, label, render } = mixedPages();
     const before = render();
@@ -90,7 +89,7 @@ describe('readable sources', () => {
     expect(pages.snapshot.activated).toBe('list-row');
   });
 
-  test('subscriptions are the marked sources only', () => {
+  test('subscriptions are the readable sources only', () => {
     // arrange
     const { heading, rows, label, mixed } = mixedPages();
 
@@ -101,14 +100,12 @@ describe('readable sources', () => {
     expect(subscriptions).toEqual([heading, label, rows]);
   });
 
-  // A callable object with get and subscribe looks like both kinds; only the mark counts.
+  // A callable object with get and subscribe is a snapshot function, so it is called and not subscribed.
   const both = Object.assign(() => 'Called', { get: () => 'Got', subscribe: () => () => {} });
 
-  test.each([
-    ['unmarked callable is called and not subscribed', both, 'Called', []],
-    ['marked callable is read with get and subscribed', readable(both), 'Got', [both]]
-  ])('%s', (_, pageText, title, subscribed) => {
+  test('callable with get and subscribe is called, not subscribed', () => {
     // arrange
+    const pageText = both;
     const registry = { ...sources, slot: { ...sources.slot, pageText } };
     const pages = createPages<PageView>({
       layout: 'plain',
@@ -123,16 +120,31 @@ describe('readable sources', () => {
     });
 
     // assert
-    expect(view._unsafeUnwrap().layout.params).toEqual({ menuTitle: title });
-    expect(gatherReadables(registry)).toEqual(subscribed);
+    expect(view._unsafeUnwrap().layout.params).toEqual({ menuTitle: 'Called' });
+    expect(gatherReadables(registry)).toEqual([]);
   });
 
-  test('an unmarked object with subscribe is not subscribed', () => {
+  test('an object with subscribe only is not subscribed', () => {
     // arrange
     const registry = { slot: {}, menu: { odd: { subscribe: true } } };
 
     // act
     const subscriptions = gatherReadables(registry);
+
+    // assert
+    expect(subscriptions).toEqual([]);
+  });
+
+  test.each([
+    ['null', null],
+    ['a primitive', 3],
+    ['a get-only object', { get: () => 'Got' }]
+  ])('%s is not subscribed', (_, odd) => {
+    // arrange
+    const registry = { slot: {}, menu: { odd } };
+
+    // act
+    const subscriptions = gatherReadables(registry as never);
 
     // assert
     expect(subscriptions).toEqual([]);
@@ -148,12 +160,12 @@ describe('readable sources', () => {
   test.each([
     [
       'readable slot',
-      { ...sources, slot: { ...sources.slot, pageText: readable(throwing) } },
+      { ...sources, slot: { ...sources.slot, pageText: throwing } },
       { menu: { id: 'pages' }, slots: { heading: { $from: 'pageText' } } }
     ],
     [
       'readable list',
-      { ...sources, menu: { pages: readable(throwing) } },
+      { ...sources, menu: { pages: throwing } },
       { menu: { id: 'pages', $from: 'pages' } }
     ],
     [
@@ -184,7 +196,7 @@ describe('readable sources', () => {
   test('layout params that throw give the read error on render and on a values read', () => {
     // arrange
     const heading = cell('First');
-    const registry = { ...sources, slot: { ...sources.slot, pageText: readable(heading) } };
+    const registry = { ...sources, slot: { ...sources.slot, pageText: heading } };
     const throwingLayouts = {
       ...layouts,
       plain: viewLayout({
@@ -221,7 +233,7 @@ describe('readable sources', () => {
   test('a name that is not enumerable is neither read nor subscribed', () => {
     // arrange
     const slot = {};
-    Object.defineProperty(slot, 'pageText', { value: readable(cell('Hidden')), enumerable: false });
+    Object.defineProperty(slot, 'pageText', { value: cell('Hidden'), enumerable: false });
     const registry = { ...sources, slot } as typeof sources;
     const pages = createPages<PageView>({
       layout: 'plain',
@@ -240,10 +252,10 @@ describe('readable sources', () => {
     expect(gatherReadables(registry)).toEqual([]);
   });
 
-  test('a mark around a source with no get or subscribe is not subscribed', () => {
+  test('an object with no get or subscribe is not subscribed', () => {
     // arrange
     const registry = {
-      slot: { unused: readable({} as never) },
+      slot: { unused: {} as never },
       menu: { fake: { kind: 'readable' } }
     };
 

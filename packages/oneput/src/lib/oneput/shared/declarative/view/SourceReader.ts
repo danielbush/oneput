@@ -1,11 +1,11 @@
 import { err, ok, Result } from 'neverthrow';
-import { isReadable, type Readable, type ReadableSource } from '../model/Readable.js';
+import { isReadableSource, type ReadableSource } from '../model/Readable.js';
 import type { ParamMap } from '../model/RowBuilder.js';
 import { Live } from '../model/Slot.js';
 import type { ViewContext } from '../model/ViewSources.js';
 import { attempt, type ReadError } from './attempt.js';
 import { isFrom, slotRecord } from './Fill.js';
-import type { LivePull } from './LivePull.js';
+import { livePullFor, type LivePull } from './LivePull.js';
 
 export type NameError = 'Expected a source for each name';
 
@@ -22,16 +22,16 @@ export function named<Name extends string, Source>(
 type SlotSources<Snapshot, Source> = {
   [Name in keyof Source]:
     | ((snapshot: Snapshot, context: ViewContext) => Source[Name])
-    | Readable<Source[Name]>;
+    | ReadableSource<Source[Name]>;
 };
 type ListSources<Snapshot, List extends string> = Record<
   List,
-  ((snapshot: Snapshot) => unknown) | Readable<unknown>
+  ((snapshot: Snapshot) => unknown) | ReadableSource<unknown>
 >;
 
-type ReadReadable = (readable: Readable<unknown>) => Result<unknown, ReadError>;
+type ReadReadable = (source: ReadableSource<unknown>) => Result<unknown, ReadError>;
 
-const readCurrent: ReadReadable = ({ source }) => attempt(() => source.get());
+const readCurrent: ReadReadable = (source) => attempt(() => source.get());
 
 /**
  * Reads the sources that one resolved view names. It records the readable
@@ -79,7 +79,7 @@ export class SourceReader<Snapshot, Source, List extends string> {
 
   readList(name: List): Result<unknown, NameError | ReadError> {
     return named(this.#lists, name).andThen((source) =>
-      isReadable(source) ? this.#readForMenu(source) : attempt(() => source(this.#snapshot))
+      isReadableSource(source) ? this.#readForMenu(source) : attempt(() => source(this.#snapshot))
     );
   }
 
@@ -88,13 +88,13 @@ export class SourceReader<Snapshot, Source, List extends string> {
     return Result.combine([...this.#livePulls].map((pull) => pull.sample())).map(() => undefined);
   }
 
-  readonly #readForMenu: ReadReadable = (readable) => {
-    this.#menuReadables.add(readable.source);
-    return readCurrent(readable);
+  readonly #readForMenu: ReadReadable = (source) => {
+    this.#menuReadables.add(source);
+    return readCurrent(source);
   };
 
-  readonly #readLive: ReadReadable = (readable) =>
-    readable.livePull().map((pull) => {
+  readonly #readLive: ReadReadable = (source) =>
+    livePullFor(source).map((pull) => {
       this.#livePulls.add(pull);
       return pull;
     });
@@ -102,7 +102,7 @@ export class SourceReader<Snapshot, Source, List extends string> {
   #read(value: unknown, readReadable: ReadReadable): Result<unknown, NameError | ReadError> {
     return isFrom(value)
       ? named(this.#slots, value.$from as keyof Source & string).andThen((source) =>
-          isReadable(source)
+          isReadableSource(source)
             ? readReadable(source)
             : attempt(() => source(this.#snapshot, this.#context))
         )

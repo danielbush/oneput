@@ -29,3 +29,20 @@ export class LivePull<T> implements ReadableSource<T> {
 
   readonly subscribe = (onChange: () => void) => this.#source.subscribe(onChange);
 }
+
+const livePulls = new WeakMap<ReadableSource<unknown>, LivePull<unknown>>();
+
+/**
+ * The same {@link LivePull} on each call for one source object, or an error if the
+ * source cannot be read now. It samples on each call and keeps the pull only after
+ * the first successful read.
+ */
+export function livePullFor<T>(source: ReadableSource<T>): Result<LivePull<T>, ReadError> {
+  const cached = livePulls.get(source) as LivePull<T> | undefined;
+  if (cached) return cached.sample().map(() => cached);
+  return attempt(() => source.get()).map((value) => {
+    const pull = new LivePull(source, value);
+    livePulls.set(source, pull as LivePull<unknown>);
+    return pull;
+  });
+}

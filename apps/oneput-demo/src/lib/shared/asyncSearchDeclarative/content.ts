@@ -1,5 +1,4 @@
 import { menuItem } from '@oneput/oneput';
-import { readable } from '@oneput/oneput/shared/declarative/model/Readable.js';
 import { rowBuilder } from '@oneput/oneput/shared/declarative/model/RowBuilder.js';
 import { slot } from '@oneput/oneput/shared/declarative/model/Slot.js';
 import { Signal } from '@oneput/signals';
@@ -29,16 +28,14 @@ type SearchSnapshot = { context: SearchContext };
  * file says where that comes from.
  *
  * Most sources read the machine's snapshot. A source for data the machine does
- * not own is marked `readable`; here the title reads the host's `online` signal.
+ * not own is a readable source; here the title reads the host's `online` signal.
  */
 export function createContent(online: Online) {
   return {
     slot: {
-      title: readable(
-        signalSource(
-          new Signal.Computed(() =>
-            online.state.get() ? 'Async Search Example' : 'Async Search Example (offline)'
-          )
+      title: signalSource(
+        new Signal.Computed(() =>
+          online.state.get() ? 'Async Search Example' : 'Async Search Example (offline)'
         )
       ),
       emptyStatus: ({ context }: SearchSnapshot) => (context.query === null ? '' : 'Ready'),

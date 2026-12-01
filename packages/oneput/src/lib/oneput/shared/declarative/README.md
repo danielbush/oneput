@@ -22,9 +22,11 @@ Whenever the state machine transitions, a reactive signal changes, or Oneput fir
 
 Keep per-keystroke or frequently changing data (such as live previews, counters, or toggles) in `@oneput/signals` outside XState context and bind it with `live<T>()` row params: it flows straight from `Signal` to `LivePull` to Svelte's DOM, skipping menu rebuilds, key rebinding, and focus resets. Use XState for modes and structural transitions.
 
+In a `rowBuilder`, each param is marked as either **`slot<T>()`** (read once as a static value; if its source changes, the menu rebuilds) or **`live<T>()`** (passed as a `LivePull<T>` so Svelte patches that row's DOM in place).
+
 Suppose a search view shows a `status` slot, a `query` input, and rows with a `live<string>()` `badge` param:
 
-1. **Full refresh** — Machine transitions (e.g. `idle` → `loading`) or a `readable` used by `menu.$from` / a `slot` row param changes → `Refresher.refresh()` → `resolveView` → `planRefresh` → `executePlan` updates layout, menu rows, actions, and focus.
+1. **Full refresh** — Machine transitions (e.g. `idle` → `loading`) or a `readable` used by `menu.$from` or a static `slot<T>()` row param changes → `Refresher.refresh()` → `resolveView` → `planRefresh` → `executePlan` updates layout, menu rows, actions, and focus.
 2. **Value-only update** — A `readable` used only by a layout `slot`, `placeholder`, `inputValue`, or `can` guard changes (same snapshot) → `Refresher.refreshValues()` → `planValues` → `executePlan` updates only changed layout params or input text, leaving menu and focus untouched.
 3. **In-place `live<T>()` update** — A `readable` wired into a `live()` row param changes → Svelte reads its `LivePull` directly to patch that row's DOM in place with no menu rebuild (`planValues` only runs `checkLive()` to report errors and refreshes `Send` if needed).
 

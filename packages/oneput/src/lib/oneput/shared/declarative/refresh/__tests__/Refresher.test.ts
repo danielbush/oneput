@@ -439,10 +439,19 @@ describe('refreshValues', () => {
 
   test('unchanged text keeps the draft', async () => {
     // arrange
-    const { ctl, refresher, schedule } = setUpUpdate();
+    let title = 'Title 2';
+    const { ctl, refresher, schedule } = setUp(
+      viewOf({
+        inputValue: 'old',
+        readValues: () => ok({ layout: layoutOf(title), inputValue: 'new' })
+      })
+    );
+    refresher.refresh();
+    refresher.requestFor(cell(''), schedule);
     refresher.refreshValues(schedule.full);
     await ctl.input.typeText(' draft');
     const draft = ctl.input.getInputValue();
+    title = 'Title 3';
     refresher.requestFor(cell(''), schedule);
 
     // act
@@ -450,7 +459,34 @@ describe('refreshValues', () => {
 
     // assert
     expect(draft).toContain('draft');
+    expect(ctl.app.layoutParams).toEqual({ menuTitle: 'Title 3' });
     expect(ctl.input.getInputValue()).toBe(draft);
+  });
+
+  test('unchanged values are not written', () => {
+    // arrange
+    const layout = layoutOf('Title 1');
+    const placeholder = 'Type...';
+    const { ctl, refresher, schedule } = setUp(
+      viewOf({
+        layout,
+        placeholder,
+        inputValue: 'old',
+        readValues: () => ok({ layout, placeholder, inputValue: 'new' })
+      })
+    );
+    refresher.refresh();
+    ctl.ui.update({ params: { menuTitle: 'Title 9' } });
+    ctl.input.setPlaceholder('Placeholder 9');
+    refresher.requestFor(cell(''), schedule);
+
+    // act
+    refresher.refreshValues(schedule.full);
+
+    // assert
+    expect(ctl.input.getInputValue()).toBe('new');
+    expect(ctl.app.layoutParams).toEqual({ menuTitle: 'Title 9' });
+    expect(ctl.input.getPlaceholder()).toBe('Placeholder 9');
   });
 
   test('Send gate', () => {

@@ -1,11 +1,17 @@
 /**
- * Test fixture that distinguishes value-only updates from full refreshes.
- * Tests can mutate `meta.view` without emitting a new snapshot; only a full
- * refresh re-reads metadata and picks up the new rows, key bindings, and focus.
+ * The values app: a test fixture for full refreshes and value updates. Its
+ * sources are cells, and `actor.show` makes a new snapshot with another menu.
+ * Thus only a full refresh can show the new menu's rows.
+ *
+ * Its view has no actions. Their keys would cause a second full refresh after
+ * the start, which could hide a wrong value update.
  */
 import { Controller } from '../../../controllers/controller.js';
 import { menuItem } from '../../../lib/builder.js';
-import { cell, type Cell } from '../../../lib/pull.js';
+import { cell, notifier, type Cell } from '../../../lib/pull.js';
+import { walk } from '../../../lib/utils.js';
+import type { FChildParams, MenuItem } from '../../../types.js';
+import { waitFor, waitForState } from '../../test/index.js';
 import { StandardLayout } from '../../ui/layout/StandardLayout.js';
 import { appObjectActor } from '../appObjectActor.js';
 import { readable } from '../model/Readable.js';
@@ -16,8 +22,7 @@ import type { LayoutSlots } from '../model/ViewLayout.js';
 import type { ViewRow } from '../model/ViewRow.js';
 import { standardLayout } from '../standardLayout.js';
 import { standardRow } from '../standardRow.js';
-import { focusedRow } from './focusApp.js';
-import { icons } from './notesApp.js';
+import { icons, menuShows } from './notesApp.js';
 
 const layouts = { standard: standardLayout(icons) };
 const builders = {
@@ -36,52 +41,24 @@ const builders = {
 };
 type Rows = RowParams<typeof builders>;
 type Sources = Record<'status' | 'title' | 'placeholder' | 'text' | 'row' | 'live', string>;
-type SaveEvent = { type: 'SAVE' };
+type ValuesView = ViewDef<Sources, 'rows', never, Rows, LayoutSlots<typeof layouts>>;
 export type ValuesMenu = NonNullable<ValuesView['menu']>;
-type ValuesView = ViewDef<Sources, 'rows', SaveEvent, Rows, LayoutSlots<typeof layouts>>;
+type ValuesRow = ViewRow<Rows, Sources, never>;
 
-const viewOf = (name: 'old' | 'new', menu: ValuesMenu): ValuesView => ({
+const viewOf = (menu: ValuesMenu): ValuesView => ({
   layout: 'standard',
   slots: { status: { $from: 'status' } },
   params: { menuTitle: { $from: 'title' } },
   placeholder: { $from: 'placeholder' },
   inputValue: { $from: 'text' },
-  inputSend: { send: { type: 'SAVE' } },
-  actions: {
-    SAVE: {
-      send: { type: 'SAVE' },
-      binding: { bindings: [name === 'old' ? '$mod+o' : '$mod+u'], description: 'Save' }
-    }
-  },
   menu: {
     id: 'values',
-    focusItem: name,
     ...menu,
-    items: [
-      { id: 'old', params: { text: `Row of the ${name} view` } },
-      { id: 'new', params: { text: 'Other row' } },
-      ...(menu.items ?? [])
-    ]
+    items: [{ id: 'first', params: { text: 'First row' } }, ...(menu.items ?? [])]
   }
 });
 
-/** Wait a macrotask so all microtask-queued refreshes finish. */
-export function nextTask() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-/** A source that throws while its cell holds 'broken'. */
-function breakable(source: Cell<string>) {
-  return {
-    ...source,
-    get: () => {
-      if (source.get() === 'broken') throw new Error('Broken');
-      return source.get();
-    }
-  };
-}
-
-/** Start the values app on a null controller, merging optional `menu` config into its view. */
+/** Start the values app on a null controller, with `menu` added to its view. */
 export async function runValues(controllers: Controller[], menu: ValuesMenu = {}) {
   const ctl = Controller.createNull({ menuOpen: true });
   controllers.push(ctl);
@@ -96,11 +73,7 @@ export async function runValuesOn(ctl: Controller, menu: ValuesMenu) {
       params: {}
     }
   });
-  const state = { view: viewOf('old', menu), canSave: false };
-  const listRow = (text: string): ViewRow<Rows, Sources, SaveEvent> => ({
-    id: 'listed',
-    params: { text }
-  });
+  const listRow = (text: string): ValuesRow => ({ id: 'listed', params: { text } });
   const cells = {
     status: cell('Status 1'),
     title: cell('Title 1'),
@@ -108,14 +81,26 @@ export async function runValuesOn(ctl: Controller, menu: ValuesMenu) {
     text: cell('Text 1'),
     row: cell('Row 1'),
     live: cell('Live 1'),
-    rows: cell<readonly ViewRow<Rows, Sources, SaveEvent>[]>([listRow('List 1')])
+    rows: cell<readonly ValuesRow[]>([listRow('List 1')])
   };
-  const snapshot = () => ({
-    machine: { getStateNodeById: () => ({ path: [] }) },
-    getMeta: () => ({ root: { view: state.view } }),
-    can: (event: { type: string }) => event.type === 'SAVE' && state.canSave
+  const broken = notifier();
+  /** A source that throws while its cell holds 'broken'. It first notifies `broken`. */
+  const breakable = (source: Cell<string>) => ({
+    ...source,
+    get: () => {
+      if (source.get() === 'broken') {
+        broken.notify();
+        throw new Error('Broken');
+      }
+      return source.get();
+    }
   });
-  let current = snapshot();
+  const snapshotOf = (view: ValuesView) => ({
+    machine: { getStateNodeById: () => ({ path: [] }) },
+    getMeta: () => ({ root: { view } }),
+    can: () => false
+  });
+  let current = snapshotOf(viewOf(menu));
   const listeners = new Set<() => void>();
   const actor = {
     start() {},
@@ -126,10 +111,11 @@ export async function runValuesOn(ctl: Controller, menu: ValuesMenu) {
       listeners.add(onChange);
       return { unsubscribe: () => listeners.delete(onChange) };
     },
-    /** Emit without changing the snapshot reference (like a targetless XState transition with no `assign`). */
+    /** Notify with the same snapshot, as XState does when a transition changes nothing in it. */
     notifySame: () => listeners.forEach((listener) => listener()),
-    notifyNew() {
-      current = snapshot();
+    /** Go to a new snapshot, whose view has `menu`. */
+    show(menu: ValuesMenu) {
+      current = snapshotOf(viewOf(menu));
       listeners.forEach((listener) => listener());
     }
   };
@@ -150,39 +136,97 @@ export async function runValuesOn(ctl: Controller, menu: ValuesMenu) {
     },
     layouts
   );
+  // Record the full refresh requests in the one subscription of each `watch` model.
+  const trackers: 'full'[][] = [];
+  const watch = app.watch!;
+  app.watch = () =>
+    watch().map((model) => ({
+      subscribe: (onChange) =>
+        model.subscribe(() => {
+          for (const data of trackers) data.push('full');
+          onChange();
+        })
+    }));
+  const shown = menuShows(ctl, 'First row');
   ctl.app.run(app);
-  await nextTask();
+  await shown;
   return {
     ctl,
     actor,
-    state,
     cells,
     listRow,
-    /** Mutate `meta.view` in place without creating a new snapshot or notifying listeners. */
-    changeView: () => {
-      state.view = viewOf('new', menu);
-    }
+    /**
+     * Track the full refreshes that the app's `watch` models request. A change
+     * to a source or the snapshot makes its request at once, so a test can
+     * check for no request with no wait.
+     */
+    trackFullRequests() {
+      const data: 'full'[] = [];
+      trackers.push(data);
+      return data;
+    },
+    /** Wait until a source throws. The refresh that reads it ends in the same turn. */
+    sourceThrows: () =>
+      waitFor(broken.subscribe, {
+        name: 'a source to throw',
+        reached: () => true,
+        seen: () => 'no throw'
+      })
   };
 }
 
-export function shownStructure(ctl: Controller) {
-  const rows = JSON.stringify(ctl.currentProps.menuItems);
-  return {
-    rows: rows.includes('Row of the old view') ? 'old' : 'new',
-    key: ctl.keys.getCurrentBindings().SAVE.bindings[0],
-    focus: focusedRow(ctl)
-  };
+function shownTitle(ctl: Controller) {
+  const header = ctl.currentProps.menuUI?.layoutHeader?.children?.find(
+    (child) => child && child.classes?.includes('oneput__menu-item-header')
+  );
+  return header && header.type === 'fchild' ? header.textContent : undefined;
 }
 
-export const oldStructure = { rows: 'old', key: '$mod+o', focus: 'old' };
-export const newStructure = { rows: 'new', key: '$mod+u', focus: 'new' };
+function shownStatus(ctl: Controller) {
+  const outerRight = ctl.currentProps.outerUI?.children?.[1];
+  return outerRight && outerRight.type === 'fchild' ? outerRight.textContent : undefined;
+}
 
 export function shownValues(ctl: Controller) {
-  const layout = JSON.stringify([ctl.currentProps.menuUI?.layoutHeader, ctl.currentProps.outerUI]);
   return {
-    title: /Title \d/.exec(layout)?.[0],
-    status: /Status \d/.exec(layout)?.[0],
+    title: shownTitle(ctl),
+    status: shownStatus(ctl),
     placeholder: ctl.input.getPlaceholder(),
     text: ctl.input.getInputValue()
   };
+}
+
+/** Wait until a layout redraw shows `title`. */
+export function titleShows(ctl: Controller, title: string) {
+  return waitForState(ctl, 'set-layout-ui', {
+    name: `title "${title}"`,
+    reached: () => shownTitle(ctl) === title,
+    seen: () => `title "${shownTitle(ctl)}"`
+  });
+}
+
+/** The text of the notification, if one shows. */
+export function notice(ctl: Controller) {
+  const message = ctl.currentProps.injectUI?.inner?.children?.[0];
+  return message && message.type === 'fchild' ? message.textContent : undefined;
+}
+
+/** Wait until a full refresh fails and notifies `text`. Oneput redraws the layout after it. */
+export function noticeShows(ctl: Controller, text: string) {
+  return waitForState(ctl, 'set-layout-ui', {
+    name: `notification "${text}"`,
+    reached: () => notice(ctl) === text,
+    seen: () => `notification "${notice(ctl)}"`
+  });
+}
+
+/** The `textContent` prop of the menu node `id`. For a `live` param it is a `Pull`. */
+export function menuText(ctl: Controller, id: string) {
+  let found: FChildParams | undefined;
+  for (const row of ctl.currentProps.menuItems ?? []) {
+    walk(row as MenuItem, (child) => {
+      if (child.type === 'fchild' && child.id === id) found = child as FChildParams;
+    });
+  }
+  return found?.textContent;
 }

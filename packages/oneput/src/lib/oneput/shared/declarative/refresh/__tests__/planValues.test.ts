@@ -138,6 +138,8 @@ describe('input', () => {
 
     // assert
     expect(plan.inputValue).toBe(inputValue);
+    expect(plan.layout).toBeUndefined();
+    expect(plan.placeholder).toBeUndefined();
     expect(plan.nextShown.current?.view.inputValue).toBe(inputValue);
   });
 });

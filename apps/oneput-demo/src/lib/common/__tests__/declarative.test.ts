@@ -4,6 +4,7 @@ import { appObjectActor } from '@oneput/oneput/shared/declarative/appObjectActor
 import type { ViewFor } from '@oneput/oneput/shared/declarative/model/ViewDef.js';
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
 import { standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
+import { waitForState } from '@oneput/oneput/shared/test/index.js';
 import { Signal } from '@oneput/signals';
 import { afterEach, describe, expect, it } from 'vitest';
 import { assign, createActor, setup } from 'xstate';
@@ -15,11 +16,6 @@ afterEach(() => {
   for (const ctl of controllers) ctl._destroy();
   controllers.length = 0;
 });
-
-/** Wait a macrotask so all microtask-queued refreshes finish. */
-function nextTask() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
 
 type Event = { type: 'WRITE' } | { type: 'MOVE' } | { type: 'COUNT' };
 
@@ -61,13 +57,38 @@ async function runMachine() {
     }
   });
   const actor = createActor(machine);
-  ctl.app.run(appObjectActor(ctl, actor, content, viewLayouts));
-  await nextTask();
-  return { ctl, actor };
+  const app = appObjectActor(ctl, actor, content, viewLayouts);
+  // Record the refresh requests in the one subscription of each `watch` model. A machine
+  // event makes its request at once.
+  const refreshes: 'full'[] = [];
+  const watch = app.watch!;
+  app.watch = () =>
+    watch().map((model) => ({
+      subscribe: (onChange) =>
+        model.subscribe(() => {
+          refreshes.push('full');
+          onChange();
+        })
+    }));
+  const shown = rowShows(ctl, 'before');
+  ctl.app.run(app);
+  await shown;
+  // Keep only the requests that come after the start.
+  refreshes.length = 0;
+  return { ctl, actor, refreshes };
 }
 
+function rows(ctl: Controller) {
+  return JSON.stringify(ctl.currentProps.menuItems);
+}
+
+/** Wait until the menu publishes a row with `text`. */
 function rowShows(ctl: Controller, text: string) {
-  return JSON.stringify(ctl.currentProps.menuItems).includes(text);
+  return waitForState(ctl, 'set-menu-items', {
+    name: `a row to show "${text}"`,
+    reached: () => rows(ctl).includes(text),
+    seen: () => rows(ctl)
+  });
 }
 
 describe('a declarative AppObject with an XState machine', () => {
@@ -76,17 +97,19 @@ describe('a declarative AppObject with an XState machine', () => {
     ['assign', { type: 'COUNT' }]
   ] as const)('%s: full refresh, but none for an action alone', async (_, event) => {
     // arrange
-    const { ctl, actor } = await runMachine();
+    const { ctl, actor, refreshes } = await runMachine();
+    const refreshed = rowShows(ctl, 'after');
 
     // act
     actor.send({ type: 'WRITE' });
-    await nextTask();
-    const unchangedByWrite = rowShows(ctl, 'before');
+    const afterWrite = [...refreshes];
     actor.send(event);
-    await nextTask();
+    const afterEvent = [...refreshes];
+    await refreshed;
 
     // assert
-    expect(unchangedByWrite).toBe(true);
-    expect(rowShows(ctl, 'after')).toBe(true);
+    expect(afterWrite).toEqual([]);
+    expect(afterEvent).toEqual(['full']);
+    expect(rows(ctl)).toContain('after');
   });
 });

@@ -1,0 +1,147 @@
+import type { Controller } from '../../../controllers/controller.js';
+import type { AppObject } from '../../../types.js';
+import type { RowBuilders, RowParams } from '../model/RowBuilder.js';
+import type { LayoutSlots, ViewLayouts } from '../model/ViewLayout.js';
+import type { DeclaredSlots, ViewSnapshot } from '../model/ViewSnapshot.js';
+import type { ViewContext, ViewSources } from '../model/ViewSources.js';
+import type { OneputEvent } from '../oneputEvents.js';
+import { gatherReadables } from '../view/gatherReadables.js';
+import { gatherInputFocus } from '../view/gatherViews.js';
+import { resolveView } from '../view/resolveView.js';
+import { Refresher } from './Refresher.js';
+import { watchRefreshes } from './watchRefreshes.js';
+
+export type AttachedViewActor<Snapshot, Event extends { type: string }> = {
+  // Function-property syntax keeps `send` contravariant under strictFunctionTypes.
+  send: (event: OneputEvent | Event) => void;
+  getSnapshot(): Snapshot & {
+    can(event: OneputEvent | Event): boolean;
+    status?: string;
+    output?: unknown;
+  };
+  subscribe(onChange: () => void): { unsubscribe(): void };
+};
+
+/** What differs between an owned and an attached actor. */
+export type ActorLifecycle = {
+  onStart(): void;
+  onExit(): void;
+  onBack(): void;
+  onDone(output: unknown): void;
+};
+
+/**
+ * Connect `AppObject` hooks to the actor's events, and its views to a
+ * {@link Refresher}. The type parameters that describe the views stop here.
+ *
+ * Type inference, the same in `appObjectActor` and `attachAppObjectActor`:
+ * - `actor` infers `Snapshot` and `Event`; `sources` infers `Source`, `List`, and `Builders`; `layouts` infers `Layouts`.
+ * - `NoInfer` stops `sources` from inferring `Snapshot` (from source callbacks) or `Event` (from row `send`).
+ * - Constraining `Snapshot` rather than intersecting rejects views with only undeclared slots;
+ *   `DeclaredSlots` catches undeclared slots alongside declared ones.
+ */
+export function connectActor<
+  Event extends { type: string },
+  Builders extends RowBuilders,
+  Layouts extends ViewLayouts,
+  Snapshot extends ViewSnapshot<Source, List, Event, RowParams<Builders>, LayoutSlots<Layouts>>,
+  Source = Record<never, never>,
+  List extends string = never
+>(
+  ctl: Controller,
+  actor: AttachedViewActor<Snapshot, Event>,
+  sources: ViewSources<NoInfer<Snapshot>, Source, List, NoInfer<Event>, Builders>,
+  layouts: Layouts & DeclaredSlots<NoInfer<Snapshot>, NoInfer<Layouts>>,
+  lifecycle: ActorLifecycle
+): AppObject {
+  const back = { type: 'BACK' } as const;
+  let stopInputFocus = () => {};
+
+  const sendIfCurrent = (event: OneputEvent | Event) => {
+    if (ctl.app.isCurrent(app)) actor.send(event);
+  };
+  const activate = (event: Event) => {
+    sendIfCurrent(event);
+    refresher.forgetFocus();
+  };
+  /** Reads the bindings from their owner on each render; a change redraws (see `watchRefreshes`). */
+  const context: ViewContext = {
+    // Own keys only: an action ID such as 'toString' names no binding.
+    bindingOf: (actionId) => {
+      const bindings = ctl.keys.getCurrentBindings();
+      return Object.hasOwn(bindings, actionId) ? bindings[actionId].bindings[0] : undefined;
+    }
+  };
+  const refresher = new Refresher<Event>(ctl, {
+    getSnapshot: () => actor.getSnapshot(),
+    resolve() {
+      const snapshot = actor.getSnapshot();
+      return { snapshot, view: resolveView(snapshot, sources, layouts, { context, activate }) };
+    },
+    can: (event) => actor.getSnapshot().can(event),
+    accept(event) {
+      if (!ctl.app.isCurrent(app) || !actor.getSnapshot().can(event)) return false;
+      actor.send(event);
+      refresher.forgetFocus();
+      return true;
+    }
+  });
+  /**
+   * Run after the start or resume event, before Oneput's own input focus. A
+   * view that gives `inputFocus` owns input focus: Oneput's focus would send
+   * `INPUT_FOCUS_CHANGED` and move a `'blurred'` state before the refresh.
+   * The event can exit or replace this AppObject; then the flags are not its.
+   */
+  const yieldInputFocus = () => {
+    if (!ctl.app.isCurrent(app) || gatherInputFocus(actor.getSnapshot()) === undefined) return;
+    ctl.app.applyFlags({ focusInputOnStart: false });
+  };
+
+  const app: AppObject = {
+    menu: () => refresher.menu,
+    // A function, so Oneput reads the actions and their keys again on each refresh.
+    actions: () => refresher.actions,
+    onStart() {
+      refresher.forget();
+      // Subscribe first: STARTED can exit this AppObject at once, and onExit
+      // then unsubscribes.
+      stopInputFocus = ctl.input.subscribeFocusChange((focused) =>
+        sendIfCurrent({ type: 'INPUT_FOCUS_CHANGED', focused })
+      );
+      lifecycle.onStart();
+      yieldInputFocus();
+    },
+    onSuspend() {
+      actor.send({ type: 'SUSPENDED' });
+    },
+    onResume(result) {
+      refresher.forget();
+      actor.send({ type: 'RESUMED', result: result?.payload });
+      yieldInputFocus();
+    },
+    onExit() {
+      stopInputFocus();
+      lifecycle.onExit();
+    },
+    hasBackLevel: () => actor.getSnapshot().can(back),
+    onBack: lifecycle.onBack,
+    onMenuItemFocus({ menuId, menuItem, index, cause }) {
+      sendIfCurrent({ type: 'ITEM_FOCUSED', menuId, id: menuItem?.id, index, cause });
+    },
+    onInputChange({ value }) {
+      sendIfCurrent({ type: 'INPUT_CHANGED', value });
+    },
+    watch: () => watchRefreshes(ctl, actor, gatherReadables(sources), refresher),
+    onRefresh() {
+      const { status, output } = actor.getSnapshot();
+      if (status === 'done') {
+        refresher.clearPending();
+        lifecycle.onDone(output);
+        return;
+      }
+      refresher.refresh();
+    }
+  };
+
+  return app;
+}

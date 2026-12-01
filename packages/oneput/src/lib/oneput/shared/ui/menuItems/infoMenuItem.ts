@@ -1,4 +1,5 @@
 import type { MenuItem } from '../../../types.js';
+import type { MaybePull } from '../../../lib/pull.js';
 import { menuItem, type BuilderMenuItem } from '../../../lib/builder.js';
 
 export function infoMenuItem({
@@ -8,7 +9,7 @@ export function infoMenuItem({
   icon
 }: {
   id: string;
-  msg: string;
+  msg: MaybePull<string>;
   params?: Omit<Partial<BuilderMenuItem>, 'id'>;
   icon: string;
 }): MenuItem {

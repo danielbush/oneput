@@ -53,6 +53,7 @@ export type FocusState = {
 /**
  * Keyboard focus on `input-row`, input focus, or `GO` go to `typing`.
  * Keyboard focus on another row, or an input blur, go to `browsing`.
+ * `GO` in `typing` keeps the same snapshot, as XState does.
  * `onStarted` runs when the actor gets `STARTED`.
  */
 function createFocusActor(initial: FocusState['state'], onStarted: () => void) {
@@ -86,7 +87,7 @@ function createFocusActor(initial: FocusState['state'], onStarted: () => void) {
       } else if (event.type === 'INPUT_CHANGED') {
         state.text = event.value;
         next(state.state);
-      } else if (event.type === 'GO') next('typing');
+      } else if (event.type === 'GO' && state.state !== 'typing') next('typing');
     },
     getSnapshot: () => current,
     subscribe(onChange: () => void) {

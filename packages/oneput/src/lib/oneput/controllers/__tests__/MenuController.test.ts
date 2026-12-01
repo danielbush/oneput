@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import { Controller } from '../controller.js';
+import { cell } from '../../lib/pull.js';
 import { FocusedMenuLiveEdit } from '../../shared/behaviors/liveEdit/FocusedMenuLiveEdit.js';
 import { stdMenuItem } from '../../shared/ui/menuItems/stdMenuItem.js';
 import { WordFilter } from '../../shared/filters/WordFilter.js';
@@ -831,6 +832,55 @@ describe('MenuController', () => {
 
       // assert
       expect(ctl.currentProps.menuItemFocus).toEqual([1, true]);
+    });
+  });
+
+  describe('focused row disabled by a Pull', () => {
+    function onlyRow() {
+      const ctl = Controller.createNull({ menuOpen: true });
+      const actioned: string[] = [];
+      const disabled = cell(false);
+      ctl.app.run({ onStart: () => {} });
+      ctl.menu.setMenu({
+        id: 'main',
+        focusBehaviour: 'first',
+        items: [
+          stdMenuItem({
+            id: 'a',
+            textContent: 'A',
+            attr: { disabled },
+            action: () => actioned.push('a')
+          })
+        ]
+      });
+      return { ctl, actioned, disabled };
+    }
+
+    test('doMenuAction does not run it', () => {
+      // arrange
+      const { ctl, actioned, disabled } = onlyRow();
+      disabled.set(true);
+
+      // act
+      const ran = ctl.menu.doMenuAction();
+
+      // assert
+      expect(ran).toBe(false);
+      expect(actioned).toEqual([]);
+    });
+
+    test('no other row - focus is cleared', () => {
+      // arrange
+      const { ctl, actioned, disabled } = onlyRow();
+      disabled.set(true);
+
+      // act
+      ctl.menu._leaveUnfocusableRow();
+      ctl.menu.doMenuAction();
+
+      // assert
+      expect(ctl.currentProps.menuItemFocus).toEqual([-1, false]);
+      expect(actioned).toEqual([]);
     });
   });
 

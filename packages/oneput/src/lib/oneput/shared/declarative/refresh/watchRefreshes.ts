@@ -16,8 +16,17 @@ type SnapshotActor = {
  */
 export function watchRefreshes<Event extends ViewEvent>(
   ctl: Controller,
-  actor: SnapshotActor,
-  readables: readonly ReadableSource<unknown>[],
+  {
+    actor,
+    rowCommandSent,
+    commandSent,
+    readables
+  }: {
+    actor: SnapshotActor;
+    rowCommandSent: Subscribable;
+    commandSent: Subscribable;
+    readables: readonly ReadableSource<unknown>[];
+  },
   refresher: Refresher<Event>
 ): Subscribable[] {
   return [
@@ -55,7 +64,9 @@ export function watchRefreshes<Event extends ViewEvent>(
       subscribe: (onChange) =>
         ctl.events.on('bindings-change', () => refresher.requestFull(onChange))
     },
-    // Subscribe to every readable source, so subscriptions stay fixed across view changes.
+    // Value updates. Subscribe to every readable source, so subscriptions stay
+    // fixed across view changes. A command can keep the same snapshot and change
+    // no source, thus it also requests a refresh, which applies the view's focus.
     {
       subscribe(onChange) {
         let watching = true;
@@ -65,6 +76,10 @@ export function watchRefreshes<Event extends ViewEvent>(
         const schedule = { full: onChange, values: () => void updateValues() };
         const stops = readables.map((source) =>
           source.subscribe(() => refresher.requestFor(source, schedule))
+        );
+        stops.push(
+          rowCommandSent.subscribe(() => refresher.requestAfterRowCommand(schedule)),
+          commandSent.subscribe(() => refresher.requestAfterCommand(schedule))
         );
         return () => {
           watching = false;

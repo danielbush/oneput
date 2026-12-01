@@ -5,6 +5,7 @@ import { planValues } from '../planValues.js';
 import type { CurrentView, Gates } from '../RefreshPlan.js';
 import { layoutOf, readError, viewOf, type SaveEvent } from './views.js';
 
+const focus = {};
 const gates: Gates = { canSend: false, canGoBack: false };
 const text = { placeholder: 'Type...', inputValue: 'text' };
 const current: CurrentView<SaveEvent> = {
@@ -26,10 +27,10 @@ test('no change', () => {
   const read = readOf();
 
   // act
-  const plan = planValues(current, read);
+  const plan = planValues({ current, focus }, read);
 
   // assert
-  expect(plan).toEqual({ notify: [], nextShown: { current } });
+  expect(plan).toEqual({ notify: [], nextShown: { current, focus } });
 });
 
 describe('layout inputs', () => {
@@ -38,7 +39,7 @@ describe('layout inputs', () => {
     const read = readOf({ layout: layoutOf('Title 2') });
 
     // act
-    const plan = planValues(current, read);
+    const plan = planValues({ current, focus }, read);
 
     // assert
     expect(plan.layout).toEqual({
@@ -67,7 +68,7 @@ describe('layout inputs', () => {
     const read = readOf({ layout: { ...layout, inputs: [after] } });
 
     // act
-    const plan = planValues(shown, read);
+    const plan = planValues({ current: shown, focus }, read);
 
     // assert
     expect(plan.layout !== undefined).toBe(changed);
@@ -78,7 +79,7 @@ describe('layout inputs', () => {
     const layout = { ...layoutOf('Title 1'), params: { menuTitle: () => 'Title 1' } };
 
     // act
-    const plan = planValues(current, readOf({ layout }));
+    const plan = planValues({ current, focus }, readOf({ layout }));
 
     // assert
     expect(plan.layout).toBeUndefined();
@@ -92,7 +93,7 @@ describe('layout inputs', () => {
     const read = readOf({}, nextGates);
 
     // act
-    const plan = planValues(current, read);
+    const plan = planValues({ current, focus }, read);
 
     // assert
     expect(plan.layout?.params).toEqual({ menuTitle: 'Title 1' });
@@ -106,7 +107,7 @@ describe('input', () => {
     const read = readOf({ placeholder: 'Search...' });
 
     // act
-    const plan = planValues(current, read);
+    const plan = planValues({ current, focus }, read);
 
     // assert
     expect(plan.placeholder).toEqual({ to: 'Search...' });
@@ -119,7 +120,7 @@ describe('input', () => {
     const read = readOf({ placeholder: undefined });
 
     // act
-    const plan = planValues(current, read);
+    const plan = planValues({ current, focus }, read);
 
     // assert
     expect(plan.placeholder).toEqual({ to: undefined });
@@ -134,7 +135,7 @@ describe('input', () => {
     const read = readOf({ inputValue });
 
     // act
-    const plan = planValues(current, read);
+    const plan = planValues({ current, focus }, read);
 
     // assert
     expect(plan.inputValue).toBe(inputValue);
@@ -144,13 +145,32 @@ describe('input', () => {
   });
 });
 
+describe('focus', () => {
+  const view = viewOf({ inputFocus: 'focused', focusItem: 'a' });
+
+  test.each([
+    ['already applied', { inputFocus: 'focused', focusItem: 'a' } as const, undefined, undefined],
+    ['reset', {}, 'focused', 'a']
+  ])('%s', (_, applied, inputFocus, focusItem) => {
+    // arrange
+    const shown = { current: { ...current, view }, focus: applied };
+
+    // act
+    const plan = planValues(shown, readOf());
+
+    // assert
+    expect([plan.inputFocus, plan.focusItem]).toEqual([inputFocus, focusItem]);
+    expect(plan.nextShown.focus).toEqual({ inputFocus: 'focused', focusItem: 'a' });
+  });
+});
+
 describe('errors', () => {
   test('live', () => {
     // arrange
     const read = { ...readOf({ placeholder: 'Search...' }), live: err(readError) };
 
     // act
-    const plan = planValues(current, read);
+    const plan = planValues({ current, focus }, read);
 
     // assert
     expect(plan.notify).toEqual([readError]);
@@ -162,10 +182,15 @@ describe('errors', () => {
     const read = { live: ok(undefined), values: err(readError) };
 
     // act
-    const plan = planValues(current, read);
+    const plan = planValues({ current, focus }, read);
 
     // assert
-    expect(plan).toStrictEqual({ notify: [readError], nextShown: {} });
+    expect(plan).toStrictEqual({
+      notify: [readError],
+      inputFocus: undefined,
+      focusItem: undefined,
+      nextShown: { focus: { inputFocus: undefined, focusItem: undefined } }
+    });
   });
 
   test('live and values', () => {
@@ -173,22 +198,44 @@ describe('errors', () => {
     const missing = 'Expected a source for each name' as const;
 
     // act
-    const plan = planValues(current, { live: err(readError), values: err(missing) });
+    const plan = planValues({ current, focus }, { live: err(readError), values: err(missing) });
 
     // assert
-    expect(plan).toStrictEqual({ notify: [readError, missing], nextShown: {} });
+    expect(plan).toStrictEqual({
+      notify: [readError, missing],
+      inputFocus: undefined,
+      focusItem: undefined,
+      nextShown: { focus: { inputFocus: undefined, focusItem: undefined } }
+    });
+  });
+
+  test('values, focus reset', () => {
+    // arrange
+    const view = viewOf({ inputFocus: 'focused', focusItem: 'a' });
+    const shown = { current: { ...current, view }, focus: {} };
+
+    // act
+    const plan = planValues(shown, { live: ok(undefined), values: err(readError) });
+
+    // assert
+    expect(plan).toStrictEqual({
+      notify: [readError],
+      inputFocus: 'focused',
+      focusItem: 'a',
+      nextShown: { focus: { inputFocus: 'focused', focusItem: 'a' } }
+    });
   });
 });
 
-test('owns only the current view', () => {
+test('owns only the current view and focus', () => {
   // arrange
   const read = readOf({ layout: layoutOf('Title 2') });
 
   // act
-  const plan = planValues(current, read);
+  const plan = planValues({ current, focus }, read);
 
   // assert
-  expect(Object.keys(plan.nextShown)).toEqual(['current']);
+  expect(Object.keys(plan.nextShown)).toEqual(['current', 'focus']);
   expect(plan.nextShown.current?.snapshot).toBe('snapshot');
   expect(plan.nextShown.current?.view.menu).toBe(current.view.menu);
 });

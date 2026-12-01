@@ -25,7 +25,8 @@ type OwnedViewActor<Snapshot, Event extends { type: string }> = AttachedViewActo
  *   source triggers a full refresh only when read by the menu list or a `slot`
  *   row param; otherwise it updates only changed layout params, placeholder,
  *   and input text, leaving the menu, actions, keys, settings, and focus
- *   intact. A source that only `live` params read takes this path too: it
+ *   intact, except for the focus rules below. A source that only `live` params
+ *   read takes this path too: it
  *   reports read errors and updates Send if its guard reads the source.
  *   If reading a source throws, the adapter notifies the user and keeps the
  *   current view. A source of a `live` param is the exception: the adapter
@@ -40,7 +41,11 @@ type OwnedViewActor<Snapshot, Event extends { type: string }> = AttachedViewActo
  *   Applies the view's `inputFocus` and `menu.focusItem` when they change
  *   (see `planRefresh`). It applies them again after start, resume and
  *   menu open, where Oneput moves focus, and after a row, action or send
- *   control sends its event. While the active view gives `inputFocus`,
+ *   control sends its event, also when the snapshot stays the same. That
+ *   needs no menu rebuild, except after a row in a view that does not set
+ *   `clearInputAfterAction: false`. If a
+ *   `live` param disables the focused row, menu focus moves to the first row
+ *   that can have it, or to no row. While the active view gives `inputFocus`,
  *   Oneput does not focus the input on start, resume or menu open: the view
  *   decides.
  * - Actions and the `inputSend` control send their event only while current

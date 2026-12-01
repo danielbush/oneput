@@ -940,6 +940,25 @@ test('a state focuses its row, a keyboard move blurs the input, and a row event 
   expect(focusedRow(ctl)).toBe('input-row');
 });
 
+test('a command that keeps the same snapshot applies the focus again', async () => {
+  // arrange
+  const { ctl, state, shown } = runFocus(controllers);
+  await shown;
+  // The input focus runs in a later task, thus after the rebuild that Oneput
+  // does when it clears the input after the action.
+  const settled = inputFocusSettled(ctl, { move: 'focus', ran: true });
+
+  // act
+  ctl.simulateMenuItemClick('go');
+  const rowAfterClick = focusedRow(ctl);
+  await settled;
+
+  // assert
+  expect(rowAfterClick).toBe('go');
+  expect(state.state).toBe('typing');
+  expect(focusedRow(ctl)).toBe('input-row');
+});
+
 test('a redraw with the same focus fields keeps the focus that the user moved', async () => {
   // arrange
   const { ctl, state, shown } = runFocus(controllers);

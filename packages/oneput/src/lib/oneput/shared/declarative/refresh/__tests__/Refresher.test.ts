@@ -1,6 +1,7 @@
 import { err, ok, type Result } from 'neverthrow';
 import { afterEach, describe, expect, test } from 'vitest';
 import { Controller } from '../../../../controllers/controller.js';
+import { menuItem } from '../../../../lib/builder.js';
 import { cell } from '../../../../lib/pull.js';
 import { inputFocusSettled } from '../../../test/index.js';
 import type { ResolvedView, ViewError } from '../../view/ResolvedView.js';
@@ -377,6 +378,53 @@ describe('requestFor', () => {
   });
 });
 
+describe('requestAfterRowCommand', () => {
+  test.each<[string, ResolvedView['settings'], 'full' | 'values']>([
+    ['clears the input by default', {}, 'full'],
+    ['clears the input', { clearInputAfterAction: true }, 'full'],
+    ['keeps the input', { clearInputAfterAction: false }, 'values']
+  ])('%s', (_, settings, expected) => {
+    // arrange
+    const { refresher, scheduled, schedule } = setUp(viewOf({ settings }));
+    refresher.refresh();
+
+    // act
+    refresher.requestAfterRowCommand(schedule);
+
+    // assert
+    expect(scheduled).toEqual([expected]);
+  });
+});
+
+describe('requestAfterCommand', () => {
+  test('clears the input by default', () => {
+    // arrange
+    const { refresher, scheduled, schedule } = setUp();
+    refresher.refresh();
+
+    // act
+    refresher.requestAfterCommand(schedule);
+
+    // assert
+    expect(scheduled).toEqual(['values']);
+  });
+
+  test('keeps the input, no source change', () => {
+    // arrange
+    const settings = { clearInputAfterAction: false };
+    const { ctl, refresher, schedule } = setUp(viewOf({ settings, focusItem: 'a' }));
+    refresher.refresh();
+    ctl.menu.focusMenuItemById('b');
+    refresher.requestAfterCommand(schedule);
+
+    // act
+    refresher.refreshValues(schedule.full);
+
+    // assert
+    expect(focusedRow(ctl)).toBe('a');
+  });
+});
+
 describe('refreshValues', () => {
   /** Show `Title 1`, then request an update to `Title 2` and the text `new`. */
   function setUpUpdate() {
@@ -535,6 +583,48 @@ describe('refreshValues', () => {
 
     // act
     refresher.refresh();
+
+    // assert
+    expect(focusedRow(ctl)).toBe('a');
+  });
+
+  test('forgetFocus focuses the row again', () => {
+    // arrange
+    const { ctl, refresher, schedule } = setUpUpdate();
+    ctl.menu.focusMenuItemById('b');
+    refresher.forgetFocus();
+
+    // act
+    refresher.refreshValues(schedule.full);
+
+    // assert
+    expect(focusedRow(ctl)).toBe('a');
+  });
+
+  test('keeps the menu focus', () => {
+    // arrange
+    const { ctl, refresher, schedule } = setUpUpdate();
+    ctl.menu.focusMenuItemById('b');
+
+    // act
+    refresher.refreshValues(schedule.full);
+
+    // assert
+    expect(focusedRow(ctl)).toBe('b');
+  });
+
+  test('focused row disabled', () => {
+    // arrange
+    const disabled = cell(false);
+    const items = [menuItem({ id: 'a' }), menuItem({ id: 'b', attr: { disabled } })];
+    const { ctl, refresher, schedule } = setUp(viewOf({ menu: { id: 'menu', items } }));
+    refresher.refresh();
+    ctl.menu.focusMenuItemById('b');
+    disabled.set(true);
+    refresher.requestFor(disabled, schedule);
+
+    // act
+    refresher.refreshValues(schedule.full);
 
     // assert
     expect(focusedRow(ctl)).toBe('a');

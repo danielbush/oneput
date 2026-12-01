@@ -30,7 +30,8 @@ describe('first view', () => {
 
     // assert
     expect(plan).toEqual({
-      publish: { menu: view.menu, actions: { SAVE: { send: { type: 'SAVE' } } } },
+      menu: view.menu,
+      actions: { SAVE: { send: { type: 'SAVE' } } },
       layout: {
         create: component,
         params: { menuTitle: 'Title 1' },
@@ -78,7 +79,7 @@ describe('rows', () => {
 
     // assert
     expect(plan.setMenu).toBeUndefined();
-    expect(plan.publish?.menu).toBe(view.menu);
+    expect(plan.menu).toBe(view.menu);
   });
 
   test.each([

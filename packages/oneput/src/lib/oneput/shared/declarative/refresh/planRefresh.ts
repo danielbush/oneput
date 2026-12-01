@@ -36,7 +36,8 @@ export function planRefresh<Event extends ViewEvent>(
   const rows = rowKey(menu);
   const rowsChanged = rows !== shown.rows;
   return {
-    publish: { menu, actions },
+    menu,
+    actions,
     layout: {
       create: layout.name === shown.layout ? undefined : layout.create,
       params: layout.params,

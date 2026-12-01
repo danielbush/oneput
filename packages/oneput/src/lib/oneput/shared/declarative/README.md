@@ -20,6 +20,8 @@ Whenever the state machine transitions, a reactive signal changes, or Oneput fir
 
 ## Three update tiers (tiny trace)
 
+Keep per-keystroke or frequently changing data (such as live previews, counters, or toggles) in `@oneput/signals` outside XState context and bind it with `live<T>()` row params: it flows straight from `Signal` to `LivePull` to Svelte's DOM, skipping menu rebuilds, key rebinding, and focus resets. Use XState for modes and structural transitions.
+
 Suppose a search view shows a `status` slot, a `query` input, and rows with a `live<string>()` `badge` param:
 
 1. **Full refresh** — Machine transitions (e.g. `idle` → `loading`) or a `readable` used by `menu.$from` / a `slot` row param changes → `Refresher.refresh()` → `resolveView` → `planRefresh` → `executePlan` updates layout, menu rows, actions, and focus.

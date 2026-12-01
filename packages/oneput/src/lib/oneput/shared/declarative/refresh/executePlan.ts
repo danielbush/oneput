@@ -1,17 +1,17 @@
 import type { Controller } from '../../../controllers/controller.js';
 import type { AppLayoutParams } from '../../../types.js';
-import type { RowEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewRow.js';
 import type { RefreshPlan } from './RefreshPlan.js';
 
 /** The machine's side of an action or the send control. */
-export type Commands<Event extends RowEvent> = {
+export type Commands<Event extends ViewEvent> = {
   /** True when the machine can take the event now. */
   can(event: Event): boolean;
   /** Sends the event if the machine can take it. False when it does not. */
   accept(event: Event): boolean;
 };
 
-function paramsOf<Event extends RowEvent>(
+function paramsOf<Event extends ViewEvent>(
   { params, inputSend }: NonNullable<RefreshPlan<Event>['layout']>,
   { can, accept }: Commands<Event>
 ): AppLayoutParams {
@@ -36,7 +36,7 @@ function paramsOf<Event extends RowEvent>(
  * `INPUT_FOCUS_CHANGED`. They make no loop: a machine that moves to the state
  * it is in changes no focus field.
  */
-export function executePlan<Event extends RowEvent>(
+export function executePlan<Event extends ViewEvent>(
   ctl: Controller,
   plan: RefreshPlan<Event>,
   commands: Commands<Event>

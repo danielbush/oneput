@@ -3,7 +3,7 @@ import type { AppLayoutParams, Menu } from '../../../types.js';
 import type { ReadableSource } from '../model/Readable.js';
 import type { InputFocus, ViewAction, ViewSettings } from '../model/ViewDef.js';
 import type { ViewLayout } from '../model/ViewLayout.js';
-import type { RowEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewRow.js';
 import type { ReadError } from './attempt.js';
 import type { NameError } from './SourceReader.js';
 
@@ -30,7 +30,7 @@ export type ResolvedValues = {
   inputValue?: string;
 };
 
-export type ResolvedView<Event extends RowEvent = RowEvent> = ResolvedValues & {
+export type ResolvedView<Event extends ViewEvent = ViewEvent> = ResolvedValues & {
   menu: Menu;
   /** Readable sources read by the menu list or `slot` row params (not `live` ones). */
   menuReadables: ReadonlySet<ReadableSource<unknown>>;

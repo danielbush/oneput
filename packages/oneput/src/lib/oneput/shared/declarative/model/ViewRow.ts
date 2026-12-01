@@ -2,9 +2,9 @@ import type { OptionalUndefined } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
 import type { Fill } from '../view/Fill.js';
 
-export type RowEvent = { type: string };
+export type ViewEvent = { type: string };
 
-export type RowFields<Event extends RowEvent> = {
+export type RowFields<Event extends ViewEvent> = {
   id: string;
   /** Event sent when the row is activated. */
   send?: Event;
@@ -24,7 +24,7 @@ type ParamsField<Values> = {} extends Values ? { params?: Values } : { params: V
  * A menu row in `meta.view`. Uses the named `build` builder, or `'default'`
  * when `build` is omitted.
  */
-export type ViewRow<Rows extends TypesByName, Source, Event extends RowEvent> =
+export type ViewRow<Rows extends TypesByName, Source, Event extends ViewEvent> =
   | {
       [Name in keyof Rows & string]: RowFields<Event> & { build: Name } & ParamsField<
           ParamValues<Rows[Name], Source>

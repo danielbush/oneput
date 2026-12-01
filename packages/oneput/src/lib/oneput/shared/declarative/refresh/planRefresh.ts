@@ -1,6 +1,6 @@
 import type { Result } from 'neverthrow';
 import type { Menu } from '../../../types.js';
-import type { RowEvent } from '../model/ViewRow.js';
+import type { ViewEvent } from '../model/ViewRow.js';
 import type { ResolvedView, ViewError } from '../view/ResolvedView.js';
 import type { RefreshPlan, Shown } from './RefreshPlan.js';
 
@@ -25,7 +25,7 @@ function rowKey(menu: Menu) {
  * - It does not give `current` for a view. The caller saves it after the
  *   writes, with the gates that it reads then.
  */
-export function planRefresh<Event extends RowEvent>(
+export function planRefresh<Event extends ViewEvent>(
   shown: Shown<Event>,
   next: Result<ResolvedView<Event>, ViewError>
 ): RefreshPlan<Event> {

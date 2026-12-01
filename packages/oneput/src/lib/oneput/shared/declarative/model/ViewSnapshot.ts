@@ -1,7 +1,7 @@
 import type { AllNames, TypesByName } from './Slot.js';
 import type { ViewDef } from './ViewDef.js';
 import type { LayoutSlots, NoLayouts, ViewLayouts } from './ViewLayout.js';
-import type { NoRows, RowEvent } from './ViewRow.js';
+import type { NoRows, ViewEvent } from './ViewRow.js';
 
 /** Extracts view types from a snapshot's metadata, ignoring `any`-typed views. */
 type ViewsOf<Snapshot> = Snapshot extends { getMeta(): infer Meta }
@@ -38,7 +38,7 @@ export type DeclaredSlots<Snapshot, Layouts extends ViewLayouts> = [
 export type ViewSnapshot<
   Source,
   List extends string,
-  Event extends RowEvent,
+  Event extends ViewEvent,
   Rows extends TypesByName = NoRows,
   Layouts extends TypesByName = NoLayouts
 > = {

@@ -1,16 +1,16 @@
 import type { ViewAction, ViewDef, ViewSettings } from '../model/ViewDef.js';
 import type { TypesByName } from '../model/Slot.js';
-import { defaultRow, type RowEvent, type RowFields } from '../model/ViewRow.js';
+import { defaultRow, type ViewEvent, type RowFields } from '../model/ViewRow.js';
 import { slotRecord } from './Fill.js';
 
 /** A row with its builder and param types erased. */
-export type AnyRow<Event extends RowEvent> = RowFields<Event> & {
+export type AnyRow<Event extends ViewEvent> = RowFields<Event> & {
   build?: string;
   params?: Record<string, unknown>;
 };
 
 /** The active views as one view. Its `{ $from }` references are not read yet. */
-export type MergedView<Source, List extends string, Event extends RowEvent> = Pick<
+export type MergedView<Source, List extends string, Event extends ViewEvent> = Pick<
   ViewDef<Source, List, Event>,
   'placeholder' | 'inputValue' | 'inputSend'
 > & {
@@ -28,7 +28,7 @@ export type MergedView<Source, List extends string, Event extends RowEvent> = Pi
  * Keeps and merges `params` when both use the same builder; replaces `params`
  * if the child switches builders.
  */
-function mergeRow<Event extends RowEvent>(
+function mergeRow<Event extends ViewEvent>(
   earlier: AnyRow<Event> | undefined,
   later: AnyRow<Event>
 ): AnyRow<Event> {
@@ -49,7 +49,7 @@ function mergeRow<Event extends RowEvent>(
 export function mergeViews<
   Source,
   List extends string,
-  Event extends RowEvent,
+  Event extends ViewEvent,
   Rows extends TypesByName,
   Layouts extends TypesByName
 >(views: readonly ViewDef<Source, List, Event, Rows, Layouts>[]): MergedView<Source, List, Event> {

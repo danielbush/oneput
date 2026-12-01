@@ -1,6 +1,6 @@
 import type { Readable } from './Readable.js';
 import type { RowBuilders, RowParams } from './RowBuilder.js';
-import type { NoRows, RowEvent, ViewRow } from './ViewRow.js';
+import type { NoRows, ViewEvent, ViewRow } from './ViewRow.js';
 
 /** Read-only ambient context passed as the second argument to `slot` source functions. */
 export type ViewContext = {
@@ -23,7 +23,7 @@ export type ViewSources<
   Snapshot,
   Source,
   List extends string,
-  Event extends RowEvent = never,
+  Event extends ViewEvent = never,
   Builders extends RowBuilders = NoRows
 > = {
   slot?: {

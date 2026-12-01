@@ -13,39 +13,10 @@ Whenever the state machine transitions, a reactive signal changes, or Oneput fir
 
 ## Key pieces
 
-### Top level (entry points & built-ins)
-
-- `appObjectActor.ts`: Wraps an actor as an `AppObject` (`appObjectActor` owns start/stop/back/exit; `attachAppObjectActor` lets a parent machine own lifecycle).
-- `oneputEvents.ts`: Standard `OneputEvent` messages sent into the machine (`STARTED`, `BACK`, `INPUT_CHANGED`, `ITEM_FOCUSED`, `INPUT_FOCUS_CHANGED`, etc.).
-- `signalSource.ts`: Adapts a `@oneput/signals` signal into a reactive `ReadableSource` (`get` + `subscribe`) for state outside the machine.
-- `standardLayout.ts`: Ready-made `standardLayout(icons)` built on `StandardLayout` with a `status` slot.
-- `standardRow.ts`: Ready-made row builders (`standardRow`, `infoRow`, `dividerRow`) for common menu items.
-
-### `model/` — types and markers you declare with
-
-- `ViewDef.ts`: Type of a state's `meta.view` (`ViewDef`, `ViewFor`) — layout, slots, shared params, menu, input, focus, and actions.
-- `ViewRow.ts` & `RowBuilder.ts`: Menu row declaration (`ViewRow`) and builder helper (`rowBuilder`) that turns params into a `MenuItem`.
-- `ViewLayout.ts`: Layout registration (`ViewLayout`, `viewLayout`) pairing typed `slots` with `create` and `params`.
-- `Slot.ts`: Type markers (`slot<T>()` for static slots/params; `live<T>()` for row params that update in place without rebuilding the menu).
-- `Readable.ts`: Marks an external reactive source (`readable`) so the adapter subscribes to it and tracks which parts of the view read it.
-- `ViewSources.ts`: Typed registries (`slot`, `menu`, `menuItem`) and `ViewContext` (`bindingOf`) passed to source functions.
-- `ViewSnapshot.ts`: Snapshot type contract (`ViewSnapshot`) and `DeclaredSlots` to catch misspelt slot names at compile time.
-
-### `view/` — pure pipeline ("what should the screen show right now?")
-
-- `gatherViews.ts` & `mergeViews.ts`: Collect `meta.view` from all active states shallowest-first and merge parent → child (child wins; `undefined` clears).
-- `SourceReader.ts`: Reads `{ $from }` slot, param, and menu-list sources while recording which `readable` sources the menu depends on.
-- `resolveRows.ts`: Looks up each row's builder (`default` if omitted), reads its params, and wires `send` to `activate`.
-- `LivePull.ts`: Shared `Pull<T>` backing a `live<T>()` row param; caches the last good value if a read throws during render.
-- `resolveView.ts`: Runs `gatherViews` → `mergeViews` → `SourceReader` → `resolveRows` and returns a `Result<ResolvedView, ViewError>`.
-
-### `refresh/` — stateful bridge ("what changed, and what do we tell `Controller`?")
-
-- `connectActor.ts`: Connects `AppObject` hooks (`onStart`, `onBack`, `onInputChange`, etc.) to `actor.send` and a `Refresher`.
-- `watchRefreshes.ts`: Provides `AppObject.watch` subscriptions for actor snapshots, `menu-open-change`, `bindings-change`, and all `readable` sources.
-- `Refresher.ts`: Tracks what was last shown, decides full refresh vs. value-only update, and drives resolve → plan → execute.
-- `planRefresh.ts` & `planValues.ts`: Pure planners that diff the next view or values against `Shown` state and output a `RefreshPlan` (no `Controller` writes).
-- `executePlan.ts`: Dumb executor that writes a `RefreshPlan` to `Controller` in order (layout → flags → params → input → menu → focus).
+- **`appObjectActor.ts`** — the entry point. Wraps an XState actor as an `AppObject` (`appObjectActor` owns start/stop/back/exit; `attachAppObjectActor` lets a parent machine own lifecycle).
+- **`model/`** — the data shapes and markers you declare views with (`ViewDef`, `ViewSources`, `slot`/`live`, `readable`).
+- **`view/`** — pure pipeline (`resolveView.ts`) that gathers active states' `meta.view`, merges parent into child, reads `{ $from }` sources, and returns a `ResolvedView`.
+- **`refresh/`** — stateful bridge (`Refresher.ts`) that watches the actor and reactive sources, runs pure planners (`planRefresh` / `planValues`) to build a `RefreshPlan`, and applies it with `executePlan`.
 
 ## Three update tiers (tiny trace)
 

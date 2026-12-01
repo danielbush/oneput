@@ -12,13 +12,10 @@ import type { KatexFormula } from './KatexFormula.js';
  * so typing and the toggle keep the same snapshot, and the view updates in
  * place. Each start of the machine resets `formula`.
  *
- * Focus is in the states (INPUT_ROW): `typing` focuses the textarea and the
- * preview row, and Enter writes a newline; `browsingMenu` blurs the textarea,
- * so Enter runs the focused row. `typing` stays on a blur: a blur can come
- * from the browser, not the user. A command such as an insert from the
- * Insert row ends in `typing`, and the adapter applies the state's focus
- * again after each command, also when the snapshot stays the same. Thus the
- * textarea gets focus again.
+ * Focus lives in the states (INPUT_ROW). `typing` focuses the textarea and the preview row, so
+ * Enter writes a newline. `browsingMenu` blurs the textarea, so Enter runs the focused row.
+ * A blur does not leave `typing`, because the browser can blur too. A command, such as a click
+ * on Insert, ends in `typing`, and the adapter applies that focus again after it.
  */
 export function createKatexMachine(doc: DemoDocument, formula: KatexFormula) {
   return katexActions(doc, formula).createMachine({

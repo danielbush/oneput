@@ -9,12 +9,11 @@ function layoutInputs({ view, gates }: CurrentView<ViewEvent>) {
 }
 
 /**
- * Plan an update of the layout params, placeholder and input text, for the
- * same snapshot. It
- * applies the view's focus only after a focus reset. It writes only what
- * changed, so an unrelated update keeps the user's draft. A broken `live`
- * source does not stop the update. A broken value source keeps the shown
- * values, but the focus still applies.
+ * Plan an update of the layout params, placeholder and input text for the same snapshot.
+ * - Writes only what changed, so an unrelated update keeps the user's draft.
+ * - Applies the view's focus only after a focus reset.
+ * - A broken `live` source does not stop the update. A broken value source keeps the shown
+ *   values, but the focus still applies.
  */
 export function planValues<Event extends ViewEvent>(
   { current, focus }: { current: CurrentView<Event>; focus: Shown<Event>['focus'] },

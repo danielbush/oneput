@@ -15,43 +15,20 @@ type OwnedViewActor<Snapshot, Event extends { type: string }> = AttachedViewActo
 };
 
 /**
- * Connect an actor owned by this AppObject (`STACK_MODE`).
+ * Connect an actor that this AppObject owns (`STACK_MODE`).
  *
- * - Lifecycle: `onStart` calls `start()` and sends `STARTED`; `onExit` sends
- *   `EXITED` (unless `done` or `stopped`) and calls `stop()`. When
- *   `status === 'done'`, the AppObject exits with `snapshot.output`. Unhandled
- *   `BACK` calls `ctl.app.exit()` when current and the stack can go back.
- * - Rendering: a new snapshot triggers a full refresh. A readable source
- *   triggers a full refresh only when read by the menu list or a `slot`
- *   row param; otherwise it updates only changed layout params, placeholder,
- *   and input text, leaving the menu, actions, keys, settings, and focus
- *   intact, except for the focus rules below. A source that only `live` params
- *   read takes this path too: it
- *   reports read errors and updates Send if its guard reads the source.
- *   If reading a source throws, the adapter notifies the user and keeps the
- *   current view. A source of a `live` param is the exception: the adapter
- *   notifies, and the other updates still apply.
- * - A full refresh switches the layout component when the view's layout
- *   changes, and uses `sources.menuItem.default` for rows without a named
- *   builder.
- * - A change of the view's input kind keeps the typed text.
- * - Bindings: `slot` functions read keys with `context.bindingOf`, and a
- *   `bindings-change` redraws, for example after a rebind.
- * - Focus: sends `ITEM_FOCUSED` and `INPUT_FOCUS_CHANGED` while current.
- *   Applies the view's `inputFocus` and `menu.focusItem` when they change
- *   (see `planRefresh`). It applies them again after start, resume and
- *   menu open, where Oneput moves focus, and after a row, action or send
- *   control sends its event, also when the snapshot stays the same. That
- *   needs no menu rebuild, except after a row in a view that does not set
- *   `clearInputAfterAction: false`. If a
- *   `live` param disables the focused row, menu focus moves to the first row
- *   that can have it, or to no row. While the active view gives `inputFocus`,
- *   Oneput does not focus the input on start, resume or menu open: the view
- *   decides.
- * - Actions and the `inputSend` control send their event only while current
- *   and when the machine can take it; otherwise an action declines.
- * - Not supported: editor and claim views, and menu update and claim release
- *   events.
+ * - Lifecycle: start sends `STARTED`; exit sends `EXITED` (unless the actor is `done` or
+ *   `stopped`) and stops the actor. On `done`, the AppObject exits with `snapshot.output`.
+ *   An unhandled `BACK` exits the AppObject when it is current and the stack can go back.
+ * - Rendering: a new snapshot refreshes the whole view. A readable source refreshes it only if
+ *   the menu list or a `slot` row param reads it. Other sources update just the layout params,
+ *   placeholder and input text. Menu, actions, keys and focus stay as they are. `live` params
+ *   patch their own row in place.
+ * - Errors: if reading a source throws, the user is notified and the current view stays.
+ * - Focus: reports focus changes to the machine and applies the view's `inputFocus` and
+ *   `menu.focusItem` after changes, starts, resumes, menu opens and commands. If a `live`
+ *   param disables the focused row, focus moves to the next row that can take it.
+ * - Unsupported: editor and claim views, menu update and claim release events.
  */
 export function appObjectActor<
   Event extends { type: string },

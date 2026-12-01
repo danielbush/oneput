@@ -199,6 +199,29 @@ router.start(ctl);
 - If `start` fails, it stops the router and throws the error.
 - Routed AppObjects send events and do not call `exit()`.
 
+### Declarative UI from a state machine
+
+Instead of writing an AppObject by hand, describe the screen in the states of an
+XState machine. Each active state sets its view in `meta.view`: layout, menu
+rows, input, focus and actions. `appObjectActor(ctl, actor, sources, layouts)`
+turns an actor into an AppObject. Use `attachAppObjectActor` when a parent
+machine owns the actor.
+
+- Use XState for modes and structure. Keep data that changes often (a live
+  preview, a counter, a toggle) in `@oneput/signals`, outside the XState
+  context. Typing then does not rebuild the menu, rebind keys or reset focus.
+- Give a signal to a view with `signalSource(signal)`. A source is any object
+  with `get` and `subscribe`; no wrapper is needed.
+- Declare each row builder param as `slot<T>()` or `live<T>()`. A `slot` is read
+  once, and a change to its source rebuilds the menu. A `live` param receives a
+  `Pull<T>` (or a plain `T` for a literal), and only that row updates. Pass it on
+  to a prop that accepts `Pull`. Do not read it inside `build`.
+- A source that only feeds a layout slot, the placeholder, the input text or a
+  guard updates just those values. The menu stays.
+- Do not read a source inside a source function or row builder. Name it with
+  `{ $from }` in the view, or take it as a `live` param.
+- Do not call `ctl.app.exit()` from an attached actor. The parent machine decides.
+
 ## Bindings Pattern
 
 Each binding declares `when` conditions controlling when it fires.

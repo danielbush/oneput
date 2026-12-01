@@ -56,11 +56,9 @@ export class Refresher<Event extends ViewEvent> {
   }
 
   /**
-   * Make the next refresh, full or value, apply the view's focus again. Call
-   * it when Oneput moves focus. `requestAfterCommand` also calls it, for the
-   * user's command: a click on a row blurs
-   * the input before the row runs, and the command's state says where focus
-   * goes next.
+   * Make the next refresh, full or value, apply the view's focus again. Call it when Oneput
+   * moves focus. `requestAfterCommand` also calls it: a click on a row blurs the input first,
+   * and the command's state says where focus goes next.
    */
   forgetFocus() {
     this.#shown = { ...this.#shown, focus: {} };

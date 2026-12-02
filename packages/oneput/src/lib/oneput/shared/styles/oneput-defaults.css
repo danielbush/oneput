@@ -252,6 +252,7 @@
     --oneput-alert-text-color: var(--theme-foreground);
     --oneput-divider-text-color: var(--theme-foreground);
     --oneput-text-muted: color-mix(in srgb, var(--theme-foreground) 70%, transparent);
+    --oneput-error-text-color: var(--theme-error);
     --oneput-placeholder-text-color: color-mix(
       in srgb,
       var(--theme-foreground) 55%,
@@ -1056,6 +1057,50 @@
 
   .oneput__std-menu-item-bottom-right {
     align-self: flex-start;
+  }
+
+  /* #endregion */
+
+  /* #region infoMenuItem and errorMenuItem */
+
+  /* A message wraps; it is not cut to one line. */
+  .oneput__info-menu-item .oneput__std-menu-item-title,
+  .oneput__error-menu-item .oneput__std-menu-item-title {
+    display: block;
+    line-clamp: none;
+    -webkit-line-clamp: none;
+    overflow-wrap: anywhere;
+  }
+
+  .oneput__info-menu-item {
+    color: var(--oneput-text-muted);
+  }
+
+  .oneput__error-menu-item .oneput__std-menu-item-top {
+    color: var(--oneput-error-text-color);
+  }
+
+  /* Detail such as a stack trace keeps its line breaks and scrolls when long. */
+  .oneput__error-menu-item .oneput__std-menu-item-bottom-center {
+    font-family: monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 12em;
+    overflow: auto;
+  }
+
+  .oneput__error-menu-item-copy-status {
+    flex: 0 0 auto;
+    font-size: 0.85em;
+    color: var(--oneput-text-muted);
+  }
+
+  /* An empty status takes no space but stays in the accessibility tree. */
+  .oneput__error-menu-item-copy-status:empty {
+    width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
   }
 
   /* #endregion */

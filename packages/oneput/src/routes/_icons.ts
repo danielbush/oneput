@@ -18,6 +18,8 @@ export const icons = registerIcons({
   Mic: lu.Mic,
   Maximize2: lu.Maximize2,
   Info: lu.Info,
+  CircleAlert: lu.CircleAlert,
+  Copy: lu.Copy,
   Play: lu.Play,
   Pause: lu.Pause,
   Square: lu.Square

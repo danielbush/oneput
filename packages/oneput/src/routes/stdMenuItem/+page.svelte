@@ -6,6 +6,8 @@
   import { resolve } from '$app/paths';
   import { icons } from '../_icons.js';
   import { stdMenuItem } from '$lib/oneput/shared/ui/menuItems/stdMenuItem.js';
+  import { infoMenuItem } from '$lib/oneput/shared/ui/menuItems/infoMenuItem.js';
+  import { errorMenuItem } from '$lib/oneput/shared/ui/menuItems/errorMenuItem.js';
   import { stdSkeletonMenuItems } from '$lib/oneput/shared/ui/menuItems/stdSkeletonMenuItems.js';
   import VisualDebugControls from '$lib/oneput/shared/components/VisualDebugControls.svelte';
   import ForceDarkModeControls from '$lib/oneput/shared/components/ForceDarkMode.svelte';
@@ -19,7 +21,10 @@
 <main>
   <p><a href={resolve('/')}>&larr; Back to visual states</a></p>
   <h1>Menu items</h1>
-  <p>The <code>stdMenuItem</code> template and the skeleton loader.</p>
+  <p>
+    The <code>stdMenuItem</code> template, <code>infoMenuItem</code>, <code>errorMenuItem</code>
+    and the skeleton loader.
+  </p>
   <VisualDebugControls />
   <ForceDarkModeControls />
 
@@ -290,6 +295,66 @@
                 'This is some sort of description for this menu item. This is some sort of description for this menu item. This is some sort of description for this menu item. This is some sort of description for this menu item.',
               right: false
             }
+          })
+        ]}
+      />
+    </section>
+    <section class="demo-example">
+      <h2>infoMenuItem</h2>
+      <p>A muted message that menu focus skips. A long message wraps.</p>
+      <Oneput
+        menuOpen={true}
+        menuItems={[
+          infoMenuItem({
+            id: 'demo-info',
+            msg: 'No detail. Start typing to search.',
+            icon: icons.Info
+          })
+        ]}
+      />
+      <Oneput
+        menuOpen={true}
+        menuItems={[
+          infoMenuItem({
+            id: 'demo-info-detail',
+            msg: 'With detail. Results come in after a short delay, and only the latest search shows.',
+            detail: 'The service fails 10% of the time, so that you can see an error.',
+            icon: icons.Info
+          })
+        ]}
+      />
+    </section>
+    <section class="demo-example">
+      <h2>errorMenuItem</h2>
+      <p>
+        An error with a copy button. Click the button: it copies the message and the detail to the
+        clipboard, and shows "Copied".
+      </p>
+      <Oneput
+        menuOpen={true}
+        menuItems={[
+          errorMenuItem({
+            id: 'demo-error',
+            msg: 'Could not save the file.',
+            icon: icons.CircleAlert,
+            copyIcon: icons.Copy
+          })
+        ]}
+      />
+      <Oneput
+        menuOpen={true}
+        menuItems={[
+          errorMenuItem({
+            id: 'demo-error-detail',
+            msg: 'Could not load models: the server sent 503 Service Unavailable.',
+            detail: [
+              'Error: HTTP 503 Service Unavailable',
+              '    at listModels (src/lib/models.ts:42:11)',
+              '    at async fetchAll (src/lib/fetchAll.ts:17:5)',
+              '    at async ModelPicker.load (src/lib/ModelPicker.ts:88:3)'
+            ].join('\n'),
+            icon: icons.CircleAlert,
+            copyIcon: icons.Copy
           })
         ]}
       />

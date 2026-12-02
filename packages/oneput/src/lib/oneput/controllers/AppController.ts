@@ -47,6 +47,19 @@ type AppObjectState = {
   layoutParams?: AppLayoutParams;
 };
 
+/** Options for {@link AppController.replace}. */
+export type ReplaceOptions = {
+  /**
+   * The record of the last menu action id for each menu id (see
+   * `getLastMenuActionId`) that the replacement uses. Oneput reads it for the
+   * `'last-action,first'` focus behaviour and writes each menu action into it.
+   * Give the same object to each AppObject that must share the record, for
+   * example each new AppObject for one route in ROUTED_MODE. Without it, the
+   * replacement starts with an empty record.
+   */
+  lastMenuActionIds?: Record<string, string>;
+};
+
 /**
  * Manages AppObject's . One AppObject controls Oneput at a time.
  */
@@ -610,10 +623,15 @@ export class AppController {
    * Keep existing parents so replacement also works inside a child flow.
    * Inherit the outgoing layout unless the replacement declares its own.
    * Cancel a queued exit and do not report this change through onRootExit.
+   * See {@link ReplaceOptions} to give the replacement a menu memory.
    */
   replace<ResumePayload = unknown, LayoutParams extends AppLayoutParams = AppLayoutParams>(
-    appObject: AppObject<ResumePayload, LayoutParams>
+    appObject: AppObject<ResumePayload, LayoutParams>,
+    options?: ReplaceOptions
   ) {
+    if (options?.lastMenuActionIds) {
+      this.getAppState(appObject).lastMenuActionIds = options.lastMenuActionIds;
+    }
     this.pendingPop = undefined;
     this.runBeforeExit();
     this.setCurrent(appObject);

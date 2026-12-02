@@ -3,6 +3,7 @@ import { Controller } from '../../controllers/controller.js';
 import { cell } from '../../lib/pull.js';
 import type { AppObject } from '../../types.js';
 import { routeApp } from './routeApp.js';
+import { stdMenuItem } from '../ui/menuItems/stdMenuItem.js';
 import type { AppChange, RootAppExit } from '../../controllers/AppController.js';
 
 /** A cell with visible subscription ownership and immediate notifications. */
@@ -378,5 +379,107 @@ describe('routeApp', () => {
     // assert
     expect(route).toThrow('start failed');
     expect(source.active.size).toBe(0);
+  });
+});
+
+/** A routed AppObject with the menu 'main'; each item calls `onAction` with its id. */
+function menuScreen(onAction: (itemId: string) => void = () => {}): AppObject {
+  return {
+    menu: () => ({
+      id: 'main',
+      items: ['one', 'two', 'three'].map((id) =>
+        stdMenuItem({ id, textContent: id, action: () => onAction(id) })
+      )
+    })
+  };
+}
+
+describe('routeApp: last-action focus', () => {
+  /** Route `a` goes to route `b` on any action; each route makes a new AppObject. */
+  function arrange(withKey = true) {
+    const ctl = Controller.createNull({ menuOpen: true });
+    const source = trackedSource('a');
+    const made: AppObject[] = [];
+    const appFor = (value: string) => {
+      const app = menuScreen(() => {
+        if (value === 'a') source.set('b');
+      });
+      made.push(app);
+      return app;
+    };
+    const route = () => routeApp(ctl, source, appFor, withKey ? (value) => value : undefined);
+    return { ctl, source, made, route };
+  }
+
+  it('focuses the last action when a route shows again with a new AppObject', async () => {
+    // arrange
+    const { ctl, source, made, route } = arrange();
+    route();
+    await ctl.menu.invalidate();
+    ctl.simulateMenuItemClick('two');
+    await ctl.menu.invalidate();
+    const focusedInB = ctl.menu.focusedMenuItem?.id;
+
+    // act
+    source.set('a');
+    await ctl.menu.invalidate();
+
+    // assert
+    expect(focusedInB).toBe('one');
+    expect(made).toHaveLength(3);
+    expect(ctl.app.isCurrent(made[2])).toBe(true);
+    expect(ctl.menu.focusedMenuItem?.id).toBe('two');
+  });
+
+  it('starts empty after stop and a new routeApp call', async () => {
+    // arrange
+    const { ctl, source, route } = arrange();
+    const routing = route();
+    await ctl.menu.invalidate();
+    ctl.simulateMenuItemClick('two');
+    source.set('a');
+    routing.stop();
+
+    // act
+    route();
+    await ctl.menu.invalidate();
+
+    // assert
+    expect(ctl.menu.focusedMenuItem?.id).toBe('one');
+  });
+
+  it('remembers nothing without key', async () => {
+    // arrange
+    const { ctl, source, route } = arrange(false);
+    route();
+    await ctl.menu.invalidate();
+    ctl.simulateMenuItemClick('two');
+
+    // act
+    source.set('a');
+    await ctl.menu.invalidate();
+
+    // assert
+    expect(ctl.menu.focusedMenuItem?.id).toBe('one');
+  });
+
+  it('keeps the memory of the same AppObject in STACK_MODE', async () => {
+    // arrange
+    const ctl = Controller.createNull({ menuOpen: true });
+    const parent = menuScreen(() => ctl.app.run(menuScreen()));
+    ctl.app.run(parent);
+    await ctl.menu.invalidate();
+    ctl.simulateMenuItemClick('two');
+    await ctl.menu.invalidate();
+    const focusedInChild = ctl.menu.focusedMenuItem?.id;
+
+    // act
+    ctl.app.exit();
+    await ctl.menu.invalidate();
+
+    // assert
+    expect(focusedInChild).toBe('one');
+    expect(ctl.app.isCurrent(parent)).toBe(true);
+    expect(ctl.menu.focusedMenuItem?.id).toBe('two');
   });
 });

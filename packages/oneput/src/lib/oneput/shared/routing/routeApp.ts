@@ -36,6 +36,15 @@ import type { AppObject } from '../../types.js';
  *   of `value` with Object.is. XState makes a new snapshot object on each
  *   change, so without `key` a context change in the same state also replaces
  *   the AppObject.
+ *
+ *   With `key`, routeApp also remembers the last menu action of each menu
+ *   for each key. Thus the `'last-action,first'` focus behaviour works when
+ *   a route shows again with a new AppObject (for example after a BACK
+ *   event). The memory compares keys as a Map does, thus use a primitive key
+ *   (for example a state path). Without `key`, each new AppObject starts
+ *   with no last menu actions. The memory stays for the lifetime of this
+ *   routeApp call: `stop` (or the routed AppObject leaving the stack) drops
+ *   it, and a new routeApp call starts empty.
  * @returns `{ stop }`, which detaches routeApp without changing the stack.
  */
 export function routeApp<T, K = T>(
@@ -49,6 +58,21 @@ export function routeApp<T, K = T>(
   let routed = appFor(initial);
   let routedKey = keyOf(initial);
   let stopped = false;
+  // The last menu action ids of each route, by key. See `key` above.
+  const menuMemory = new Map<unknown, Record<string, string>>();
+  // Show `routed` in the place of the current AppObject.
+  const show = () => {
+    if (!key) {
+      ctl.app.replace(routed);
+      return;
+    }
+    let lastMenuActionIds = menuMemory.get(routedKey);
+    if (!lastMenuActionIds) {
+      lastMenuActionIds = {};
+      menuMemory.set(routedKey, lastMenuActionIds);
+    }
+    ctl.app.replace(routed, { lastMenuActionIds });
+  };
   // Hooks and app-change listeners can synchronously change the source.
   let transitioning = true;
 
@@ -74,7 +98,7 @@ export function routeApp<T, K = T>(
         if (Object.is(routedKey, nextKey)) return;
         routed = appFor(value);
         routedKey = nextKey;
-        ctl.app.replace(routed);
+        show();
       }
     } finally {
       transitioning = false;
@@ -84,7 +108,7 @@ export function routeApp<T, K = T>(
   const unsubscribeSource = source.subscribe(sync);
   const unsubscribeApp = ctl.events.on('app-change', sync);
   try {
-    ctl.app.replace(routed);
+    show();
     transitioning = false;
     sync();
   } catch (error) {

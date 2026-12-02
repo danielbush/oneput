@@ -268,6 +268,8 @@ export type MenuItemsGenFnAsync = (input: string) => Promise<Array<MenuItemAny> 
  * - "last-action" = Try to focus on the last executed action item for a given menu
  *   - menus are identified by an id in setMenu
  *   - menu id's are scoped to the current appObject
+ *   - in ROUTED_MODE with a route key, they are scoped to the route, thus a
+ *     new AppObject for a route that shows again keeps them (see routeApp)
  */
 export type FocusBehaviour = 'last-action,first' | 'first' | 'last' | 'none';
 

@@ -183,6 +183,10 @@ export function resolveRoute(
  * the invoked child, and it subscribes to the child as well as the parent.
  * A route that is not settled (see {@link resolveRoute}) keeps the AppObject
  * that is shown.
+ *
+ * The route key (see {@link resolveRoute}) also keys the last menu actions
+ * that routeApp remembers, thus each state (and each state of a child) has
+ * its own. A new child instance gets a new key, thus it starts with none.
  */
 export function routeMachine<A extends MachineActor<MachineSnapshot>>(
   ctl: Controller,

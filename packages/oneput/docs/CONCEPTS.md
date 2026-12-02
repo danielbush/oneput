@@ -1005,6 +1005,8 @@ Oneput has no `send`. The code that sets up ROUTED_MODE decides its own send mec
 - The type of `send` lists the events of that machine, so Oneput does not need to know them.
 - A child in STACK_MODE does not get `send`. It returns its result with `ctl.app.exit(payload)`, and the routed AppObject (its parent) decides in `onResume` which event to send. Thus a child such as a picker stays reusable, and the machine does not move while a child is open.
 
+Each route change makes a new AppObject, thus an AppObject cannot keep the last menu action of its menus (the `'last-action,first'` focus behaviour) when its route shows again. Thus routeApp keeps them for each route key, and gives them to each new AppObject for that key with `ctl.app.replace(app, { lastMenuActionIds })`. Suppose the user activates the second item of `home`, and the machine moves to `agents` and then back to `home`: the new `home` AppObject focuses the second item. Only routeApp with `key` remembers (routeMachine always gives one). The memory lasts as long as the routeApp call: `stop`, or the routed AppObject leaving the stack, drops it.
+
 `replace`, `exit`, and `exitToRoot` do not check who calls them. An AppObject that is no longer current (for example, after an async step) still acts on the current AppObject. Before such a late call, check `ctl.app.isCurrent(this)`.
 
 ## INPUT_CLAIM's

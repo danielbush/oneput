@@ -60,10 +60,16 @@ function rowAttr(ctl: Controller, id: string, name: string) {
 
 /** The text that the help row shows now. */
 function help(ctl: Controller) {
-  const texts = row(ctl, 'katex-instructions')?.children?.map((child) =>
-    child && child.type === 'fchild' ? currentValue(child.textContent) : undefined
-  );
-  return texts?.find(Boolean) ?? '';
+  return textsIn(row(ctl, 'katex-instructions')).find(Boolean) ?? '';
+}
+
+/** Every textContent in `node` and its nested children. */
+function textsIn(node: unknown): unknown[] {
+  if (!node || typeof node !== 'object') return [];
+  const n = node as { textContent?: unknown; children?: unknown };
+  const own = n.textContent === undefined ? [] : [currentValue(n.textContent as never)];
+  const kids = Array.isArray(n.children) ? n.children.flatMap(textsIn) : [];
+  return [...own, ...kids];
 }
 
 /** Find the child titled `title` in a layout tree. */

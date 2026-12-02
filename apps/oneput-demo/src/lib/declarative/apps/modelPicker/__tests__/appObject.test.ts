@@ -33,6 +33,15 @@ function status(ctl: Controller) {
   return outerRight && outerRight.type === 'fchild' ? outerRight.textContent : undefined;
 }
 
+/** Every textContent in `node` and its nested children. */
+function textsIn(node: unknown): unknown[] {
+  if (!node || typeof node !== 'object') return [];
+  const n = node as { textContent?: unknown; children?: unknown };
+  const own = n.textContent === undefined ? [] : [n.textContent];
+  const kids = Array.isArray(n.children) ? n.children.flatMap(textsIn) : [];
+  return [...own, ...kids];
+}
+
 function rowIds(ctl: Controller) {
   return ctl.currentProps.menuItems?.map((item) => item.id);
 }
@@ -139,9 +148,7 @@ describe('Model picker AppObject', () => {
     // assert
     const row = ctl.currentProps.menuItems?.[0];
     expect(row?.id).toBe('rejected-message');
-    const texts = row?.children?.map((child) =>
-      child && typeof child === 'object' && child.type === 'fchild' ? child.textContent : undefined
-    );
+    const texts = textsIn(row);
     expect(texts).toContain('Bad key');
   });
 

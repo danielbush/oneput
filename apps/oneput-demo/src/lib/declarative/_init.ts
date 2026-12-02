@@ -4,10 +4,17 @@ import { Layout } from '$lib/common/layout.js';
 import { Online } from '$lib/common/online.js';
 import { SearchService } from '$lib/service/SearchService.js';
 import { DemoDocument } from '$lib/shared/katex/katex.js';
+import { ModelService } from '$lib/service/ModelService.js';
+import { ManagedRuntime } from 'effect';
 import { createRouter } from './router.js';
 
 /** The infrastructure that the demo uses. Tests give the `createNull()` versions. */
-export type InitDeps = { online?: Online; search?: SearchService; doc?: DemoDocument };
+export type InitDeps = {
+  online?: Online;
+  search?: SearchService;
+  doc?: DemoDocument;
+  models?: ManagedRuntime.ManagedRuntime<ModelService, never>;
+};
 
 /**
  * Set up Oneput and the router for the declarative demo page.
@@ -22,12 +29,14 @@ export function init(
   {
     online = Online.create(),
     search = SearchService.create(),
-    doc = DemoDocument.create()
+    doc = DemoDocument.create(),
+    models = ManagedRuntime.make(ModelService.layerLive)
   }: InitDeps = {}
 ) {
-  // Before the router starts, so that `online` is disposed if the start throws.
+  // Before the router starts, so that `online` and `models` are disposed if the start throws.
   ctl.onDestroy(() => online.dispose());
-  const router = createRouter({ search, online, doc });
+  ctl.onDestroy(() => void models.dispose());
+  const router = createRouter({ search, online, doc, models });
 
   const dynamicPlaceholder = DynamicPlaceholder.create(ctl, (params) =>
     params.menuOpenBinding

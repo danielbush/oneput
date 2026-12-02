@@ -54,13 +54,14 @@ export function declarativeAppWith<
   Event extends { type: string },
   Builders extends RowBuilders,
   Snapshot extends AppSnapshot<Source, List, Event, Builders>,
+  Input,
   Source = Record<never, never>,
   List extends string = never
 >(
   // `DeclaredSlots` must be here: TypeScript does not check it again for each
   // machine at the `attachAppObjectActor` call below.
   machine: Machine &
-    ActorLogic<Snapshot, OneputEvent | Event> &
+    ActorLogic<Snapshot, OneputEvent | Event, Input> &
     DeclaredSlots<NoInfer<Snapshot>, Layouts>,
   content: ViewSources<NoInfer<Snapshot>, Source, List, NoInfer<Event>, Builders>
 ) {

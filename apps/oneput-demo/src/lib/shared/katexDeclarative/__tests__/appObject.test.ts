@@ -18,7 +18,7 @@ import { Layout, viewLayouts } from '../../../common/layout.js';
 import { DemoDocument } from '../../katex/katex.js';
 import { createContent } from '../content.js';
 import { KatexFormula } from '../KatexFormula.js';
-import { createKatexMachine } from '../machine.js';
+import { createMachine } from '../machine.js';
 
 // tinykeys maps $mod to Meta on a mac and to Control elsewhere.
 const mod = /Mac|iPod|iPhone|iPad/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
@@ -168,7 +168,7 @@ async function runKatex(beforeFocus: (ctl: Controller) => void = () => {}) {
   const page = document.createElement('div');
   const doc = DemoDocument.createNull(page);
   const formula = new KatexFormula(doc);
-  const actor = createActor(createKatexMachine(doc, formula));
+  const actor = createActor(createMachine(doc, formula));
   const shown = viewShows(ctl, 'the empty preview', () => previewText(ctl) === '(preview)');
   const settled = inputFocusSettled(ctl, { move: 'focus', ran: true });
   ctl.app.run(appObjectActor(ctl, actor, createContent(formula), viewLayouts));
@@ -257,7 +257,7 @@ describe('declarative KaTeX in a mounted Oneput', () => {
     ctl.app.run({ layout: { layout: Layout.create, params: {} } });
     const doc = DemoDocument.createNull();
     const formula = new KatexFormula(doc);
-    const actor = createActor(createKatexMachine(doc, formula));
+    const actor = createActor(createMachine(doc, formula));
     const settled = inputFocusSettled(ctl, { move: 'focus', ran: true, pending: false });
     ctl.app.run(appObjectActor(ctl, actor, createContent(formula), viewLayouts));
     await settled;

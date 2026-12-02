@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { createActor } from 'xstate';
 import { DemoDocument } from '../../katex/katex.js';
 import { KatexFormula } from '../KatexFormula.js';
-import { createKatexMachine } from '../machine.js';
+import { createMachine } from '../machine.js';
 
 function setUp() {
   const doc = DemoDocument.createNull();
   const formula = new KatexFormula(doc);
-  return { formula, machine: createKatexMachine(doc, formula) };
+  return { formula, machine: createMachine(doc, formula) };
 }
 
 describe('KaTeX machine', () => {

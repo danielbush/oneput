@@ -17,7 +17,7 @@ type ModelsView = ViewFor<ModelsContent, typeof viewLayouts, ViewEvent>;
 type LoadResult = Result.Result<readonly ModelInfo[], ModelError>;
 
 /** XState setup for the Model picker machine: actors, guards, and actions. */
-export function modelPickerActions(runtime: ManagedRuntime.ManagedRuntime<ModelService, never>) {
+export function createActions(runtime: ManagedRuntime.ManagedRuntime<ModelService, never>) {
   return setup({
     types: {
       input: {} as { provider: string },

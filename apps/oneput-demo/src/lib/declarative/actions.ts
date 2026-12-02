@@ -1,7 +1,7 @@
 import { setup } from 'xstate';
-import type { createAsyncSearchMachine } from '../shared/asyncSearchDeclarative/machine.js';
-import type { createModelPickerMachine } from './apps/modelPicker/machine.js';
-import type { createKatexMachine } from '../shared/katexDeclarative/machine.js';
+import type { createMachine as createAsyncSearchMachine } from '../shared/asyncSearchDeclarative/machine.js';
+import type { createMachine as createModelPickerMachine } from './apps/modelPicker/machine.js';
+import type { createMachine as createKatexMachine } from '../shared/katexDeclarative/machine.js';
 import type { rootMenu } from './apps/rootMenu.js';
 
 export type RouterActors = {
@@ -12,7 +12,7 @@ export type RouterActors = {
 };
 
 /** XState setup for the declarative demo router: child actors and route guards. */
-export function routerActions(actors: RouterActors) {
+export function createActions(actors: RouterActors) {
   return setup({
     actors,
     guards: {

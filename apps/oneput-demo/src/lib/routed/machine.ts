@@ -1,5 +1,5 @@
 import { setup } from 'xstate';
-import type { createAsyncSearchMachine } from '../shared/asyncSearchDeclarative/machine.js';
+import type { createMachine as createAsyncSearchMachine } from '../shared/asyncSearchDeclarative/machine.js';
 
 /** Events that the routed AppObjects send. */
 type AppEvent = { type: 'NEXT' } | { type: 'BACK' } | { type: 'RESTART' } | { type: 'SEARCH' };

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createActor } from 'xstate';
 import { Layout, viewLayouts } from '../../../../common/layout.js';
 import { content } from '../content.js';
-import { createModelPickerMachine } from '../machine.js';
+import { createMachine } from '../machine.js';
 import {
   ModelService,
   ProviderRejected,
@@ -59,7 +59,7 @@ function runModels(provider: string, responses: Record<string, readonly NullResp
     () => ctl._destroy(),
     () => runtime.dispose()
   );
-  const actor = createActor(createModelPickerMachine(runtime), { input: { provider } });
+  const actor = createActor(createMachine(runtime), { input: { provider } });
   const app = appObjectActor(ctl, actor, content, viewLayouts);
   return { ctl, actor, home, start: () => ctl.app.run(app) };
 }

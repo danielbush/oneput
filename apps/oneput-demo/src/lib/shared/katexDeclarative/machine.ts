@@ -1,5 +1,5 @@
 import type { DemoDocument } from '../katex/katex.js';
-import { katexActions } from './actions.js';
+import { createActions } from './actions.js';
 import type { KatexFormula } from './KatexFormula.js';
 
 /**
@@ -17,8 +17,8 @@ import type { KatexFormula } from './KatexFormula.js';
  * A blur does not leave `typing`, because the browser can blur too. A command, such as a click
  * on Insert, ends in `typing`, and the adapter applies that focus again after it.
  */
-export function createKatexMachine(doc: DemoDocument, formula: KatexFormula) {
-  return katexActions(doc, formula).createMachine({
+export function createMachine(doc: DemoDocument, formula: KatexFormula) {
+  return createActions(doc, formula).createMachine({
     id: 'katex',
     description: 'Edit a katex formula and insert it in the page.',
     initial: 'typing',

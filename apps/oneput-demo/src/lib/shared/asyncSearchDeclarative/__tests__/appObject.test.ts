@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { SimulatedClock } from 'xstate';
 import { Layout } from '../../../common/layout.js';
 import { Online } from '../../../common/online.js';
-import { createAsyncSearchAppObject } from '../appObject.js';
+import { createStackApp } from '../appObject.js';
 import { SearchService } from '../../../service/SearchService.js';
 import { waitForState } from '@oneput/oneput/shared/test/index.js';
 
@@ -64,7 +64,7 @@ describe('declarative async search AppObject', () => {
     const ctl = createController();
     const online = Online.createNull();
     const shown = viewShows(ctl, { status: '', rows: ['instructions'] });
-    ctl.app.run(createAsyncSearchAppObject(ctl, online, SearchService.createNull()));
+    ctl.app.run(createStackApp(ctl, online, SearchService.createNull()));
     await shown;
     const onlineTitle = title(ctl);
     const offline = waitForState(ctl, 'set-layout-ui', {
@@ -88,7 +88,7 @@ describe('declarative async search AppObject', () => {
   it('starts a debounce with the default clock', async () => {
     // arrange
     const ctl = createController();
-    ctl.app.run(createAsyncSearchAppObject(ctl, Online.createNull(), SearchService.createNull()));
+    ctl.app.run(createStackApp(ctl, Online.createNull(), SearchService.createNull()));
     const debouncing = viewShows(ctl, { status: 'Debouncing...', rows: [] });
 
     // act
@@ -112,7 +112,7 @@ describe('declarative async search AppObject', () => {
         delayMs: 50
       })
     });
-    const app = createAsyncSearchAppObject(ctl, Online.createNull(), service, clock);
+    const app = createStackApp(ctl, Online.createNull(), service, clock);
     const empty = viewShows(ctl, { status: '', rows: ['instructions'] });
     ctl.app.run(app);
     await empty;
@@ -182,7 +182,7 @@ describe('declarative async search AppObject', () => {
           : { result: ok([{ id: 'latest', text: query }]), delayMs: 400 }
     });
     const searches = service.trackSearches();
-    ctl.app.run(createAsyncSearchAppObject(ctl, Online.createNull(), service, clock));
+    ctl.app.run(createStackApp(ctl, Online.createNull(), service, clock));
 
     // act
     const fetching = viewShows(ctl, { status: 'Fetching data...' });
@@ -220,7 +220,7 @@ describe('declarative async search AppObject', () => {
         clock,
         response: (query) => ({ result: ok(Array.from(query, (text) => ({ id: text, text }))) })
       });
-      ctl.app.run(createAsyncSearchAppObject(ctl, Online.createNull(), service, clock));
+      ctl.app.run(createStackApp(ctl, Online.createNull(), service, clock));
       const results = viewShows(ctl, { status: 'Ready', rows: ['a', 'p'] });
       await ctl.input.typeText('ap');
       clock.increment(500);
@@ -290,7 +290,7 @@ describe('declarative async search AppObject', () => {
       clock,
       response: (query) => ({ result: query === 'app' ? (responses.shift() ?? ok([])) : ok([]) })
     });
-    ctl.app.run(createAsyncSearchAppObject(ctl, Online.createNull(), service, clock));
+    ctl.app.run(createStackApp(ctl, Online.createNull(), service, clock));
 
     // act
     const failed = viewShows(ctl, { status: '⚠️ Error', rows: ['retry-search'] });
@@ -338,7 +338,7 @@ describe('declarative async search AppObject', () => {
       clock,
       response: (query) => ({ result: query === 'app' ? (responses.shift() ?? ok([])) : ok([]) })
     });
-    ctl.app.run(createAsyncSearchAppObject(ctl, Online.createNull(), service, clock));
+    ctl.app.run(createStackApp(ctl, Online.createNull(), service, clock));
     const retryIds = new StdMenuItemIds('retry-search');
     /** The retry row's detail: the error message under its text. */
     const detail = () =>
@@ -376,9 +376,7 @@ describe('declarative async search AppObject', () => {
     // arrange
     const ctl = createController();
     const clock = new SimulatedClock();
-    ctl.app.run(
-      createAsyncSearchAppObject(ctl, Online.createNull(), SearchService.createNull(), clock)
-    );
+    ctl.app.run(createStackApp(ctl, Online.createNull(), SearchService.createNull(), clock));
 
     // act
     const blank = viewShows(ctl, { status: 'Ready', rows: ['instructions'] });
@@ -404,7 +402,7 @@ describe('declarative async search AppObject', () => {
     const ctl = Controller.createNull({ menuOpen: true });
     const home = { layout: { layout: Layout.create, params: {} } };
     ctl.app.run(home);
-    const search = createAsyncSearchAppObject(ctl, Online.createNull(), SearchService.createNull());
+    const search = createStackApp(ctl, Online.createNull(), SearchService.createNull());
     const shown = viewShows(ctl, { status: '', rows: ['instructions'] });
     ctl.app.run(search);
     await shown;

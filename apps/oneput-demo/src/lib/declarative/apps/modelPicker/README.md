@@ -6,7 +6,7 @@ A declarative AppObject that loads a provider's models with an Effect v4 service
 - `../../../common/fromEffect.ts`: runs an Effect on a `ManagedRuntime` as an XState `fromPromise` actor. The output is a `Result`, so `onDone` guards branch on the error `_tag`. When the machine leaves the invoking state, XState aborts the signal and Effect interrupts the fiber.
 - `machine.ts`: `loading` → `loaded` (pick a model → `chosen`, output: the model) | `unavailable` (Retry) | `rejected`. Back from any state goes to `done`.
 - `content.ts`: the title and error message slots, and one row per model.
-- `appObject.ts`: `createModelPickerApp` makes the child of a routed app (`ROUTED_DECL`). The host owns the runtime.
+- `appObject.ts`: `createApp` makes the child of a routed app (`ROUTED_DECL`). The host owns the runtime.
 - `__tests__/appObject.test.ts`: every path out of `loading`, with `ManagedRuntime.make(ModelService.layerNull(...))`.
 
 In `/declarative`, the root menu has one row per provider.

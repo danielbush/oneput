@@ -1,9 +1,9 @@
-import { searchActions } from './actions.js';
+import { createActions } from './actions.js';
 import { SearchService } from '../../service/SearchService.js';
 
 /** Show the state of the current query and stop the request actor when the input changes. */
-export function createAsyncSearchMachine(service = SearchService.create()) {
-  return searchActions(service).createMachine({
+export function createMachine(service = SearchService.create()) {
+  return createActions(service).createMachine({
     id: 'async-search',
     description: 'Search from the Oneput input and show the current response in the menu.',
     initial: 'empty',

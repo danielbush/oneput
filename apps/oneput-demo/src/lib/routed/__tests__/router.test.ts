@@ -8,7 +8,7 @@ import { Layout } from '../../common/layout.js';
 import { Online } from '../../common/online.js';
 import { pathOf } from '../../common/watchState.js';
 import { SearchService } from '../../service/SearchService.js';
-import { createAsyncSearchApp } from '../../shared/asyncSearchDeclarative/appObject.js';
+import { createApp as createAsyncSearchApp } from '../../shared/asyncSearchDeclarative/appObject.js';
 import { init } from '../_init.js';
 import { createRouter } from '../router.js';
 

@@ -342,7 +342,7 @@ function menuScreen(onAction: () => void = () => {}): AppObject {
 }
 
 describe('routeMachine: last-action focus', () => {
-  it('remembers the last action per route, for parent and child states', async () => {
+  it('remembers the last action per route, for parent and child states, but not for a new child', async () => {
     // arrange
     const ctl = Controller.createNull({ menuOpen: true });
     const parent = stubActor({ value: 'home', children: {} });
@@ -368,10 +368,14 @@ describe('routeMachine: last-action focus', () => {
     const focusedInProvidersAgain = focused();
     parent.set({ value: 'home', children: {} });
     await ctl.menu.invalidate();
+    const focusedInHome = focused();
+    parent.set({ value: 'setup', children: { flow: stubActor({ value: 'providers' }) } });
+    await ctl.menu.invalidate();
 
     // assert
     expect(focusedInProviders).toBe('one');
     expect(focusedInProvidersAgain).toBe('three');
-    expect(focused()).toBe('two');
+    expect(focusedInHome).toBe('two');
+    expect(focused()).toBe('one');
   });
 });

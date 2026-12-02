@@ -54,8 +54,9 @@ export type ReplaceOptions = {
    * `getLastMenuActionId`) that the replacement uses. Oneput reads it for the
    * `'last-action,first'` focus behaviour and writes each menu action into it.
    * Give the same object to each AppObject that must share the record, for
-   * example each new AppObject for one route in ROUTED_MODE. Without it, the
-   * replacement starts with an empty record.
+   * example each new AppObject for one route in ROUTED_MODE (see routeApp).
+   * The AppObject keeps this record after it exits. Without it, the
+   * replacement keeps its own record (empty for a new AppObject).
    */
   lastMenuActionIds?: Record<string, string>;
 };
@@ -629,11 +630,12 @@ export class AppController {
     appObject: AppObject<ResumePayload, LayoutParams>,
     options?: ReplaceOptions
   ) {
+    this.pendingPop = undefined;
+    this.runBeforeExit();
+    // After onExit, thus an AppObject that replaces itself exits with its own record.
     if (options?.lastMenuActionIds) {
       this.getAppState(appObject).lastMenuActionIds = options.lastMenuActionIds;
     }
-    this.pendingPop = undefined;
-    this.runBeforeExit();
     this.setCurrent(appObject);
     this.enter(appObject, () => appObject.onStart?.());
   }

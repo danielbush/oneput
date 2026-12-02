@@ -540,7 +540,7 @@ ctl.ui.setInputUI({ left?, right?, outerLeft?, outerRight? })
 
 // App
 ctl.app.run(appObject)
-ctl.app.replace(appObject)
+ctl.app.replace(appObject, { lastMenuActionIds? })  // routeApp shares one record per route
 ctl.app.setOnRootExit(handler?)
 ctl.app.exit(result?)
 ctl.app.exitToRoot(payload?)

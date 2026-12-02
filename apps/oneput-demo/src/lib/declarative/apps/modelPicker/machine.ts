@@ -9,7 +9,7 @@ import type { ModelInfo, ModelService } from '../../../service/ModelService.js';
  * `undefined` after Back.
  *
  * A defect goes to `failed`; typed failures are in `onDone`.
- * `loading` invokes `loadModels` (see `fromEffect`). Back, or any other exit
+ * `loading` invokes `listModels` (see `fromEffect`). Back, or any other exit
  * from `loading`, stops the actor and so interrupts the Effect fiber.
  */
 export function createMachine(runtime: ManagedRuntime.ManagedRuntime<ModelService, never>) {
@@ -42,7 +42,7 @@ export function createMachine(runtime: ManagedRuntime.ManagedRuntime<ModelServic
           }
         },
         invoke: {
-          src: 'loadModels',
+          src: 'listModels',
           input: ({ context }) => ({ provider: context.provider }),
           onDone: [
             {

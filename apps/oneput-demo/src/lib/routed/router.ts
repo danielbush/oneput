@@ -2,7 +2,7 @@ import { createActorRouter } from '@oneput/oneput/shared/routing/xstate/actorRou
 import { createActor } from 'xstate';
 import type { Online } from '../common/online.js';
 import type { SearchService } from '../service/SearchService.js';
-import { createAsyncSearchApp } from '../shared/asyncSearchDeclarative/appObject.js';
+import { createApp as createAsyncSearchApp } from '../shared/asyncSearchDeclarative/appObject.js';
 import { Confirm } from './apps/form/Confirm.js';
 import { Done } from './apps/form/Done.js';
 import { Form } from './apps/form/Form.js';

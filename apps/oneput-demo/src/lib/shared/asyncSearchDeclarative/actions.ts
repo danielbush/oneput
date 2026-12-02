@@ -29,7 +29,7 @@ function fetchResults(service: SearchService) {
 }
 
 /** Link the named operations to a search service. A stopped invocation cannot report back. */
-export function searchActions(service: SearchService) {
+export function createActions(service: SearchService) {
   return setup({
     types: {
       context: {} as SearchContext,

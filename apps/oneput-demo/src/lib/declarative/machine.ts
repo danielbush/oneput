@@ -1,4 +1,4 @@
-import { routerActions, type RouterActors } from './actions.js';
+import { createActions, type RouterActors } from './actions.js';
 
 /**
  * The statechart of the declarative demo flow. It is only a router: it has no
@@ -7,7 +7,7 @@ import { routerActions, type RouterActors } from './actions.js';
  * the child machines, so this module has no Oneput code at run time.
  */
 export function createMachine(actors: RouterActors) {
-  return routerActions(actors).createMachine({
+  return createActions(actors).createMachine({
     id: 'declarative-demo',
     initial: 'root',
     states: {

@@ -2,7 +2,7 @@ import { sanitiseHtml } from '@oneput/safe-html';
 import { fchild, type Controller, type UILayout } from '@oneput/oneput';
 import { Settings } from './Settings.js';
 import { AsyncSearchExample } from './AsyncSearchExample.js';
-import { createAsyncSearchAppObject } from '../shared/asyncSearchDeclarative/appObject.js';
+import { createStackApp } from '../shared/asyncSearchDeclarative/appObject.js';
 import { NavigateHeadings } from './NavigateHeadings.js';
 import { KatexDemo } from './KatexDemo.js';
 import { DirectoryBrowser } from './DirectoryBrowser.js';
@@ -32,7 +32,7 @@ export class Root implements AppObject {
       TomatoTimer: () => TomatoTimer.create(ctl),
       KatexDemo: () => KatexDemo.create(ctl),
       AsyncSearchExample: () => AsyncSearchExample.create(ctl),
-      AsyncSearchAppObject: () => createAsyncSearchAppObject(ctl, online),
+      AsyncSearchAppObject: () => createStackApp(ctl, online),
       DirectoryBrowser: () => DirectoryBrowser.create(ctl),
       FilePicker: () => FilePicker.create(ctl),
       FocusedMenuLiveEditExample: () => FocusedMenuLiveEditExample.create(ctl),

@@ -1,6 +1,6 @@
 import type { ManagedRuntime } from 'effect';
 import { assertEvent } from 'xstate';
-import { modelPickerActions } from './actions.js';
+import { createActions } from './actions.js';
 import type { ModelInfo, ModelService } from '../../../service/ModelService.js';
 
 /**
@@ -12,10 +12,8 @@ import type { ModelInfo, ModelService } from '../../../service/ModelService.js';
  * `loading` invokes `loadModels` (see `fromEffect`). Back, or any other exit
  * from `loading`, stops the actor and so interrupts the Effect fiber.
  */
-export function createModelPickerMachine(
-  runtime: ManagedRuntime.ManagedRuntime<ModelService, never>
-) {
-  return modelPickerActions(runtime).createMachine({
+export function createMachine(runtime: ManagedRuntime.ManagedRuntime<ModelService, never>) {
+  return createActions(runtime).createMachine({
     id: 'model-picker',
     description: 'Load the models of a provider with Effect and pick one.',
     initial: 'loading',

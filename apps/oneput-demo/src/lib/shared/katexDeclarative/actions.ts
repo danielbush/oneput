@@ -21,7 +21,7 @@ const previewRowId = 'katex-preview';
  * Link the named operations to the formula, and to the page that accepted
  * formulas go in. Both stay out of the machine's context.
  */
-export function katexActions(doc: DemoDocument, formula: KatexFormula) {
+export function createActions(doc: DemoDocument, formula: KatexFormula) {
   return setup({
     types: {
       events: {} as OneputEvent | KatexEvent,

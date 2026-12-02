@@ -8,7 +8,7 @@ The machine holds only the modes (`typing`, `browsingMenu`). The fast-changing f
 - `KatexFormula.ts`: the formula as signals. `source` and `displayMode` are state; `compiled`, `preview`, `error` and `canInsert` derive from them. Each machine start resets it.
 - `actions.ts`: implementations for the machine's names. Guards read the signals and actions write them, with no `assign`. An insert appends to the `DemoDocument`.
 - `content.ts`: `slot` sources and row builders. Signals are passed with `signalSource` and flow into `live` params. Key hints read `context.bindingOf`, so a rebind shows at once.
-- `appObject.ts`: `createKatexApp` makes the child of a routed app (`ROUTED_DECL`).
+- `appObject.ts`: `createApp` makes the child of a routed app (`ROUTED_DECL`).
 - `__tests__/`: `KatexFormula` and AppObject tests. One test checks that typing updates the DOM with no menu rebuild.
 
 Compile and page wrapper live in `../katex/`, shared with the imperative demo.

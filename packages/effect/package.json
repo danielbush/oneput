@@ -1,0 +1,27 @@
+{
+  "name": "@oneput/effect",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest --run",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "peerDependencies": {
+    "effect": "^4.1.1",
+    "xstate": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "effect": "4.1.1",
+    "prettier": "^3.8.3",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12",
+    "xstate": "^5.0.0"
+  }
+}

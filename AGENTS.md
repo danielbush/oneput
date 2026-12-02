@@ -15,6 +15,8 @@ This is a pnpm workspace.
   - an editor that lets you edit html using oneput
 - packages/signals
   - `effect` and `subscribe` for TC39 signals (`src/index.ts`); test helpers (`src/test/index.ts`)
+- packages/effect
+  - `fromEffect`: runs an Effect as an XState `fromPromise` actor (`src/index.ts`)
 - packages/oneput-native-container (deprecated)
   
 There are applications which are used mostly to demo the code in packages/.

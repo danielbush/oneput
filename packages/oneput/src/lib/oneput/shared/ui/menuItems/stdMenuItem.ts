@@ -85,6 +85,8 @@ export type StdMenuItemParams<D extends Record<string, unknown> = Record<string,
     right?: false | ((b: FlexChildBuilder) => FlexChildren);
     htmlContent?: MaybePull<SafeHtml | null>;
     textContent?: MaybePull<string>;
+    /** Attributes for the center of the bottom section. */
+    attr?: AttrParams;
   };
   onMount?: (node: HTMLElement, ctx: MountContext) => void | (() => void);
   data?: D;
@@ -128,7 +130,8 @@ export function stdMenuItem(params: StdMenuItemParams): StdMenuItem {
       itemParams.left === false && 'oneput__std-menu-item--no-left',
       hideRight && 'oneput__std-menu-item--no-right',
       itemParams.bottom?.left === false && 'oneput__std-menu-item--no-bottom-left',
-      itemParams.bottom?.right === false && 'oneput__std-menu-item--no-bottom-right'
+      itemParams.bottom?.right === false && 'oneput__std-menu-item--no-bottom-right',
+      ...(itemParams.classes ?? [])
     ],
     children: (b) => [
       b.hflex({
@@ -213,7 +216,8 @@ export function stdMenuItem(params: StdMenuItemParams): StdMenuItem {
                   id: ids.bottomCenter,
                   textContent: itemParams.bottom?.textContent,
                   htmlContent: itemParams.bottom?.htmlContent,
-                  classes: ['oneput__std-menu-item-bottom']
+                  attr: itemParams.bottom?.attr,
+                  classes: ['oneput__std-menu-item-bottom', 'oneput__std-menu-item-bottom-center']
                 }),
 
                 // right

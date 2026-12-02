@@ -12,6 +12,7 @@
  *   --theme-field                 inputs
  *   --theme-control               primary buttons
  *   --theme-accent                notifications and alerts
+ *   --theme-error                 error text and icons
  *   --theme-selection             the selection, the focus and the cursor
  *   --theme-selection-foreground  text on the selection
  *   --theme-ring                  focus outlines
@@ -41,6 +42,7 @@
     --theme-field: #fff;
     --theme-control: rgb(255 255 255 / 0.6);
     --theme-accent: rgb(255 210 0);
+    --theme-error: #b42318;
     --theme-selection: #2563eb;
     --theme-selection-foreground: #fff;
     --theme-ring: rgb(255 179 2 / 0.5);
@@ -58,6 +60,7 @@
     --theme-field: #333;
     --theme-control: rgb(124 98 0);
     --theme-accent: rgb(107 85 0);
+    --theme-error: #ff9a92;
     --theme-selection: #1d4ed8;
     --theme-selection-foreground: #f8fafc;
   }

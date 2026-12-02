@@ -360,6 +360,7 @@ right: (b) => [
 ```typescript
 import { checkboxMenuItem } from "@oneput/oneput/shared/ui/menuItems/checkboxMenuItem.js";
 import { infoMenuItem } from "@oneput/oneput/shared/ui/menuItems/infoMenuItem.js";
+import { errorMenuItem } from "@oneput/oneput/shared/ui/menuItems/errorMenuItem.js";
 import { toggleMenuItem } from "@oneput/oneput/shared/ui/menuItems/toggleMenuItem.js";
 import { pullToggleMenuItem } from "@oneput/oneput/shared/ui/menuItems/pullToggleMenuItem.js";
 
@@ -374,8 +375,18 @@ checkboxMenuItem({
   },
 });
 
-// Non-interactive info display
-infoMenuItem({ id: "info", msg: "Status message", icon: "Info" });
+// Non-interactive info display; `detail` is optional
+infoMenuItem({ id: "info", msg: "Status message", detail: "More text", icon: "Info" });
+
+// Error with a copy button. It copies `msg` and `detail` to the clipboard.
+// Give `clipboard: Clipboard.createNull()` (shared/lib/Clipboard.js) in tests.
+errorMenuItem({
+  id: "error",
+  msg: "Could not save",
+  detail: error.stack,
+  icon: "CircleAlert",
+  copyIcon: "Copy",
+});
 
 // Cycle named values. Rebuild after onToggle so the label can paint
 // (`menu()` + `invalidate`, or `setMenu`).

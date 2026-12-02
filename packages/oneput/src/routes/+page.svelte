@@ -52,7 +52,7 @@
   <nav>
     <p>More pages:</p>
     <ul>
-      <li><a href={resolve('/stdMenuItem')}>stdMenuItem (+ skeleton)</a></li>
+      <li><a href={resolve('/stdMenuItem')}>stdMenuItem, info, error (+ skeleton)</a></li>
       <li><a href={resolve('/mockups/calendar')}>Mockup: calendar (two ways)</a></li>
       <li><a href={resolve('/mockups/time')}>Mockup: time</a></li>
       <li><a href={resolve('/mockups/chat')}>Mockup: chat</a></li>

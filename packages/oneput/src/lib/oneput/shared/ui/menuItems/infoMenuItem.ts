@@ -1,32 +1,38 @@
 import type { MenuItem } from '../../../types.js';
 import type { MaybePull } from '../../../lib/pull.js';
-import { menuItem, type BuilderMenuItem } from '../../../lib/builder.js';
+import { stdMenuItem, type StdMenuItemParams } from './stdMenuItem.js';
 
+/**
+ * A menu row that shows an information message in muted text. Menu focus skips
+ * it and it has no action.
+ *
+ * - `msg`: the message. It wraps; it is not cut to one line.
+ * - `detail` (optional): more text in the bottom section of the row.
+ * - `icon`: the icon at the left.
+ * - `params` (optional): more {@link StdMenuItemParams}, which override the defaults.
+ */
 export function infoMenuItem({
   id,
   msg,
-  params = {},
-  icon
+  detail,
+  icon,
+  params = {}
 }: {
   id: string;
   msg: MaybePull<string>;
-  params?: Omit<Partial<BuilderMenuItem>, 'id'>;
+  detail?: MaybePull<string>;
   icon: string;
+  params?: Omit<StdMenuItemParams, 'id'>;
 }): MenuItem {
-  return menuItem({
-    ignored: true,
-    // TODO: some kind of class for this style?
-    style: {
-      color: '#777'
-    },
-    children: (b) => [
-      b.icon(icon),
-      b.fchild({
-        textContent: msg
-      }),
-      b.spacer()
-    ],
-    ...params,
-    id
-  });
+  return {
+    ...stdMenuItem({
+      id,
+      classes: ['oneput__menu-item', 'oneput__info-menu-item'],
+      left: (b) => [b.icon(icon)],
+      textContent: msg,
+      bottom: detail === undefined ? undefined : { textContent: detail },
+      ...params
+    }),
+    ignored: true
+  };
 }

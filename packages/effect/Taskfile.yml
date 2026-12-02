@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+tasks:
+  test:
+    desc: Test @oneput/effect
+    cmds:
+      - pnpm run test
+  check:
+    desc: Type-check @oneput/effect
+    cmds:
+      - pnpm run typecheck
+  format:
+    desc: Format @oneput/effect
+    cmds:
+      - pnpm run format
+  format:check:
+    desc: Check @oneput/effect formatting
+    cmds:
+      - pnpm run format:check

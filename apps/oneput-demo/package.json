@@ -16,6 +16,7 @@
   },
   "type": "module",
   "dependencies": {
+    "@oneput/effect": "workspace:*",
     "@oneput/eliza": "workspace:",
     "@oneput/oneput": "workspace:",
     "@oneput/safe-html": "workspace:*",

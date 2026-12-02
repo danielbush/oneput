@@ -2,7 +2,7 @@ import type { ViewFor } from '@oneput/oneput/shared/declarative/model/ViewDef.js
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
 import { Result, type ManagedRuntime } from 'effect';
 import { assign, setup } from 'xstate';
-import { fromEffect } from '../../../common/fromEffect.js';
+import { fromEffect } from '@oneput/effect';
 import { viewLayouts } from '../../../common/layout.js';
 import type { ModelsContent, ModelsContext } from './content.js';
 import {

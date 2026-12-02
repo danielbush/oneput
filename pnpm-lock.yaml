@@ -167,6 +167,9 @@ importers:
 
   apps/oneput-demo:
     dependencies:
+      '@oneput/effect':
+        specifier: workspace:*
+        version: link:../../packages/effect
       '@oneput/eliza':
         specifier: 'workspace:'
         version: link:../../packages/eliza
@@ -255,6 +258,27 @@ importers:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@25.2.0)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@18.0.1)(jsdom@30.1.1)(vite@7.3.8(@types/node@25.2.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(yaml@2.8.2))
+
+  packages/effect:
+    devDependencies:
+      '@types/node':
+        specifier: ^24
+        version: 24.10.13
+      effect:
+        specifier: 4.1.1
+        version: 4.1.1
+      prettier:
+        specifier: ^3.8.3
+        version: 3.9.9
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@24.10.13)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@18.0.1)(jsdom@30.1.1)(vite@7.3.8(@types/node@24.10.13)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.46.0)(yaml@2.8.2))
+      xstate:
+        specifier: ^5.0.0
+        version: 5.33.4
 
   packages/eliza: {}
 

@@ -26,6 +26,9 @@ includes:
   signals:
     taskfile: ./packages/signals/Taskfile.yml
     dir: ./packages/signals
+  effect:
+    taskfile: ./packages/effect/Taskfile.yml
+    dir: ./packages/effect
 
 tasks:
   default:
@@ -49,6 +52,7 @@ tasks:
       - task: jsed:format
       - task: safe-html:format
       - task: signals:format
+      - task: effect:format
       - task: oneput:format
       - task: oneput-demo:format
       - task: jsed-demo:format
@@ -58,6 +62,7 @@ tasks:
       - task: jsed:format:check
       - task: safe-html:format:check
       - task: signals:format:check
+      - task: effect:format:check
       - task: oneput:format:check
       - task: oneput-demo:format:check
       - task: jsed-demo:format:check
@@ -76,6 +81,7 @@ tasks:
       - task: jsed:check
       - task: safe-html:check
       - task: signals:check
+      - task: effect:check
       - task: jsed-demo:check
 
   test:
@@ -84,6 +90,7 @@ tasks:
       - task: jsed:test
       - task: safe-html:test
       - task: signals:test
+      - task: effect:test
       - task: oneput:test
       - task: oneput-demo:test
 

@@ -114,7 +114,6 @@ tasks:
       - |
         pnpx skills add danielbush/skills -y --agent {{.AGENTS}} \
         --skill nullable-architecture
-      #   --skill work-tracker \
       #   --skill code-sandwich \
       #   --skill jcodemunch
       # - pnpx skills add sveltejs/ai-tools -y --agent {{.AGENTS}} --skill svelte-code-writer --skill svelte-core-bestpractices

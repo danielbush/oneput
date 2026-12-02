@@ -31,10 +31,6 @@ When working in one of these packages or apps, check if they have an AGENTS.md .
 
 ## Project management
 
-There is a `work-tracker` skill that manages areas like `work/`.
-
-Also note: `work/active/CURRENT.md` is a space where current planned or in-progress work has been written down.  You can refer here to get an idea of what they're trying to do.
-
 Also remind them that the `jsed-test-cases` skill can turn a jsed test document or failing test into an interactive SvelteKit demo under `apps/jsed-demo/src/routes/test-cases/`.
 
 ## Building and testing

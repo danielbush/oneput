@@ -45,11 +45,6 @@
       "source": "sveltejs/ai-tools",
       "sourceType": "github",
       "computedHash": "bec11e369679027edf9d4acbe6d9788f8da33dc14b48b874f231d3ba13705324"
-    },
-    "work-tracker": {
-      "source": "danielbush/skills",
-      "sourceType": "github",
-      "computedHash": "4f0ca6ee64bf494a4da54b4a91891f049f6233292221de2ce435a265873a8ab9"
     }
   }
 }

@@ -21,12 +21,12 @@ export class Clipboard {
 
   private trackers: string[][] = [];
 
-  private constructor(private write: (text: string) => Promise<void>) {}
+  private constructor(private writeToClipboard: (text: string) => Promise<void>) {}
 
   /** Write `text` to the clipboard. The error is the reason the write failed. */
   writeText(text: string): ResultAsync<void, Error> {
     return ResultAsync.fromPromise(
-      Promise.resolve().then(() => this.write(text)),
+      Promise.resolve().then(() => this.writeToClipboard(text)),
       (e) => (e instanceof Error ? e : new Error(String(e)))
     ).map(() => {
       for (const writes of this.trackers) writes.push(text);

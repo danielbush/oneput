@@ -32,6 +32,30 @@ export function createMachine(actors: RouterActors) {
               },
               target: 'katex',
               description: 'Open the KaTeX demo.'
+            },
+            {
+              guard: {
+                type: 'choseModelsAnthropic',
+                params: ({ event }) => ({ choice: event.output })
+              },
+              target: 'modelsAnthropic',
+              description: 'Open the Model picker demo for anthropic.'
+            },
+            {
+              guard: {
+                type: 'choseModelsOffline',
+                params: ({ event }) => ({ choice: event.output })
+              },
+              target: 'modelsOffline',
+              description: 'Open the Model picker demo for offline-provider.'
+            },
+            {
+              guard: {
+                type: 'choseModelsBadKey',
+                params: ({ event }) => ({ choice: event.output })
+              },
+              target: 'modelsBadKey',
+              description: 'Open the Model picker demo for bad-key-provider.'
             }
           ]
         }
@@ -50,6 +74,33 @@ export function createMachine(actors: RouterActors) {
           id: 'katex',
           src: 'katex',
           onDone: { target: 'root', description: 'Return to the root when KaTeX finishes.' }
+        }
+      },
+      modelsAnthropic: {
+        description: 'Run the Model picker demo with a provider that loads.',
+        invoke: {
+          id: 'models',
+          src: 'modelPicker',
+          input: { provider: 'anthropic' },
+          onDone: { target: 'root', description: 'Return to the root when the demo finishes.' }
+        }
+      },
+      modelsOffline: {
+        description: 'Run the Model picker demo with an unavailable provider.',
+        invoke: {
+          id: 'models',
+          src: 'modelPicker',
+          input: { provider: 'offline-provider' },
+          onDone: { target: 'root', description: 'Return to the root when the demo finishes.' }
+        }
+      },
+      modelsBadKey: {
+        description: 'Run the Model picker demo with a provider that rejects the key.',
+        invoke: {
+          id: 'models',
+          src: 'modelPicker',
+          input: { provider: 'bad-key-provider' },
+          onDone: { target: 'root', description: 'Return to the root when the demo finishes.' }
         }
       }
     }

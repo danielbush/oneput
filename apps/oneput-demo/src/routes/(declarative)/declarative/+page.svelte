@@ -26,10 +26,13 @@
     <li>
       The top-level machine (<code>machine.ts</code>) has no views. It invokes
       <code>rootMenu</code>,
-      <code>asyncSearch</code> and <code>katex</code> as child machines.
+      <code>asyncSearch</code>, <code>katex</code> and <code>modelPicker</code> as child machines.
     </li>
     <li>When a demo finishes, the parent goes back to the root menu.</li>
-    <li>Screens: async search, and KaTeX.</li>
+    <li>
+      Screens: async search, KaTeX, and Model picker (one row per provider: loads, unavailable,
+      rejected; press Back while it loads to interrupt the Effect fiber).
+    </li>
   </ul>
   <p aria-live="polite"><small>Current state: <strong>{state}</strong></small></p>
   <!-- The KaTeX demo inserts formulas here. -->

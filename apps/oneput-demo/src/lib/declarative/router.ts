@@ -5,32 +5,42 @@ import type { SearchService } from '../service/SearchService.js';
 import type { DemoDocument } from '../shared/katex/katex.js';
 import { createKatexApp } from '../shared/katexDeclarative/appObject.js';
 import { createAsyncSearchApp } from '../shared/asyncSearchDeclarative/appObject.js';
+import { createModelPickerApp } from './apps/modelPicker/appObject.js';
+import type { ModelService } from '../service/ModelService.js';
+import type { ManagedRuntime } from 'effect';
 import { rootMenu } from './apps/rootMenu.js';
 import { createMachine } from './machine.js';
 
 /**
  * Connect the declarative demo flow to Oneput. The host uses the returned
- * handle and owns `online`. Inserted formulas go in `doc`.
+ * handle and owns `online` and the `models` runtime. Inserted formulas go in `doc`.
  */
 export function createRouter({
   search,
   online,
-  doc
+  doc,
+  models
 }: {
   search?: SearchService;
   online: Online;
   doc: DemoDocument;
+  models: ManagedRuntime.ManagedRuntime<ModelService, never>;
 }) {
   const asyncSearch = createAsyncSearchApp({ search, online });
   const katex = createKatexApp({ doc });
+  const modelPicker = createModelPickerApp({ runtime: models });
   const machine = createMachine({
     rootMenu: rootMenu.machine,
     asyncSearch: asyncSearch.machine,
-    katex: katex.machine
+    katex: katex.machine,
+    modelPicker: modelPicker.machine
   });
   return createActorRouter(createActor(machine), (ctl) => ({
     root: rootMenu.fromChild(ctl, 'root'),
     search: asyncSearch.fromChild(ctl, 'search'),
-    katex: katex.fromChild(ctl, 'katex')
+    katex: katex.fromChild(ctl, 'katex'),
+    modelsAnthropic: modelPicker.fromChild(ctl, 'models'),
+    modelsOffline: modelPicker.fromChild(ctl, 'models'),
+    modelsBadKey: modelPicker.fromChild(ctl, 'models')
   }));
 }

@@ -26,7 +26,7 @@ export function createActions(runtime: ManagedRuntime.ManagedRuntime<ModelServic
       meta: {} as { view?: ModelsView }
     },
     actors: {
-      loadModels: fromEffect(runtime, ({ provider }: { provider: string }) => listModels(provider))
+      listModels: fromEffect(runtime, ({ provider }: { provider: string }) => listModels(provider))
     },
     guards: {
       modelsLoaded: (_, params: { result: LoadResult }) => Result.isSuccess(params.result),

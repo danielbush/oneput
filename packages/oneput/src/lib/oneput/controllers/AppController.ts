@@ -66,7 +66,7 @@ export class AppController {
   }
 
   private appParents: StackItem[] = [];
-  /** The top of the stack. */
+  /** The current AppObject's item: the last one pushed. */
   private top?: StackItem;
   private generation = 0;
   /** The current AppObject of the last `app-change`. See {@link announce}. */

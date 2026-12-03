@@ -1319,6 +1319,90 @@ describe('AppController', () => {
     });
   });
 
+  describe('last menu action, kept by the parent', () => {
+    /** An AppObject with the menu `id`; each item calls `onPick` with its id. */
+    const menuApp = (
+      id: string,
+      onPick: (itemId: string) => void = () => {},
+      focusBehaviour?: 'first'
+    ): AppObject => ({
+      menu: () => ({
+        id,
+        focusBehaviour,
+        items: ['one', 'two', 'three'].map((itemId) =>
+          stdMenuItem({ id: itemId, action: () => onPick(itemId) })
+        )
+      })
+    });
+
+    it('resumes the parent on its last pick after a child exits', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      ctl.app.run(menuApp('parent', () => ctl.app.run(menuApp('child'))));
+      await ctl.menu.invalidate();
+      ctl.simulateMenuItemClick('two');
+      await ctl.menu.invalidate();
+
+      // act
+      ctl.app.exit();
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('two');
+    });
+
+    it('restores the last pick when a new child with the same menu id opens', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      ctl.app.run(menuApp('parent'));
+      ctl.app.run(menuApp('child'));
+      await ctl.menu.invalidate();
+      ctl.simulateMenuItemClick('three');
+      ctl.app.exit();
+
+      // act
+      ctl.app.run(menuApp('child'));
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('three');
+    });
+
+    it("does not change a menu with focusBehaviour 'first'", async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      ctl.app.run(menuApp('parent'));
+      ctl.app.run(menuApp('child', () => {}, 'first'));
+      await ctl.menu.invalidate();
+      ctl.simulateMenuItemClick('three');
+      ctl.app.exit();
+
+      // act
+      ctl.app.run(menuApp('child', () => {}, 'first'));
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('one');
+    });
+
+    it('starts on the first item after a root exit', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      ctl.app.run(menuApp('root'));
+      await ctl.menu.invalidate();
+      ctl.simulateMenuItemClick('two');
+      ctl.app.exit();
+
+      // act
+      ctl.app.run(menuApp('root'));
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(ctl.app.getLastMenuActionId('root')).toBeUndefined();
+      expect(ctl.menu.focusedMenuItem?.id).toBe('one');
+    });
+  });
+
   describe('replacement and root exit', () => {
     test("replace: the new menu gets its own focus, though the old AppObject asked for a 'none' rebuild", async () => {
       // arrange

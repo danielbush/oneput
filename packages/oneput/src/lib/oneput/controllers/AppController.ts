@@ -33,7 +33,7 @@ type AnyAppObject = AppObject<any, any>;
 
 /** The state of one stack item. It stays while the item is suspended. */
 type AppObjectState = {
-  /** The last menu action id for each menu id. See `getLastMenuActionId`. */
+  /** The last menu action id for each menu id of the AppObjects directly above this item. */
   lastMenuActionIds: Record<string, string>;
   /** The layout of this stack item: declared, inherited, or set with `ctl.ui.setLayout`. */
   layout?: UILayout;
@@ -66,6 +66,11 @@ export class AppController {
   }
 
   private appParents: StackItem[] = [];
+  /**
+   * The base below the stack: it has no AppObject and keeps the last menu
+   * actions of root AppObjects. A root exit clears it.
+   */
+  private base: Pick<AppObjectState, 'lastMenuActionIds'> = { lastMenuActionIds: {} };
   /** The current AppObject's item: the last one pushed. */
   private top?: StackItem;
   private generation = 0;
@@ -395,19 +400,25 @@ export class AppController {
     return this.current?.menu?.();
   }
 
+  /** The record the current AppObject uses: its parent's, or the base's for a root. */
+  private get lastMenuActionIds() {
+    return (this.appParents[this.appParents.length - 1]?.state ?? this.base).lastMenuActionIds;
+  }
+
   private setLastMenuActionId(menuId: string, menuActionId: string) {
     if (!this.top) {
       return;
     }
-    this.top.state.lastMenuActionIds[menuId] = menuActionId;
+    this.lastMenuActionIds[menuId] = menuActionId;
   }
 
   /**
-   * The last menu action id for `menuId` in the current stack item. Each run
-   * or replace starts with none.
+   * The last menu action id for `menuId` in the current AppObject. The parent
+   * keeps it, thus a new AppObject in the same place (after Back, a replace or
+   * a new run) gets it too.
    */
   getLastMenuActionId(menuId: string) {
-    return this.top?.state.lastMenuActionIds[menuId];
+    return this.lastMenuActionIds[menuId];
   }
 
   // #endregion
@@ -824,6 +835,7 @@ export class AppController {
       return;
     }
     this.setCurrent(undefined, false);
+    this.base.lastMenuActionIds = {};
     this.runBefore();
     this.announce();
     this.onRootExit?.({ app: exiting, payload: result?.payload });

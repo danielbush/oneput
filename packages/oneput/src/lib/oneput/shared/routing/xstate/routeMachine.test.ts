@@ -9,6 +9,7 @@ import {
   type AppMap,
   type MachineSnapshot
 } from './routeMachine.js';
+import { stdMenuItem } from '../../ui/menuItems/stdMenuItem.js';
 
 // Each entry returns its own name instead of an AppObject, so the tests can
 // see which entry was found.
@@ -325,5 +326,45 @@ describe('routeMachine: fromChild with MakeApp', () => {
     expect(secondApp).not.toBe(firstApp);
     expect(first.sent).toEqual([]);
     expect(second.sent).toEqual([{ type: 'BACK' }]);
+  });
+});
+
+describe('routeMachine: last menu action', () => {
+  /** An AppObject with the menu `id`; each item calls `onPick`. */
+  const menuApp = (id: string, onPick: () => void = () => {}): AppObject => ({
+    menu: () => ({
+      id,
+      items: ['one', 'two', 'three'].map((itemId) => stdMenuItem({ id: itemId, action: onPick }))
+    })
+  });
+
+  it('restores the last pick in a parent state and in a fromChild child state', async () => {
+    // arrange
+    const ctl = Controller.createNull({ menuOpen: true });
+    const parent = stubActor({ value: 'home', children: {} });
+    const child = stubActor({ value: 'providers' });
+    routeMachine(ctl, parent, {
+      home: () => menuApp('home', () => parent.set({ value: 'setup', children: { flow: child } })),
+      setup: fromChild<StubActor>('flow', {
+        providers: (_snapshot, actor) =>
+          menuApp('providers', () => actor.set({ value: 'provider' })),
+        provider: () => menuApp('provider')
+      })
+    });
+    await ctl.menu.invalidate();
+    ctl.simulateMenuItemClick('two');
+    await ctl.menu.invalidate();
+    ctl.simulateMenuItemClick('three');
+
+    // act
+    child.set({ value: 'providers' });
+    await ctl.menu.invalidate();
+    const focusedInProviders = ctl.menu.focusedMenuItem?.id;
+    parent.set({ value: 'home', children: {} });
+    await ctl.menu.invalidate();
+
+    // assert
+    expect(focusedInProviders).toBe('three');
+    expect(ctl.menu.focusedMenuItem?.id).toBe('two');
   });
 });

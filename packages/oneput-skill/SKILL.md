@@ -504,6 +504,8 @@ ctl.menu.openMenu();
 ctl.menu.closeMenu();
 ```
 
+`'last-action,first'` (the default) focuses the last item picked in a menu with the same id, also in a new AppObject that opens from the same parent or comes back after a route change. Give distinct menu ids to the screens that one parent opens.
+
 ## Controller Sub-controllers
 
 ```typescript

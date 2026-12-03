@@ -24,15 +24,13 @@ export function infoMenuItem({
   icon: string;
   params?: Omit<StdMenuItemParams, 'id'>;
 }): MenuItem {
-  return {
-    ...stdMenuItem({
-      id,
-      classes: ['oneput__menu-item', 'oneput__info-menu-item'],
-      left: (b) => [b.icon(icon)],
-      textContent: msg,
-      bottom: detail === undefined ? undefined : { textContent: detail },
-      ...params
-    }),
+  return stdMenuItem({
+    id,
+    classes: ['oneput__menu-item', 'oneput__info-menu-item'],
+    left: (b) => [b.icon(icon)],
+    textContent: msg,
+    bottom: detail === undefined ? undefined : { textContent: detail },
+    ...params,
     ignored: true
-  };
+  });
 }

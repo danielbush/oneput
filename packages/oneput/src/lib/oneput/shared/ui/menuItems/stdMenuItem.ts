@@ -69,6 +69,10 @@ export type StdMenuItemParams<D extends Record<string, unknown> = Record<string,
    * true. See {@link MenuItem.canFilter}.
    */
   canFilter?: boolean;
+  /**
+   * true = menu focus and actions skip this row. See {@link MenuItem.ignored}.
+   */
+  ignored?: boolean;
   classes?: Array<string | false | undefined>;
   style?: Partial<CSSStyleDeclaration>;
   htmlContent?: MaybePull<SafeHtml | null>;

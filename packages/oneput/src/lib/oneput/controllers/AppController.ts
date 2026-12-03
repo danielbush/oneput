@@ -136,8 +136,9 @@ export class AppController {
    * The full layout params of the current AppObject. Undefined when no
    * AppObject is current.
    *
-   * Each AppObject on the stack owns its params. Thus a child's changes do not
-   * touch its parent's params, and the parent resumes with its own params.
+   * Each item on the stack owns its params, also when two items have the same
+   * AppObject. Thus a child's changes do not touch its parent's params, and
+   * the parent resumes with its own params.
    */
   get layoutParams(): AppLayoutParams | undefined {
     return this.top?.state.layoutParams;
@@ -914,6 +915,10 @@ export class AppController {
   /**
    * True when `app` is the running AppObject. A host that started an app can
    * use this before it exits it.
+   *
+   * It compares the AppObject object itself, not the stack item. Thus it is
+   * also true when the same object is current in a different item (for
+   * example, after the object is run again).
    */
   isCurrent(app: AnyAppObject): boolean {
     return this.current === app;

@@ -1076,6 +1076,10 @@
     color: var(--oneput-text-muted);
   }
 
+  .oneput__error-menu-item .oneput__std-menu-item-right {
+    position: relative;
+  }
+
   .oneput__error-menu-item .oneput__std-menu-item-top {
     color: var(--oneput-error-text-color);
   }
@@ -1089,17 +1093,29 @@
     overflow: auto;
   }
 
+  /* Overlays the row centered beside the copy icon so showing it never causes reflow. */
   .oneput__error-menu-item-copy-status {
-    flex: 0 0 auto;
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    transform: translateY(-50%);
+    margin-right: 0.35rem;
+    z-index: 1;
+    pointer-events: none;
+    white-space: nowrap;
+    padding: 0.15em 0.5em;
+    border-radius: 4px;
     font-size: 0.85em;
-    color: var(--oneput-text-muted);
+    color: var(--theme-background, #fff);
+    background: var(--theme-foreground, #222);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   }
 
-  /* An empty status takes no space but stays in the accessibility tree. */
+  /* An empty status takes no visual space but stays in the accessibility tree. */
   .oneput__error-menu-item-copy-status:empty {
     width: 0;
-    margin: 0;
     padding: 0;
+    box-shadow: none;
     overflow: hidden;
   }
 

@@ -267,9 +267,9 @@ export type MenuItemsGenFnAsync = (input: string) => Promise<Array<MenuItemAny> 
  * - Comma separated values means: try the first value first, then fall back to the next, etc.
  * - "last-action" = Try to focus on the last executed action item for a given menu
  *   - menus are identified by an id in setMenu
- *   - the screen underneath (the parent, or the base for a root) remembers it
- *     by menu id, thus a new AppObject in the same place gets it; give
- *     distinct menu ids to the screens that one parent opens
+ *   - the parent screen (or the base, for a root) keeps it by menu id. Thus a
+ *     new screen from the same parent finds it; if the item is gone, focus
+ *     goes to the first item. Give distinct menu ids to the screens of one parent.
  */
 export type FocusBehaviour = 'last-action,first' | 'first' | 'last' | 'none';
 

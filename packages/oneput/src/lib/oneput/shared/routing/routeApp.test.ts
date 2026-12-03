@@ -388,10 +388,11 @@ describe('routeApp: last menu action', () => {
     const ctl = Controller.createNull({ menuOpen: true });
     const source = trackedSource('a');
     const appFor = (value: string): AppObject => ({
+      onBack: () => source.set('a'),
       menu: () => ({
         id: value,
         items: ['one', 'two', 'three'].map((id) =>
-          stdMenuItem({ id, action: () => source.set(value === 'a' ? 'b' : 'a') })
+          stdMenuItem({ id, action: () => source.set('b') })
         )
       })
     });
@@ -402,7 +403,7 @@ describe('routeApp: last menu action', () => {
     const focusedInB = ctl.menu.focusedMenuItem?.id;
 
     // act
-    ctl.simulateMenuItemClick('three');
+    ctl.app.goBack();
     await ctl.menu.invalidate();
 
     // assert

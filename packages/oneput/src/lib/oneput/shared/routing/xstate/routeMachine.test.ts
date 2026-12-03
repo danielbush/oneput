@@ -330,8 +330,9 @@ describe('routeMachine: fromChild with MakeApp', () => {
 });
 
 describe('routeMachine: last menu action', () => {
-  /** An AppObject with the menu `id`; each item calls `onPick`. */
-  const menuApp = (id: string, onPick: () => void = () => {}): AppObject => ({
+  /** An AppObject with the menu `id`; each item calls `onPick`, and Back calls `onBack`. */
+  const menuApp = (id: string, onPick: () => void, onBack?: () => void): AppObject => ({
+    onBack,
     menu: () => ({
       id,
       items: ['one', 'two', 'three'].map((itemId) => stdMenuItem({ id: itemId, action: onPick }))
@@ -347,8 +348,17 @@ describe('routeMachine: last menu action', () => {
       home: () => menuApp('home', () => parent.set({ value: 'setup', children: { flow: child } })),
       setup: fromChild<StubActor>('flow', {
         providers: (_snapshot, actor) =>
-          menuApp('providers', () => actor.set({ value: 'provider' })),
-        provider: () => menuApp('provider')
+          menuApp(
+            'providers',
+            () => actor.set({ value: 'provider' }),
+            () => parent.set({ value: 'home', children: {} })
+          ),
+        provider: (_snapshot, actor) =>
+          menuApp(
+            'provider',
+            () => {},
+            () => actor.set({ value: 'providers' })
+          )
       })
     });
     await ctl.menu.invalidate();
@@ -357,10 +367,10 @@ describe('routeMachine: last menu action', () => {
     ctl.simulateMenuItemClick('three');
 
     // act
-    child.set({ value: 'providers' });
+    ctl.app.goBack();
     await ctl.menu.invalidate();
     const focusedInProviders = ctl.menu.focusedMenuItem?.id;
-    parent.set({ value: 'home', children: {} });
+    ctl.app.goBack();
     await ctl.menu.invalidate();
 
     // assert

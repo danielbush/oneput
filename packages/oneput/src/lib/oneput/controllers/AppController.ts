@@ -31,13 +31,19 @@ export type AppChangeTracker = {
 
 type AnyAppObject = AppObject<any, any>;
 
+/** What an AppObject remembers about its menus. */
+type ScreenMemory = {
+  /** The last menu action id for each menu id. See `getLastMenuActionId`. */
+  lastMenuActionIds: Record<string, string>;
+};
+
 /**
- * What one entry on the app stack owns. `layout` and `layoutParams` are set
+ * What one item on the app stack owns. `layout` and `layoutParams` are set
  * when the AppObject starts (run / replace) and stay while it is suspended,
  * thus the AppObject resumes with its own layout and params.
  */
 type AppObjectState = {
-  lastMenuActionIds: Record<string, string>;
+  memory: ScreenMemory;
   /**
    * The layout of this AppObject: declared, inherited, or set later with
    * `ctl.ui.setLayout`.
@@ -46,6 +52,17 @@ type AppObjectState = {
   /** The full layout params of this AppObject. See {@link layoutParams}. */
   layoutParams?: AppLayoutParams;
 };
+
+/**
+ * One item on the app stack: an AppObject and its state. Each run or replace
+ * makes a new item, thus an AppObject that is on the stack two times has two
+ * states.
+ */
+type StackItem = { app: AnyAppObject; state: AppObjectState };
+
+function newItem(app: AnyAppObject): StackItem {
+  return { app, state: { memory: { lastMenuActionIds: {} } } };
+}
 
 /**
  * Manages AppObject's . One AppObject controls Oneput at a time.
@@ -64,9 +81,9 @@ export class AppController {
     this.ctl.appEvents.onAny(this.routeAppEvent);
   }
 
-  private appParents: AnyAppObject[] = [];
-  private appStates = new WeakMap<AnyAppObject, AppObjectState>();
-  private current?: AnyAppObject;
+  private appParents: StackItem[] = [];
+  /** The item of the current AppObject: the top of the stack. */
+  private top?: StackItem;
   private generation = 0;
   /** The current AppObject of the last `app-change`. See {@link announce}. */
   private announced?: AnyAppObject;
@@ -95,13 +112,8 @@ export class AppController {
   private clearInputAfterAction = true;
   private clearInputAfterBack = true;
 
-  private getAppState(app: AnyAppObject) {
-    let state = this.appStates.get(app);
-    if (!state) {
-      state = { lastMenuActionIds: {} };
-      this.appStates.set(app, state);
-    }
-    return state;
+  private get current() {
+    return this.top?.app;
   }
 
   /**
@@ -133,7 +145,7 @@ export class AppController {
    * touch its parent's params, and the parent resumes with its own params.
    */
   get layoutParams(): AppLayoutParams | undefined {
-    return this.current ? this.getAppState(this.current).layoutParams : undefined;
+    return this.top?.state.layoutParams;
   }
 
   /**
@@ -142,10 +154,10 @@ export class AppController {
    * also rebuild the layout UI.
    */
   _setLayoutParams(params: AppLayoutParams) {
-    if (!this.current) {
+    if (!this.top) {
       throw new Error('Layout params belong to an AppObject: no AppObject is current.');
     }
-    this.getAppState(this.current).layoutParams = params;
+    this.top.state.layoutParams = params;
   }
 
   /**
@@ -154,8 +166,8 @@ export class AppController {
    * own it; the next root inherits the layout that `ctl.ui` shows.
    */
   _setLayout(layout: UILayout) {
-    if (this.current) {
-      this.getAppState(this.current).layout = layout;
+    if (this.top) {
+      this.top.state.layout = layout;
     }
   }
 
@@ -403,10 +415,10 @@ export class AppController {
   }
 
   private setLastMenuActionId(menuId: string, menuActionId: string) {
-    if (!this.current) {
+    if (!this.top) {
       return;
     }
-    this.getAppState(this.current).lastMenuActionIds[menuId] = menuActionId;
+    this.top.state.memory.lastMenuActionIds[menuId] = menuActionId;
   }
 
   /**
@@ -418,10 +430,7 @@ export class AppController {
    * separately for each menu id.
    */
   getLastMenuActionId(menuId: string) {
-    if (!this.current) {
-      return undefined;
-    }
-    return this.getAppState(this.current).lastMenuActionIds[menuId];
+    return this.top?.state.memory.lastMenuActionIds[menuId];
   }
 
   // #endregion
@@ -433,18 +442,22 @@ export class AppController {
     return this.generation;
   }
 
-  private setCurrent(app: AnyAppObject | undefined, fromParent = true) {
-    const previous = this.current;
-    this.current = app;
+  /**
+   * Make `item` the top of the stack. `fromParent` is true for a new item (run
+   * / replace), and false for a parent that resumes or for a root exit.
+   */
+  private setCurrent(item: StackItem | undefined, fromParent = true) {
+    const previous = this.top;
+    this.top = item;
     this.generation += 1;
     // If layout or params are not declared, use the previous AppObject's
     // (INHERIT_LAYOUT). With no previous AppObject (the first root, or a root
     // started after a root exit), inherit the active layout and no params.
-    if (app && fromParent) {
-      const inherited = previous ? this.getAppState(previous) : undefined;
+    if (item && fromParent) {
+      const inherited = previous?.state;
       Object.assign(
-        this.getAppState(app),
-        this.resolveLayout(app, {
+        item.state,
+        this.resolveLayout(item.app, {
           layout: inherited ? inherited.layout : this.ctl.ui.getLayout(),
           layoutParams: inherited?.layoutParams ?? {}
         })
@@ -552,10 +565,10 @@ export class AppController {
     }
     this.installInputScope();
     // Keep this last: a `set-layout-ui` listener can start another transition.
-    if (this.current) {
+    if (this.top) {
       // Show this AppObject's own layout and params. A child's params are
       // its own, thus they do not stay when this AppObject resumes.
-      const { layout } = this.getAppState(this.current);
+      const { layout } = this.top.state;
       if (layout) {
         this.ctl.ui.setLayout(layout);
         this.ctl.ui.invalidate();
@@ -597,10 +610,10 @@ export class AppController {
   ) {
     this.pendingPop = undefined;
     this.runBeforeSuspend();
-    if (this.current) {
-      this.appParents.push(this.current);
+    if (this.top) {
+      this.appParents.push(this.top);
     }
-    this.setCurrent(appObject);
+    this.setCurrent(newItem(appObject));
     this.enter(appObject, () => appObject.onStart?.());
   }
 
@@ -616,7 +629,7 @@ export class AppController {
   ) {
     this.pendingPop = undefined;
     this.runBeforeExit();
-    this.setCurrent(appObject);
+    this.setCurrent(newItem(appObject));
     this.enter(appObject, () => appObject.onStart?.());
   }
 
@@ -827,13 +840,13 @@ export class AppController {
     if (toRoot) {
       // Suspended parents already released their watches and input scopes.
       while (this.appParents.length > 1) {
-        this.appParents.pop()?.onExit?.();
+        this.appParents.pop()?.app.onExit?.();
       }
     }
-    const appVal = this.appParents.pop();
-    if (appVal) {
-      this.setCurrent(appVal, false);
-      this.enter(appVal, () => appVal.onResume?.(result));
+    const parent = this.appParents.pop();
+    if (parent) {
+      this.setCurrent(parent, false);
+      this.enter(parent.app, () => parent.app.onResume?.(result));
       return;
     }
     this.setCurrent(undefined, false);
@@ -917,7 +930,7 @@ export class AppController {
 
   /** True when `app` is current or suspended below a child in the stack. */
   contains(app: AnyAppObject): boolean {
-    return this.isCurrent(app) || this.appParents.includes(app);
+    return this.isCurrent(app) || this.appParents.some((item) => item.app === app);
   }
 
   /**

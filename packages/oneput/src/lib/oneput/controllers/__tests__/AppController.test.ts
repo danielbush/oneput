@@ -1265,6 +1265,33 @@ describe('AppController', () => {
     });
   });
 
+  describe('stack items', () => {
+    it('gives each item of the same AppObject its own last menu action', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const app: AppObject = {
+        menu: () => ({
+          id: 'main',
+          items: ['one', 'two'].map((id) => stdMenuItem({ id, action: () => {} }))
+        })
+      };
+      ctl.app.run(app);
+      await ctl.menu.invalidate();
+      ctl.simulateMenuItemClick('two');
+
+      // act
+      ctl.app.run(app);
+      await ctl.menu.invalidate();
+      const focusedInSecondItem = ctl.menu.focusedMenuItem?.id;
+      ctl.app.exit();
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(focusedInSecondItem).toBe('one');
+      expect(ctl.menu.focusedMenuItem?.id).toBe('two');
+    });
+  });
+
   describe('replacement and root exit', () => {
     test("replace: the new menu gets its own focus, though the old AppObject asked for a 'none' rebuild", async () => {
       // arrange

@@ -425,9 +425,10 @@ export class AppController {
    * Returns the last menu action fired for the given menu id in the current
    * AppObject.
    *
-   * Menu ids and actions are scoped by AppObject. A single AppObject may render
-   * multiple menus during its lifetime, so we track the last action id
-   * separately for each menu id.
+   * Menu ids and actions are scoped by stack item: a parent that resumes keeps
+   * its record, and each run or replace starts with an empty record. A single
+   * AppObject may render multiple menus during its lifetime, so we track the
+   * last action id separately for each menu id.
    */
   getLastMenuActionId(menuId: string) {
     return this.top?.state.memory.lastMenuActionIds[menuId];

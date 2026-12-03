@@ -599,7 +599,7 @@ export class AppController {
       this.appParents.push(this.top);
     }
     this.setCurrent(newItem(appObject));
-    this.enter(appObject, () => appObject.onStart?.());
+    this.enter(() => appObject.onStart?.());
   }
 
   /**
@@ -615,7 +615,7 @@ export class AppController {
     this.pendingPop = undefined;
     this.runBeforeExit();
     this.setCurrent(newItem(appObject));
-    this.enter(appObject, () => appObject.onStart?.());
+    this.enter(() => appObject.onStart?.());
   }
 
   /**
@@ -640,23 +640,21 @@ export class AppController {
    * Prepare the current AppObject, run its start hook (onStart / onResume),
    * then finish it with runAfter.
    *
-   * A `set-layout-ui` listener or the hook may start another transition (run,
-   * replace, exit). That transition has already prepared, finished and
-   * announced the AppObject it made current. Thus run the hook only when the
-   * activation did not change, and finish and announce only when `app` is
-   * still current.
+   * If a `set-layout-ui` listener or the hook starts another activation, that
+   * activation finishes itself, thus this one stops.
    */
-  private enter(app: AnyAppObject, hook: () => void) {
+  private enter(hook: () => void) {
     const generation = this.generation;
     this.runBefore();
     if (this.generation !== generation) {
       return;
     }
     hook();
-    if (this.current === app) {
-      this.runAfter();
-      this.announce();
+    if (this.generation !== generation) {
+      return;
     }
+    this.runAfter();
+    this.announce();
   }
 
   /**
@@ -831,7 +829,7 @@ export class AppController {
     const parent = this.appParents.pop();
     if (parent) {
       this.setCurrent(parent, false);
-      this.enter(parent.app, () => parent.app.onResume?.(result));
+      this.enter(() => parent.app.onResume?.(result));
       return;
     }
     this.setCurrent(undefined, false);

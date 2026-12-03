@@ -31,19 +31,14 @@ export type AppChangeTracker = {
 
 type AnyAppObject = AppObject<any, any>;
 
-/** What an AppObject remembers about its menus. */
-type ScreenMemory = {
-  /** The last menu action id for each menu id. See `getLastMenuActionId`. */
-  lastMenuActionIds: Record<string, string>;
-};
-
 /**
  * What one item on the app stack owns. `layout` and `layoutParams` are set
  * when the AppObject starts (run / replace) and stay while it is suspended,
  * thus the AppObject resumes with its own layout and params.
  */
 type AppObjectState = {
-  memory: ScreenMemory;
+  /** The last menu action id for each menu id. See `getLastMenuActionId`. */
+  lastMenuActionIds: Record<string, string>;
   /**
    * The layout of this AppObject: declared, inherited, or set later with
    * `ctl.ui.setLayout`.
@@ -61,7 +56,7 @@ type AppObjectState = {
 type StackItem = { app: AnyAppObject; state: AppObjectState };
 
 function newItem(app: AnyAppObject): StackItem {
-  return { app, state: { memory: { lastMenuActionIds: {} } } };
+  return { app, state: { lastMenuActionIds: {} } };
 }
 
 /**
@@ -418,7 +413,7 @@ export class AppController {
     if (!this.top) {
       return;
     }
-    this.top.state.memory.lastMenuActionIds[menuId] = menuActionId;
+    this.top.state.lastMenuActionIds[menuId] = menuActionId;
   }
 
   /**
@@ -431,7 +426,7 @@ export class AppController {
    * last action id separately for each menu id.
    */
   getLastMenuActionId(menuId: string) {
-    return this.top?.state.memory.lastMenuActionIds[menuId];
+    return this.top?.state.lastMenuActionIds[menuId];
   }
 
   // #endregion

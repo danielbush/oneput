@@ -577,8 +577,9 @@ layout = {
 ```
 
 If the AppObject does not provide `layout.layout`, it inherits the active parent
-layout. Each AppObject owns its layout params: the declared `params`, or a copy
-of the parent's current params if it declares none. When a child exits, the
+layout. Each `run` or `replace` gives the AppObject its own layout params, also
+when the same AppObject was used before: the declared `params`, or a copy of
+the parent's current params if it declares none. When a child exits, the
 parent shows its own params again.
 
 Use `ctl.ui.update` for layout changes during the life of the AppObject. Its

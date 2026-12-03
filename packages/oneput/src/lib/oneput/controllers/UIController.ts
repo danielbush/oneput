@@ -83,9 +83,10 @@ export class UIController {
   /**
    * Change UI flags and patch the layout params of the current AppObject.
    *
-   * Each AppObject on the app stack owns its layout params (see
-   * `AppController.layoutParams`). Thus a child's patch does not change its
-   * parent's params, and the parent resumes with its own params.
+   * Each item on the app stack owns its layout params, also when two items
+   * have the same AppObject (see `AppController.layoutParams`). Thus a child's
+   * patch does not change its parent's params, and the parent resumes with its
+   * own params.
    *
    * Should perform similar reset to beforeRun logic in AppController.
    */

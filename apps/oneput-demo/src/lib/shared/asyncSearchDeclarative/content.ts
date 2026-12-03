@@ -4,7 +4,8 @@ import { slot } from '@oneput/oneput/shared/declarative/model/Slot.js';
 import { Signal } from '@oneput/signals';
 import type { Online } from '../../common/online.js';
 import { signalSource } from '@oneput/oneput/shared/declarative/signalSource.js';
-import { infoRow, standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
+import { infoRow } from '@oneput/oneput/shared/declarative/infoRow.js';
+import { standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
 import type { SearchFailure, SearchItem } from '../../service/SearchService.js';
 
 export type SearchContext = {

@@ -13,7 +13,8 @@ import type {
 } from '@oneput/oneput/shared/declarative/model/ViewSnapshot.js';
 import type { ViewSources } from '@oneput/oneput/shared/declarative/model/ViewSources.js';
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
-import { infoRow, standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
+import { infoRow } from '@oneput/oneput/shared/declarative/infoRow.js';
+import { standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
 import { fromChild, type StateValue } from '@oneput/oneput/shared/routing/xstate/routeMachine.js';
 import type { ActorLogic, ActorRef, Snapshot as ActorSnapshot } from 'xstate';
 import { viewLayouts } from './layout.js';

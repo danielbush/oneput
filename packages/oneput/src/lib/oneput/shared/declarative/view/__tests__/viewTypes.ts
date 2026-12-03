@@ -6,7 +6,8 @@ import { slot } from '../../model/Slot.js';
 import { rowBuilder, type RowParams } from '../../model/RowBuilder.js';
 import { viewLayout, type LayoutSlots } from '../../model/ViewLayout.js';
 import type { ViewDef } from '../../model/ViewDef.js';
-import { infoRow, standardRow } from '../../standardRow.js';
+import { infoRow } from '../../infoRow.js';
+import { standardRow } from '../../standardRow.js';
 
 export declare function component<Params extends AppLayoutParams>(
   ctl: Controller,

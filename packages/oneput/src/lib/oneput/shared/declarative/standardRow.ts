@@ -3,9 +3,6 @@ import { stdMenuItem } from '../ui/menuItems/stdMenuItem.js';
 import { rowBuilder } from './model/RowBuilder.js';
 import { slot } from './model/Slot.js';
 
-// Re-exported for external callers (eg @2br) that import infoRow from here.
-export { infoRow } from './infoRow.js';
-
 /**
  * The row builder that shows a Oneput standard menu item. Register it under a
  * name, often `default`, so that rows with no `build` name use it:

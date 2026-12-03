@@ -1,4 +1,5 @@
-import { infoRow, standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
+import { infoRow } from '@oneput/oneput/shared/declarative/infoRow.js';
+import { standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
 import type { ModelInfo } from '../../../service/ModelService.js';
 
 export type ModelsContext = {

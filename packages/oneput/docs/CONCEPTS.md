@@ -997,7 +997,6 @@ routeApp(
 
 ### ROUTED_MODE behaviour
 
-- A route change makes a new AppObject, but the `'last-action,first'` focus still works: the parent on the stack (or the base, for a root) keeps the last action for each menu id. Thus after BACK to a route, its menu focuses the item that the user came from, if that item is still there. The record goes when its parent leaves the stack; a root exit clears the base.
 - A child that is done (in a final state) keeps the AppObject that is shown until the parent's `onDone` moves it on; a child that is not there yet is not routed either. `resolveRoute` returns undefined for both.
 
 Oneput has no `send`. The code that sets up ROUTED_MODE decides its own send mechanism (for example `actor.send` for XState), and injects it into each routed AppObject when it makes it. The injection happens in `appFor` (here, in the `apps` map). `routeApp` only calls `appFor` and never sees `send`, so it works with any send mechanism. This has three results:

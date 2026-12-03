@@ -1272,7 +1272,7 @@ describe('AppController', () => {
       const app: AppObject = {
         menu: () => ({
           id: 'main',
-          items: ['one', 'two'].map((id) => stdMenuItem({ id, action: () => {} }))
+          items: ['one', 'two', 'three'].map((id) => stdMenuItem({ id, action: () => {} }))
         })
       };
       ctl.app.run(app);
@@ -1282,13 +1282,40 @@ describe('AppController', () => {
       // act
       ctl.app.run(app);
       await ctl.menu.invalidate();
-      const focusedInSecondItem = ctl.menu.focusedMenuItem?.id;
+      const focusedOnStart = ctl.menu.focusedMenuItem?.id;
+      ctl.simulateMenuItemClick('three');
+      await ctl.menu.invalidate();
+      const focusedAfterAction = ctl.menu.focusedMenuItem?.id;
       ctl.app.exit();
       await ctl.menu.invalidate();
 
       // assert
-      expect(focusedInSecondItem).toBe('one');
+      expect(focusedOnStart).toBe('one');
+      expect(focusedAfterAction).toBe('three');
       expect(ctl.menu.focusedMenuItem?.id).toBe('two');
+    });
+
+    it('starts the same AppObject with no last menu action after a root exit', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const app: AppObject = {
+        menu: () => ({
+          id: 'main',
+          items: ['one', 'two'].map((id) => stdMenuItem({ id, action: () => {} }))
+        })
+      };
+      ctl.app.run(app);
+      await ctl.menu.invalidate();
+      ctl.simulateMenuItemClick('two');
+      ctl.app.exit();
+
+      // act
+      ctl.app.run(app);
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(ctl.app.getLastMenuActionId('main')).toBeUndefined();
+      expect(ctl.menu.focusedMenuItem?.id).toBe('one');
     });
   });
 

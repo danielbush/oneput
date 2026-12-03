@@ -1385,20 +1385,45 @@ describe('AppController', () => {
       expect(ctl.menu.focusedMenuItem?.id).toBe('one');
     });
 
-    it('starts on the first item after a root exit', async () => {
+    it('drops the records of the items that exitToRoot removes', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });
       ctl.app.run(menuApp('root'));
+      ctl.app.run(menuApp('child'));
+      await ctl.menu.invalidate();
+      ctl.simulateMenuItemClick('three');
+      ctl.app.run(menuApp('grandchild'));
       await ctl.menu.invalidate();
       ctl.simulateMenuItemClick('two');
-      ctl.app.exit();
 
       // act
-      ctl.app.run(menuApp('root'));
+      ctl.app.exitToRoot();
+      ctl.app.run(menuApp('child'));
+      await ctl.menu.invalidate();
+      const focusedInChild = ctl.menu.focusedMenuItem?.id;
+      ctl.app.run(menuApp('grandchild'));
       await ctl.menu.invalidate();
 
       // assert
-      expect(ctl.app.getLastMenuActionId('root')).toBeUndefined();
+      expect(focusedInChild).toBe('three');
+      expect(ctl.menu.focusedMenuItem?.id).toBe('one');
+    });
+
+    it('starts on the first item when routing restarts from onRootExit', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const route = () => routeApp(ctl, cell('home'), () => menuApp('home'));
+      ctl.app.setOnRootExit(() => route());
+      route();
+      await ctl.menu.invalidate();
+      ctl.simulateMenuItemClick('two');
+
+      // act
+      ctl.app.exit();
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(ctl.app.getLastMenuActionId('home')).toBeUndefined();
       expect(ctl.menu.focusedMenuItem?.id).toBe('one');
     });
   });

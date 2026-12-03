@@ -62,31 +62,29 @@ export function errorMenuItem({
     );
   };
 
-  return {
-    ...stdMenuItem({
-      id,
-      classes: ['oneput__menu-item', 'oneput__error-menu-item'],
-      left: (b) => [b.icon(icon)],
-      textContent: msg,
-      right: (b) => [
-        b.fchild({
-          id: `${id}-copy-status`,
-          classes: ['oneput__error-menu-item-copy-status'],
-          attr: { role: 'status' },
-          textContent: statusText
-        }),
-        b.iconButton(copyIcon, {
-          id: `${id}-copy`,
-          title: 'Copy error',
-          attr: { 'aria-label': 'Copy error' },
-          onClick: copy
-        })
-      ],
-      bottom:
-        detail === undefined
-          ? undefined
-          : { textContent: detail, attr: { tabindex: '0', 'aria-label': 'Error details' } }
-    }),
+  return stdMenuItem({
+    id,
+    classes: ['oneput__menu-item', 'oneput__error-menu-item'],
+    left: (b) => [b.icon(icon)],
+    textContent: msg,
+    right: (b) => [
+      b.fchild({
+        id: `${id}-copy-status`,
+        classes: ['oneput__error-menu-item-copy-status'],
+        attr: { role: 'status' },
+        textContent: statusText
+      }),
+      b.iconButton(copyIcon, {
+        id: `${id}-copy`,
+        title: 'Copy error',
+        attr: { 'aria-label': 'Copy error' },
+        onClick: copy
+      })
+    ],
+    bottom:
+      detail === undefined
+        ? undefined
+        : { textContent: detail, attr: { tabindex: '0', 'aria-label': 'Error details' } },
     ignored: true
-  };
+  });
 }

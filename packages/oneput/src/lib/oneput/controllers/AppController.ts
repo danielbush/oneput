@@ -31,28 +31,17 @@ export type AppChangeTracker = {
 
 type AnyAppObject = AppObject<any, any>;
 
-/**
- * What one item on the app stack owns. `layout` and `layoutParams` are set
- * when the AppObject starts (run / replace) and stay while it is suspended,
- * thus the AppObject resumes with its own layout and params.
- */
+/** The state of one stack item. It stays while the item is suspended. */
 type AppObjectState = {
   /** The last menu action id for each menu id. See `getLastMenuActionId`. */
   lastMenuActionIds: Record<string, string>;
-  /**
-   * The layout of this AppObject: declared, inherited, or set later with
-   * `ctl.ui.setLayout`.
-   */
+  /** The layout of this stack item: declared, inherited, or set with `ctl.ui.setLayout`. */
   layout?: UILayout;
-  /** The full layout params of this AppObject. See {@link layoutParams}. */
+  /** The full layout params of this stack item. */
   layoutParams?: AppLayoutParams;
 };
 
-/**
- * One item on the app stack: an AppObject and its state. Each run or replace
- * makes a new item, thus an AppObject that is on the stack two times has two
- * states.
- */
+/** An AppObject on the stack, with its state. Each run or replace makes a new item. */
 type StackItem = { app: AnyAppObject; state: AppObjectState };
 
 function newItem(app: AnyAppObject): StackItem {
@@ -77,7 +66,7 @@ export class AppController {
   }
 
   private appParents: StackItem[] = [];
-  /** The item of the current AppObject: the top of the stack. */
+  /** The top of the stack. */
   private top?: StackItem;
   private generation = 0;
   /** The current AppObject of the last `app-change`. See {@link announce}. */
@@ -133,12 +122,8 @@ export class AppController {
   }
 
   /**
-   * The full layout params of the current AppObject. Undefined when no
-   * AppObject is current.
-   *
-   * Each item on the stack owns its params, also when two items have the same
-   * AppObject. Thus a child's changes do not touch its parent's params, and
-   * the parent resumes with its own params.
+   * The full layout params of the current stack item, or undefined. A parent
+   * resumes with its own params.
    */
   get layoutParams(): AppLayoutParams | undefined {
     return this.top?.state.layoutParams;
@@ -418,13 +403,8 @@ export class AppController {
   }
 
   /**
-   * Returns the last menu action fired for the given menu id in the current
-   * AppObject.
-   *
-   * Menu ids and actions are scoped by stack item: a parent that resumes keeps
-   * its record, and each run or replace starts with an empty record. A single
-   * AppObject may render multiple menus during its lifetime, so we track the
-   * last action id separately for each menu id.
+   * The last menu action id for `menuId` in the current stack item. Each run
+   * or replace starts with none.
    */
   getLastMenuActionId(menuId: string) {
     return this.top?.state.lastMenuActionIds[menuId];
@@ -439,10 +419,7 @@ export class AppController {
     return this.generation;
   }
 
-  /**
-   * Make `item` the top of the stack. `fromParent` is true for a new item (run
-   * / replace), and false for a parent that resumes or for a root exit.
-   */
+  /** Make `item` the top. `fromParent` is true for a new item from run or replace. */
   private setCurrent(item: StackItem | undefined, fromParent = true) {
     const previous = this.top;
     this.top = item;
@@ -914,11 +891,7 @@ export class AppController {
 
   /**
    * True when `app` is the running AppObject. A host that started an app can
-   * use this before it exits it.
-   *
-   * It compares the AppObject object itself, not the stack item. Thus it is
-   * also true when the same object is current in a different item (for
-   * example, after the object is run again).
+   * use this before it exits it. It compares the object, not the stack item.
    */
   isCurrent(app: AnyAppObject): boolean {
     return this.current === app;

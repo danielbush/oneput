@@ -417,7 +417,7 @@ export class AppController {
    * keeps it, thus a new AppObject in the same place (after Back, a replace or
    * a new run) gets it too.
    */
-  getLastMenuActionId(menuId: string) {
+  getLastMenuActionId(menuId: string): string | undefined {
     return this.lastMenuActionIds[menuId];
   }
 

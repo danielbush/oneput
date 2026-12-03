@@ -3,6 +3,7 @@ import { Controller } from '../../controllers/controller.js';
 import { cell } from '../../lib/pull.js';
 import type { AppObject } from '../../types.js';
 import { routeApp } from './routeApp.js';
+import { stdMenuItem } from '../ui/menuItems/stdMenuItem.js';
 import type { AppChange, RootAppExit } from '../../controllers/AppController.js';
 
 /** A cell with visible subscription ownership and immediate notifications. */
@@ -378,5 +379,34 @@ describe('routeApp', () => {
     // assert
     expect(route).toThrow('start failed');
     expect(source.active.size).toBe(0);
+  });
+});
+
+describe('routeApp: last menu action', () => {
+  it('restores the last pick when a route shows again with a new AppObject', async () => {
+    // arrange
+    const ctl = Controller.createNull({ menuOpen: true });
+    const source = trackedSource('a');
+    const appFor = (value: string): AppObject => ({
+      menu: () => ({
+        id: value,
+        items: ['one', 'two', 'three'].map((id) =>
+          stdMenuItem({ id, action: () => source.set(value === 'a' ? 'b' : 'a') })
+        )
+      })
+    });
+    routeApp(ctl, source, appFor);
+    await ctl.menu.invalidate();
+    ctl.simulateMenuItemClick('two');
+    await ctl.menu.invalidate();
+    const focusedInB = ctl.menu.focusedMenuItem?.id;
+
+    // act
+    ctl.simulateMenuItemClick('three');
+    await ctl.menu.invalidate();
+
+    // assert
+    expect(focusedInB).toBe('one');
+    expect(ctl.menu.focusedMenuItem?.id).toBe('two');
   });
 });

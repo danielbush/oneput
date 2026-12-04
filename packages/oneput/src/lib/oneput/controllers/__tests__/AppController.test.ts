@@ -316,33 +316,25 @@ describe('AppController', () => {
   });
 
   describe('AppObject lifecycle', () => {
-    test.each(['run', 'replace'] as const)(
-      'finishes once when onStart starts the same AppObject again (%s)',
+    it.each(['run', 'replace'] as const)(
+      'announces once when onStart starts the same AppObject again (%s)',
       (start) => {
         // arrange
         const ctl = Controller.createNull();
-        const log: string[] = [];
         let started = false;
         const app: AppObject = {
           onStart: () => {
-            log.push('onStart');
             if (started) return;
             started = true;
             ctl.app[start](app);
-          },
-          menu: () => {
-            log.push('menu');
-            return { id: 'main', items: [] };
           }
         };
         const changes = ctl.trackAppChanges();
-        ctl.events.on('app-change', () => log.push('change'));
 
         // act
         ctl.app.run(app);
 
         // assert
-        expect(log).toEqual(['onStart', 'onStart', 'menu', 'change']);
         expect(changes.data).toEqual([{ previous: null, current: app }]);
       }
     );

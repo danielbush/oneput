@@ -652,7 +652,7 @@ export class AppController {
   private enter(hook: () => void) {
     if (this.enterDepth >= MAX_ENTER_DEPTH) {
       throw new Error(
-        `AppObject transitions nested ${MAX_ENTER_DEPTH} deep: a hook probably starts its own AppObject every time.`
+        `AppObject transitions nested ${MAX_ENTER_DEPTH} deep: a hook or listener probably starts a transition every time.`
       );
     }
     this.enterDepth += 1;

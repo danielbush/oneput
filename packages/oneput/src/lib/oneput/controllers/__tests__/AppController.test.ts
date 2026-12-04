@@ -325,7 +325,7 @@ describe('AppController', () => {
 
         // act & assert
         expect(() => ctl.app.run(app)).toThrow(
-          'AppObject transitions nested 100 deep: a hook probably starts its own AppObject every time.'
+          'AppObject transitions nested 100 deep: a hook or listener probably starts a transition every time.'
         );
       }
     );

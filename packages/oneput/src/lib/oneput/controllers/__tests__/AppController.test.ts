@@ -1357,14 +1357,22 @@ describe('AppController', () => {
       expect(ctl.input.getInputValue()).toBe('second');
     });
 
-    it('clears the input on a Back that the current item handles', async () => {
+    it('clears the input after a menu action whose child exits at once', async () => {
       // arrange
-      const ctl = Controller.createNull();
-      ctl.app.run({ onBack: () => {} });
-      await ctl.input.setInputValue('typed');
+      const ctl = Controller.createNull({ menuOpen: true });
+      const child: AppObject = { onStart: () => ctl.app.exit() };
+      const parent: AppObject = {
+        onResume: () => void ctl.input.setInputValue('resumed'),
+        menu: () => ({
+          id: 'main',
+          items: [stdMenuItem({ id: 'open', action: () => ctl.app.run(child) })]
+        })
+      };
+      ctl.app.run(parent);
+      await ctl.menu.invalidate();
 
       // act
-      ctl.app.goBack();
+      ctl.simulateMenuItemClick('open');
 
       // assert
       expect(ctl.input.getInputValue()).toBe('');

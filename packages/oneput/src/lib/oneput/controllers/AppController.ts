@@ -48,6 +48,9 @@ function newItem(app: AnyAppObject): StackItem {
   return { app, state: { lastMenuActionIds: {} } };
 }
 
+/** The most `enter` calls that can be in progress, so a runaway hook throws. */
+const MAX_ENTER_DEPTH = 100;
+
 /**
  * Manages AppObject's . One AppObject controls Oneput at a time.
  */
@@ -74,6 +77,8 @@ export class AppController {
   /** The current AppObject's item: the last one pushed. */
   private top?: StackItem;
   private generation = 0;
+  /** How many `enter` calls are in progress. See {@link MAX_ENTER_DEPTH}. */
+  private enterDepth = 0;
   /** The current AppObject of the last `app-change`. See {@link announce}. */
   private announced?: AnyAppObject;
   private onBack?: () => void;
@@ -641,20 +646,31 @@ export class AppController {
    * then finish it with runAfter.
    *
    * If a `set-layout-ui` listener or the hook starts another activation, that
-   * activation finishes itself, thus this one stops.
+   * activation finishes itself, thus this one stops. Throws when activations
+   * nest too deep.
    */
   private enter(hook: () => void) {
-    const generation = this.generation;
-    this.runBefore();
-    if (this.generation !== generation) {
-      return;
+    if (this.enterDepth >= MAX_ENTER_DEPTH) {
+      throw new Error(
+        `AppObject transitions nested ${MAX_ENTER_DEPTH} deep: a hook probably starts its own AppObject every time.`
+      );
     }
-    hook();
-    if (this.generation !== generation) {
-      return;
+    this.enterDepth += 1;
+    try {
+      const generation = this.generation;
+      this.runBefore();
+      if (this.generation !== generation) {
+        return;
+      }
+      hook();
+      if (this.generation !== generation) {
+        return;
+      }
+      this.runAfter();
+      this.announce();
+    } finally {
+      this.enterDepth -= 1;
     }
-    this.runAfter();
-    this.announce();
   }
 
   /**

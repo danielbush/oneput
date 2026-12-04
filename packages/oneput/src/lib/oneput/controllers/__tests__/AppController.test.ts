@@ -317,6 +317,50 @@ describe('AppController', () => {
 
   describe('AppObject lifecycle', () => {
     it.each(['run', 'replace'] as const)(
+      'throws when onStart starts its own AppObject every time (%s)',
+      (start) => {
+        // arrange
+        const ctl = Controller.createNull();
+        const app: AppObject = { onStart: () => ctl.app[start](app) };
+
+        // act & assert
+        expect(() => ctl.app.run(app)).toThrow(
+          'AppObject transitions nested 100 deep: a hook probably starts its own AppObject every time.'
+        );
+      }
+    );
+
+    it('can replace the runaway AppObject after the throw', () => {
+      // arrange
+      const ctl = Controller.createNull();
+      const app: AppObject = { onStart: () => ctl.app.replace(app) };
+      const next: AppObject = {};
+      expect(() => ctl.app.run(app)).toThrow();
+
+      // act
+      ctl.app.replace(next);
+
+      // assert
+      expect(ctl.app.isCurrent(next)).toBe(true);
+      expect(ctl.app.contains(app)).toBe(false);
+    });
+
+    it('does not throw when onStart runs a child that exits at once', () => {
+      // arrange
+      const ctl = Controller.createNull();
+      const changes = ctl.trackAppChanges();
+      const child: AppObject = { onStart: () => ctl.app.exit() };
+      const parent: AppObject = { onStart: () => ctl.app.run(child) };
+
+      // act
+      ctl.app.run(parent);
+
+      // assert
+      expect(ctl.app.isCurrent(parent)).toBe(true);
+      expect(changes.data).toEqual([{ previous: null, current: parent }]);
+    });
+
+    it.each(['run', 'replace'] as const)(
       'announces once when onStart starts the same AppObject again (%s)',
       (start) => {
         // arrange

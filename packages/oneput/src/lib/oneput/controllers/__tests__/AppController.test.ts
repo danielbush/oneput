@@ -1333,6 +1333,67 @@ describe('AppController', () => {
   });
 
   describe('stack items', () => {
+    it('keeps the input that a new item of the same AppObject sets during a menu action', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      let starts = 0;
+      const app: AppObject = {
+        onStart: () => {
+          starts += 1;
+          if (starts === 2) void ctl.input.setInputValue('second');
+        },
+        menu: () => ({
+          id: 'main',
+          items: [stdMenuItem({ id: 'again', action: () => ctl.app.run(app) })]
+        })
+      };
+      ctl.app.run(app);
+      await ctl.menu.invalidate();
+
+      // act
+      ctl.simulateMenuItemClick('again');
+
+      // assert
+      expect(ctl.input.getInputValue()).toBe('second');
+    });
+
+    it('clears the input after a menu action whose child exits at once', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const child: AppObject = { onStart: () => ctl.app.exit() };
+      const parent: AppObject = {
+        onResume: () => void ctl.input.setInputValue('resumed'),
+        menu: () => ({
+          id: 'main',
+          items: [stdMenuItem({ id: 'open', action: () => ctl.app.run(child) })]
+        })
+      };
+      ctl.app.run(parent);
+      await ctl.menu.invalidate();
+
+      // act
+      ctl.simulateMenuItemClick('open');
+
+      // assert
+      expect(ctl.input.getInputValue()).toBe('');
+    });
+
+    it('keeps the input that the parent item of the same AppObject sets on Back', () => {
+      // arrange
+      const ctl = Controller.createNull();
+      const app: AppObject = {
+        onResume: () => void ctl.input.setInputValue('parent')
+      };
+      ctl.app.run(app);
+      ctl.app.run(app);
+
+      // act
+      ctl.app.goBack();
+
+      // assert
+      expect(ctl.input.getInputValue()).toBe('parent');
+    });
+
     it('gives each item of the same AppObject its own last menu action', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });

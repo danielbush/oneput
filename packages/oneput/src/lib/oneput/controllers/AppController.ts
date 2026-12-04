@@ -379,7 +379,7 @@ export class AppController {
       return;
     }
 
-    const actionOwner = this.current;
+    const actionOwner = this.top;
     try {
       menuItem.action(this.ctl);
     } finally {
@@ -387,7 +387,7 @@ export class AppController {
       // Skip when a claim took ownership during the action (live-edit activate).
       if (
         this.clearInputAfterAction &&
-        this.current === actionOwner &&
+        this.top === actionOwner &&
         !this.ctl.input.hasActiveClaim
       ) {
         this.ctl.input.clearInput();
@@ -883,7 +883,7 @@ export class AppController {
     if (this.disableGoBack) {
       return;
     }
-    const backOwner = this.current;
+    const backOwner = this.top;
     if (this.onBack) {
       this.onBack();
       this.clearInputAfterBackIfCurrent(backOwner);
@@ -901,8 +901,8 @@ export class AppController {
     return;
   };
 
-  private clearInputAfterBackIfCurrent(backOwner?: AnyAppObject) {
-    if (this.clearInputAfterBack && this.current === backOwner) {
+  private clearInputAfterBackIfCurrent(backOwner?: StackItem) {
+    if (this.clearInputAfterBack && this.top === backOwner) {
       this.ctl.input.clearInput();
     }
   }

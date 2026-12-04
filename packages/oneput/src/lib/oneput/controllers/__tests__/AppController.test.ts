@@ -1333,6 +1333,59 @@ describe('AppController', () => {
   });
 
   describe('stack items', () => {
+    it('keeps the input that a new item of the same AppObject sets during a menu action', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      let starts = 0;
+      const app: AppObject = {
+        onStart: () => {
+          starts += 1;
+          if (starts === 2) void ctl.input.setInputValue('second');
+        },
+        menu: () => ({
+          id: 'main',
+          items: [stdMenuItem({ id: 'again', action: () => ctl.app.run(app) })]
+        })
+      };
+      ctl.app.run(app);
+      await ctl.menu.invalidate();
+
+      // act
+      ctl.simulateMenuItemClick('again');
+
+      // assert
+      expect(ctl.input.getInputValue()).toBe('second');
+    });
+
+    it('clears the input on a Back that the current item handles', async () => {
+      // arrange
+      const ctl = Controller.createNull();
+      ctl.app.run({ onBack: () => {} });
+      await ctl.input.setInputValue('typed');
+
+      // act
+      ctl.app.goBack();
+
+      // assert
+      expect(ctl.input.getInputValue()).toBe('');
+    });
+
+    it('keeps the input that the parent item of the same AppObject sets on Back', () => {
+      // arrange
+      const ctl = Controller.createNull();
+      const app: AppObject = {
+        onResume: () => void ctl.input.setInputValue('parent')
+      };
+      ctl.app.run(app);
+      ctl.app.run(app);
+
+      // act
+      ctl.app.goBack();
+
+      // assert
+      expect(ctl.input.getInputValue()).toBe('parent');
+    });
+
     it('gives each item of the same AppObject its own last menu action', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });

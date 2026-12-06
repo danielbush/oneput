@@ -711,21 +711,28 @@ export class AppController {
     }
     // A model can call back after its unsubscribe, for example from a queued
     // task. Such a stale call must not refresh a later activation.
+    const generation = this.generation;
     const watching: Watching = { app, unsubscribes: [] };
     watching.unsubscribes = app.watch().map((model) =>
       model.subscribe(() => {
         if (this.watching === watching) void this.scheduleRefresh(watching);
       })
     );
+    // A model that starts a transition while it subscribes made this watch stale.
+    if (this.generation !== generation) {
+      for (const unsubscribe of watching.unsubscribes) unsubscribe();
+      return;
+    }
     this.watching = watching;
     void this.scheduleRefresh(watching);
   }
 
   private stopWatch() {
-    for (const unsubscribe of this.watching?.unsubscribes ?? []) {
+    const watching = this.watching;
+    this.watching = undefined;
+    for (const unsubscribe of watching?.unsubscribes ?? []) {
       unsubscribe();
     }
-    this.watching = undefined;
   }
 
   /**

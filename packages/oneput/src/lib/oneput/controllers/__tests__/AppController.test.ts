@@ -1035,6 +1035,57 @@ describe('AppController', () => {
       expect(refreshes).toEqual(['refresh']);
     });
 
+    it('a transition while it subscribes - the old watch is released and not installed', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const next = leakyWatchedApp();
+      let notifyOld = () => {};
+      let released = false;
+      const oldRefreshes: string[] = [];
+      const old: AppObject = {
+        watch: () => [
+          {
+            subscribe: (onChange) => {
+              notifyOld = onChange;
+              ctl.app.replace(next.app);
+              return () => (released = true);
+            }
+          }
+        ],
+        onRefresh: () => oldRefreshes.push('refresh')
+      };
+
+      // act
+      ctl.app.run(old);
+      await ctl.menu.invalidate();
+      notifyOld();
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(released).toBe(true);
+      expect(oldRefreshes).toEqual([]);
+      expect(next.refreshes).toEqual(['refresh']);
+    });
+
+    it('a notify from inside an unsubscribe - no refresh', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const refreshes: string[] = [];
+      ctl.app.run({
+        watch: () => [{ subscribe: (onChange) => () => onChange() }],
+        onRefresh: () => refreshes.push('refresh')
+      });
+      await ctl.menu.invalidate();
+      refreshes.length = 0;
+
+      // act
+      ctl.app.replace({});
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(refreshes).toEqual([]);
+    });
+
     it('a stale notify after destroy - no refresh', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });

@@ -1018,6 +1018,23 @@ describe('AppController', () => {
       expect(refreshes).toEqual(expected);
     });
 
+    it('a stale notify while the new refresh is pending - one refresh', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const { app, listeners, refreshes } = leakyWatchedApp();
+      ctl.app.run(app);
+      await ctl.menu.invalidate();
+      refreshes.length = 0;
+
+      // act
+      ctl.app.replace(app);
+      listeners[0]();
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(refreshes).toEqual(['refresh']);
+    });
+
     it('a stale notify after destroy - no refresh', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });

@@ -37,7 +37,7 @@ How the code meets [NFR.md](./NFR.md): how it is structured, tested and document
   - test edge cases
 - For higher-level operations / orchestrations above the deep module line:
   - these tests require more arrangement and are harder to understand; keep test count small and focused
-  - use `describe`/`it` to describe the higher-level behavior under test
+  - use `it` only when the title reads as a sentence after "it"; otherwise `test` is fine
   - test for integration rather than every case: cover the key happy and unhappy paths
   - ask what the most important tests are before writing
 - For all tests:

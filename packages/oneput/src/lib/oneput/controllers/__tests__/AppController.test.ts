@@ -977,20 +977,31 @@ describe('AppController', () => {
     }
 
     it.each([
-      { name: 'replace with itself, old listener', listener: 0, expected: [] },
-      { name: 'replace with itself, current listener', listener: 1, expected: ['refresh'] },
-      { name: 'resume after a child of itself, child listener', listener: 1, expected: [] },
+      { name: 'replace with itself, old listener', start: 'replace', listener: 0, expected: [] },
+      {
+        name: 'replace with itself, current listener',
+        start: 'replace',
+        listener: 1,
+        expected: ['refresh']
+      },
+      {
+        name: 'resume after a child of itself, child listener',
+        start: 'resume',
+        listener: 1,
+        expected: []
+      },
       {
         name: 'resume after a child of itself, current listener',
+        start: 'resume',
         listener: 2,
         expected: ['refresh']
       }
-    ])('same app: $name', async ({ name, listener, expected }) => {
+    ])('same app: $name', async ({ start, listener, expected }) => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });
       const { app, listeners, refreshes } = leakyWatchedApp();
       ctl.app.run(app);
-      if (name.startsWith('replace')) {
+      if (start === 'replace') {
         ctl.app.replace(app);
       } else {
         ctl.app.run(app);

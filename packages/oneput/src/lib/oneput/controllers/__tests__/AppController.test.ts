@@ -976,27 +976,32 @@ describe('AppController', () => {
       return { app, listeners, refreshes };
     }
 
-    it.each([
-      { name: 'replace with itself, old listener', start: 'replace', listener: 0, expected: [] },
+    test.each([
       {
-        name: 'replace with itself, current listener',
+        name: 'replace with itself, old listener - no refresh',
+        start: 'replace',
+        listener: 0,
+        expected: []
+      },
+      {
+        name: 'replace with itself, current listener - refresh',
         start: 'replace',
         listener: 1,
         expected: ['refresh']
       },
       {
-        name: 'resume after a child of itself, child listener',
+        name: 'resume after a child of itself, child listener - no refresh',
         start: 'resume',
         listener: 1,
         expected: []
       },
       {
-        name: 'resume after a child of itself, current listener',
+        name: 'resume after a child of itself, current listener - refresh',
         start: 'resume',
         listener: 2,
         expected: ['refresh']
       }
-    ])('same app: $name', async ({ start, listener, expected }) => {
+    ])('same app, $name', async ({ start, listener, expected }) => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });
       const { app, listeners, refreshes } = leakyWatchedApp();
@@ -1018,7 +1023,7 @@ describe('AppController', () => {
       expect(refreshes).toEqual(expected);
     });
 
-    it('a stale notify while the new refresh is pending - one refresh', async () => {
+    it('refreshes once when a stale notify comes while the new refresh is pending', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });
       const { app, listeners, refreshes } = leakyWatchedApp();
@@ -1035,7 +1040,7 @@ describe('AppController', () => {
       expect(refreshes).toEqual(['refresh']);
     });
 
-    it('a transition while it subscribes - the old watch is released and not installed', async () => {
+    it('releases and drops the old watch when subscribe starts a transition', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });
       const next = leakyWatchedApp();
@@ -1067,7 +1072,7 @@ describe('AppController', () => {
       expect(next.refreshes).toEqual(['refresh']);
     });
 
-    it('a notify from inside an unsubscribe - no refresh', async () => {
+    it('ignores a notify from inside an unsubscribe', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });
       const refreshes: string[] = [];
@@ -1086,7 +1091,7 @@ describe('AppController', () => {
       expect(refreshes).toEqual([]);
     });
 
-    it('a stale notify after destroy - no refresh', async () => {
+    it('ignores a stale notify after destroy', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });
       const { app, listeners, refreshes } = leakyWatchedApp();

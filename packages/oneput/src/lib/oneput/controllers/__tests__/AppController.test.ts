@@ -957,6 +957,73 @@ describe('AppController', () => {
       expect(current.refreshes).toEqual(['current']);
     });
 
+    /** An app whose model keeps each listener after unsubscribe, as a queued task can. */
+    function leakyWatchedApp() {
+      const listeners: (() => void)[] = [];
+      const refreshes: string[] = [];
+      const app: AppObject = {
+        watch: () => [
+          {
+            subscribe: (onChange) => {
+              listeners.push(onChange);
+              return () => {};
+            }
+          }
+        ],
+        onRefresh: () => refreshes.push('refresh'),
+        onStart: () => {}
+      };
+      return { app, listeners, refreshes };
+    }
+
+    it.each([
+      { name: 'replace with itself, old listener', listener: 0, expected: [] },
+      { name: 'replace with itself, current listener', listener: 1, expected: ['refresh'] },
+      { name: 'resume after a child of itself, child listener', listener: 1, expected: [] },
+      {
+        name: 'resume after a child of itself, current listener',
+        listener: 2,
+        expected: ['refresh']
+      }
+    ])('same app: $name', async ({ name, listener, expected }) => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const { app, listeners, refreshes } = leakyWatchedApp();
+      ctl.app.run(app);
+      if (name.startsWith('replace')) {
+        ctl.app.replace(app);
+      } else {
+        ctl.app.run(app);
+        ctl.app.exit();
+      }
+      await ctl.menu.invalidate();
+      refreshes.length = 0;
+
+      // act
+      listeners[listener]();
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(refreshes).toEqual(expected);
+    });
+
+    it('a stale notify after destroy - no refresh', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      const { app, listeners, refreshes } = leakyWatchedApp();
+      ctl.app.run(app);
+      await ctl.menu.invalidate();
+      refreshes.length = 0;
+      ctl.app.destroy();
+
+      // act
+      listeners[0]();
+      await ctl.menu.invalidate();
+
+      // assert
+      expect(refreshes).toEqual([]);
+    });
+
     it('notify - onRefresh runs and the menu rebuilds', async () => {
       // arrange
       const ctl = Controller.createNull({ menuOpen: true });

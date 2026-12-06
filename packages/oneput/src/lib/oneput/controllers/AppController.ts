@@ -44,6 +44,9 @@ type AppObjectState = {
 /** An AppObject on the stack, with its state. Each run or replace makes a new item. */
 type StackItem = { app: AnyAppObject; state: AppObjectState };
 
+/** One activation's `watch` subscriptions. A new activation makes a new record. */
+type Watching = { app: AnyAppObject; unsubscribes: (() => void)[] };
+
 function newItem(app: AnyAppObject): StackItem {
   return { app, state: { lastMenuActionIds: {} } };
 }
@@ -89,8 +92,8 @@ export class AppController {
   private unsubscribeMenuOpenChange?: () => void;
   private unsubscribeMenuOpenFocus?: () => void;
   private pendingPop?: { payload: unknown; toRoot: boolean };
-  /** The AppObject that `watch` is subscribed for, and its unsubscribes. */
-  private watching?: { app: AnyAppObject; unsubscribes: (() => void)[] };
+  /** The watch of the current activation. */
+  private watching?: Watching;
   private currentInputScope?: InputScope;
 
   // UI settings
@@ -707,14 +710,15 @@ export class AppController {
       return;
     }
     // A model can call back after its unsubscribe, for example from a queued
-    // task. Such a stale call must not replace the current app's refresh.
-    const unsubscribes = app.watch().map((model) =>
+    // task. Such a stale call must not refresh a later activation.
+    const watching: Watching = { app, unsubscribes: [] };
+    watching.unsubscribes = app.watch().map((model) =>
       model.subscribe(() => {
-        if (this.watching?.app === app) void this.scheduleRefresh(app);
+        if (this.watching === watching) void this.scheduleRefresh(watching);
       })
     );
-    this.watching = { app, unsubscribes };
-    void this.scheduleRefresh(app);
+    this.watching = watching;
+    void this.scheduleRefresh(watching);
   }
 
   private stopWatch() {
@@ -727,15 +731,16 @@ export class AppController {
   /**
    * One refresh per burst of notifies. See {@link coalesce}.
    *
-   * Stop if the watched AppObject has left, or if onRefresh or a `set-layout-ui`
+   * Stop if the watch has stopped, or if onRefresh or a `set-layout-ui`
    * listener changes the activation.
    */
-  private scheduleRefresh = coalesce<AnyAppObject, void>(
+  private scheduleRefresh = coalesce<Watching, void>(
     { merge: (_current, next) => next },
-    async (app) => {
-      if (this.watching?.app !== app || this.current !== app) {
+    async (watching) => {
+      if (this.watching !== watching) {
         return;
       }
+      const { app } = watching;
       const generation = this.generation;
       app.onRefresh?.();
       if (this.generation !== generation) {

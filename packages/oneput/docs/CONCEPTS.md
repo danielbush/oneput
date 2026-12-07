@@ -933,7 +933,7 @@ An AppMap is a map whose keys are state labels and whose values are:
 - (3) (ROUTED_GROUP) another AppMap, then we are using the nested states pattern.
   - uses nested states xstate pattern
   - the nested states are inside R (like form: { editing, confirm })
-  - R is still the single machine/actor, and routeMachine walks into the nested AppMap to show the plain AppObject for the active sub-state (Form or Confirm), still passing R's send.
+  - R is still the single machine/actor, and routeByState walks into the nested AppMap to show the plain AppObject for the active sub-state (Form or Confirm), still passing R's send.
 
 #### STACK_MODE and app structure
 
@@ -962,9 +962,9 @@ const apps = {
   done: () => Done.create(ctl, send)
 };
 
-routeMachine(ctl, actor, apps); // shared/routing/xstate/routeMachine.ts
+routeByState(ctl, actor, apps); // shared/routing/xstate/routeByState.ts
 
-// routeMachine calls routeApp like this:
+// routeByState calls routeApp like this:
 routeApp(
   ctl,
   // source

@@ -1,5 +1,5 @@
 import type { AppObject } from '../../../types.js';
-import { fromChild, type MachineSnapshot } from './routeMachine.js';
+import { fromChild, type MachineSnapshot } from './routeByState.js';
 
 type ChildSnapshot = MachineSnapshot & { context: { query: string } };
 type ChildActor = {

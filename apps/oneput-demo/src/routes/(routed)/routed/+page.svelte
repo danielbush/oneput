@@ -26,7 +26,7 @@
     <li>Each state has one AppObject, in a map with the shape of the machine.</li>
     <li>The AppObjects only send events (Next, Back, Restart, Search).</li>
     <li>
-      When the state changes, <code>routeMachine</code> swaps in the AppObject for the new state.
+      When the state changes, <code>routeByState</code> swaps in the AppObject for the new state.
     </li>
     <li>
       In form, "Pick a colour" opens a child AppObject on top. While it is open, nothing is swapped.

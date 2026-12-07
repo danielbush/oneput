@@ -3,7 +3,7 @@ import type {
   MachineActor,
   MachineSnapshot,
   StateValue
-} from '@oneput/oneput/shared/routing/xstate/routeMachine.js';
+} from '@oneput/oneput/shared/routing/xstate/routeByState.js';
 
 /** Format a state value as a dot-separated path, for example `form.confirm`. */
 export function pathOf(value: StateValue): string {

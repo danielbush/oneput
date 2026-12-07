@@ -5,10 +5,10 @@ import {
   findApp,
   fromChild,
   resolveRoute,
-  routeMachine,
+  routeByState,
   type AppMap,
   type MachineSnapshot
-} from './routeMachine.js';
+} from './routeByState.js';
 import { stdMenuItem } from '../../ui/menuItems/stdMenuItem.js';
 
 // Each entry returns its own name instead of an AppObject, so the tests can
@@ -54,7 +54,7 @@ describe('findApp', () => {
 });
 
 /**
- * An actor as routeMachine sees it, with an EMBEDDED_STUB for XState: `set`
+ * An actor as routeByState sees it, with an EMBEDDED_STUB for XState: `set`
  * moves it to a new snapshot and tells its subscribers. `sent` tracks the
  * events sent to it.
  */
@@ -176,7 +176,7 @@ describe('resolveRoute', () => {
   });
 });
 
-describe('routeMachine: fromChild', () => {
+describe('routeByState: fromChild', () => {
   /** A parent with `home` and `setup`, which invokes `flow`; the router follows it. */
   function arrange() {
     const ctl = Controller.createNull();
@@ -187,7 +187,7 @@ describe('routeMachine: fromChild', () => {
     });
     const current = () => shown;
     const parent = stubActor({ value: 'home', children: {} });
-    routeMachine(ctl, parent, {
+    routeByState(ctl, parent, {
       home: () => screen('home', parent),
       setup: fromChild<StubActor>('flow', {
         providers: (_snapshot, child) => screen('providers', child),
@@ -265,7 +265,7 @@ describe('routeMachine: fromChild', () => {
   });
 });
 
-describe('routeMachine: fromChild with MakeApp', () => {
+describe('routeByState: fromChild with MakeApp', () => {
   it('keeps one AppObject across child transitions and done, then replaces it when parent leaves', () => {
     // arrange
     const ctl = Controller.createNull();
@@ -274,7 +274,7 @@ describe('routeMachine: fromChild with MakeApp', () => {
       if (change.current) shown.push(change.current);
     });
     const parent = stubActor({ value: 'home', children: {} });
-    routeMachine(ctl, parent, {
+    routeByState(ctl, parent, {
       home: () => screen('home', parent),
       search: fromChild<StubActor>('search', (_snapshot, child) => screen('search', child))
     });
@@ -308,7 +308,7 @@ describe('routeMachine: fromChild with MakeApp', () => {
       if (change.current) shown.push(change.current);
     });
     const parent = stubActor({ value: 'home', children: {} });
-    routeMachine(ctl, parent, {
+    routeByState(ctl, parent, {
       home: () => screen('home', parent),
       search: fromChild<StubActor>('search', (_snapshot, child) => screen('search', child))
     });
@@ -329,7 +329,7 @@ describe('routeMachine: fromChild with MakeApp', () => {
   });
 });
 
-describe('routeMachine: last menu action', () => {
+describe('routeByState: last menu action', () => {
   /** An AppObject with the menu `id`; each item calls `onPick`, and Back calls `onBack`. */
   const menuApp = (id: string, onPick: () => void, onBack?: () => void): AppObject => ({
     onBack,
@@ -344,7 +344,7 @@ describe('routeMachine: last menu action', () => {
     const ctl = Controller.createNull({ menuOpen: true });
     const parent = stubActor({ value: 'home', children: {} });
     const child = stubActor({ value: 'providers' });
-    routeMachine(ctl, parent, {
+    routeByState(ctl, parent, {
       home: () => menuApp('home', () => parent.set({ value: 'setup', children: { flow: child } })),
       setup: fromChild<StubActor>('flow', {
         providers: (_snapshot, actor) =>

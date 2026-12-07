@@ -118,7 +118,7 @@ describe('fixed UI structure', () => {
     expect(target.querySelector('.oneput__chat-session-bubble')?.textContent).toBe(hostile);
     expect(target.querySelector('img,script')).toBeNull();
     expect(target.querySelectorAll('.oneput__chat-session-dot')).toHaveLength(3);
-    expect(target.querySelectorAll('.oneput__menu-item-skeleton--bar')).toHaveLength(2);
+    expect(target.querySelectorAll('.oneput__skeleton-menu-item')).toHaveLength(2);
     unmount(component);
   });
 });

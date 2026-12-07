@@ -42,6 +42,9 @@ function textsIn(node: unknown): unknown[] {
   return [...own, ...kids];
 }
 
+/** Row IDs of the loading menu's skeleton rows. */
+const skeletonRows = Array.from({ length: 10 }, (_, i) => `oneput-skeleton-${i}`);
+
 function rowIds(ctl: Controller) {
   return ctl.currentProps.menuItems?.map((item) => item.id);
 }
@@ -85,7 +88,7 @@ describe('Model picker AppObject', () => {
     // arrange
     const call = pending();
     const { ctl, actor, start } = runModels('anthropic', { anthropic: [call] });
-    const loading = viewShows(ctl, { status: 'Loading...', rows: [] });
+    const loading = viewShows(ctl, { status: 'Loading...', rows: skeletonRows });
     start();
     await loading;
     const loaded = viewShows(ctl, { status: 'Pick a model', rows: ['opus', 'haiku'] });
@@ -156,7 +159,7 @@ describe('Model picker AppObject', () => {
     // arrange
     const call = pending();
     const { ctl, actor, home, start } = runModels('anthropic', { anthropic: [call] });
-    const loading = viewShows(ctl, { status: 'Loading...', rows: [] });
+    const loading = viewShows(ctl, { status: 'Loading...', rows: skeletonRows });
     start();
     await loading;
     const shownRows: string[] = [];

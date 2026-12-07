@@ -293,6 +293,44 @@ describe('layouts', () => {
   });
 });
 
+describe('loading menu', () => {
+  test.each<[true | number, number]>([
+    [true, 10],
+    [3, 3],
+    [0, 0]
+  ])('loading: %s shows %i skeleton rows in place of the rows', (loading, count) => {
+    // arrange
+    const pages = createPages<PageView>(
+      { layout: 'plain', menu: { id: 'pages', $from: 'pages' } },
+      { menu: { loading } }
+    );
+
+    // act
+    const { menu } = renderView(pages)._unsafeUnwrap();
+
+    // assert
+    expect(menu.id).toBe('loading');
+    expect(menu.items.map((item) => item && item.id)).toEqual(
+      Array.from({ length: count }, (_, i) => `oneput-skeleton-${i}`)
+    );
+  });
+
+  test('a child with loading false shows the rows', () => {
+    // arrange
+    const pages = createPages<PageView>(
+      { layout: 'plain', menu: { id: 'pages', $from: 'pages', loading: true } },
+      { menu: { loading: false } }
+    );
+
+    // act
+    const { menu } = renderView(pages)._unsafeUnwrap();
+
+    // assert
+    expect(menu.id).toBe('pages');
+    expect(menu.items.map((item) => item && item.id)).toEqual(['list-row']);
+  });
+});
+
 describe('missing names', () => {
   test.each<[string, WideView]>([
     ['layout', { layout: 'gone', menu: { id: 'pages' } }],

@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import '../../styles/layers.css'; // IMPORT_CSS_GOTCHA: the layer order first
 import './chatSessionItem.css';
 import type { Pull } from '../../../lib/pull.js';
@@ -51,6 +52,18 @@ class ReplyHiddenPull implements Pull<boolean> {
 }
 
 const replyHiddenCache = new WeakMap<Pull<string>, ReplyHiddenPull>();
+const replyIds = new WeakMap<Pull<string>, number>();
+let nextReplyId = 1;
+
+function replyKey(reply: Pull<string> | undefined): number {
+  if (!reply) return 0;
+  let key = replyIds.get(reply);
+  if (key === undefined) {
+    key = nextReplyId++;
+    replyIds.set(reply, key);
+  }
+  return key;
+}
 
 function replyHiddenPull(reply: Pull<string>): Pull<boolean> {
   let hidden = replyHiddenCache.get(reply);
@@ -63,9 +76,9 @@ function replyHiddenPull(reply: Pull<string>): Pull<boolean> {
 
 /**
  * The agent bubble for a `reply` that is still arriving. The row is `hidden`
- * while the reply is `''`. The bubble scrolls the pane when its text changes.
+ * while the reply is `''`.
  */
-function replyRow(id: string, paneId: string, reply: Pull<string>): FlexParams {
+function replyRow(id: string, reply: Pull<string>): FlexParams {
   return {
     id: `${id}-reply`,
     type: 'hflex',
@@ -78,13 +91,7 @@ function replyRow(id: string, paneId: string, reply: Pull<string>): FlexParams {
         id: `${id}-reply-bubble`,
         type: 'fchild',
         classes: ['oneput__chat-session-bubble', 'oneput__chat-session-bubble--agent'],
-        textContent: reply,
-        onMount: (node) => {
-          if (reply.get() !== '') scrollChatSessionPaneToBottom(paneId);
-          const observer = new MutationObserver(() => scrollChatSessionPaneToBottom(paneId));
-          observer.observe(node, { characterData: true, childList: true, subtree: true });
-          return () => observer.disconnect();
-        }
+        textContent: reply
       }
     ]
   };
@@ -137,7 +144,7 @@ export function chatSessionItem(params: ChatSessionItemParams): MenuItem {
               }
             ]
           })),
-          reply && replyRow(id, paneId, reply),
+          reply && replyRow(id, reply),
           busy && {
             id: `${id}-busy`,
             type: 'hflex' as const,
@@ -165,16 +172,36 @@ export function chatSessionItem(params: ChatSessionItemParams): MenuItem {
               }
             ]
           },
-          // Sentinel: remounts when turn count / busy changes and keeps panel scrolled to bottom.
+          // Sentinel: remounts when turn count, busy, or reply source changes, and
+          // subscribes to live reply updates to keep the pane scrolled to bottom.
           {
-            id: `${id}-stick-${turnCount}-${busy ? 1 : 0}`,
+            id: `${id}-stick-${turnCount}-${busy ? 1 : 0}-${replyKey(reply)}`,
             type: 'fchild' as const,
             classes: ['oneput__chat-session-stick'],
             attr: {
               'aria-hidden': true
             },
-            onMount: () => {
+            onMount: (_node, mountContext) => {
               scrollChatSessionPaneToBottom(paneId);
+              if (!reply) return;
+              let alive = true;
+              let scheduled = false;
+              const scheduleScroll = () => {
+                if (scheduled) return;
+                scheduled = true;
+                void tick().then(() => {
+                  scheduled = false;
+                  if (alive && reply.get() !== '') scrollChatSessionPaneToBottom(paneId);
+                });
+              };
+              // Subscribe to reply first so a throw can't leak a notifier listener.
+              const offReply = reply.subscribe?.(scheduleScroll);
+              const offPull = mountContext.pull.subscribe(scheduleScroll);
+              return () => {
+                alive = false;
+                offPull();
+                offReply?.();
+              };
             }
           }
         ]

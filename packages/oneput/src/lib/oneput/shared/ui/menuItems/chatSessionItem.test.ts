@@ -24,7 +24,7 @@ function render(...items: MenuItem[]) {
     flushSync();
   };
   rebuild(...items);
-  return { rebuild, find: (id: string) => target.querySelector<HTMLElement>(`#${id}`) };
+  return { ctl, rebuild, find: (id: string) => target.querySelector<HTMLElement>(`#${id}`) };
 }
 
 /** A class instance, so that the test can count its listeners. */
@@ -123,6 +123,63 @@ describe('chatSessionItem reply', () => {
     expect(reply.subscribes).toBe(subscribesBefore);
     expect(find('chat-reply')?.hidden).toBe(false);
     expect(find('chat-reply-bubble')?.textContent).toBe('Hi');
+  });
+
+  test('scrolls pane to bottom after reply updates', async () => {
+    // arrange
+    const reply = new Source('');
+    const { find } = render(chat(reply));
+    const pane = find('chat-pane')!;
+    Object.defineProperty(pane, 'scrollHeight', { value: 500, configurable: true });
+    pane.scrollTop = 0;
+
+    // act
+    reply.set('Hello');
+    await tick();
+
+    // assert
+    expect(pane.scrollTop).toBe(500);
+  });
+
+  test('scrolls pane to bottom on ctl.pull.notify() for get-only reply', async () => {
+    // arrange
+    let text = '';
+    const reply: Pull<string> = { get: () => text };
+    const { ctl, find } = render(chat(reply));
+    const pane = find('chat-pane')!;
+    Object.defineProperty(pane, 'scrollHeight', { value: 500, configurable: true });
+    pane.scrollTop = 0;
+
+    // act
+    text = 'Hello';
+    ctl.pull.notify();
+    await tick();
+
+    // assert
+    expect(pane.scrollTop).toBe(500);
+  });
+
+  test('replacing reply source rebinds scroll subscription', async () => {
+    // arrange
+    const first = new Source('');
+    const second = new Source('');
+    const { rebuild, find } = render(chat(first));
+    const pane = find('chat-pane')!;
+    Object.defineProperty(pane, 'scrollHeight', { value: 500, configurable: true });
+
+    // act
+    rebuild(chat(second));
+    pane.scrollTop = 0;
+    first.set('Stale');
+    await tick();
+    expect(pane.scrollTop).toBe(0);
+
+    second.set('Fresh');
+    await tick();
+
+    // assert
+    expect(pane.scrollTop).toBe(500);
+    expect(first.listeners.size).toBe(0);
   });
 
   test('no reply', () => {

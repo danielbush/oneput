@@ -1148,25 +1148,23 @@
     border-radius: 999px;
   }
 
-  .oneput__menu-item-skeleton--bar {
-    width: 60%;
-    height: 0.8rem;
-  }
-
+  /* Like .oneput__std-menu-item-center: the middle takes the rest of the row,
+     so the right circle sits at the far edge. */
   .oneput__menu-item-skeleton-lines {
     flex: 1 1 0;
+    min-width: 0;
+    align-items: flex-start;
     gap: 0.4rem;
+  }
+
+  .oneput__menu-item-skeleton--bar {
+    width: 70%;
+    height: 0.8rem;
   }
 
   .oneput__menu-item-skeleton--detail {
     width: 40%;
     height: 0.6rem;
-  }
-
-  .oneput__menu-item-skeleton--pill {
-    width: 2.5rem;
-    height: 0.8rem;
-    border-radius: 999px;
   }
 
   @keyframes oneput-menu-item-skeleton-shimmer {

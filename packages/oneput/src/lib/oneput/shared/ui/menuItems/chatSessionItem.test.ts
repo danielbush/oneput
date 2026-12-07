@@ -182,6 +182,104 @@ describe('chatSessionItem reply', () => {
     expect(first.listeners.size).toBe(0);
   });
 
+  test('does not pull scroll down when user scrolled up during streaming', async () => {
+    // arrange
+    const reply = new Source('');
+    const { find } = render(chat(reply));
+    const pane = find('chat-pane')!;
+    Object.defineProperty(pane, 'scrollHeight', { value: 500, configurable: true });
+    Object.defineProperty(pane, 'clientHeight', { value: 200, configurable: true });
+
+    // act: user scrolls up away from the bottom
+    pane.scrollTop = 100;
+    pane.dispatchEvent(new Event('scroll'));
+    reply.set('Hello');
+    await tick();
+
+    // assert
+    expect(pane.scrollTop).toBe(100);
+
+    // act: user scrolls back near the bottom, then another chunk arrives
+    pane.scrollTop = 290;
+    pane.dispatchEvent(new Event('scroll'));
+    Object.defineProperty(pane, 'scrollHeight', { value: 600, configurable: true });
+    reply.set('Hello world');
+    await tick();
+
+    // assert
+    expect(pane.scrollTop).toBe(600);
+  });
+
+  test('jump button re-pins auto-scroll after scrolling up', async () => {
+    // arrange
+    const reply = new Source('');
+    const { find } = render(
+      chatSessionItem({
+        id: 'chat',
+        turns: [{ role: 'user', text: 'Hi' }],
+        reply,
+        jumpIcon: 'ChevronDown'
+      })
+    );
+    const pane = find('chat-pane')!;
+    Object.defineProperty(pane, 'scrollHeight', { value: 500, configurable: true });
+    Object.defineProperty(pane, 'clientHeight', { value: 200, configurable: true });
+    pane.scrollTop = 50;
+    pane.dispatchEvent(new Event('scroll'));
+
+    // act: click jump button, simulate browser clamping + scroll event, then stream another chunk
+    find('chat-jump')!.click();
+    expect(pane.scrollTop).toBe(500);
+    pane.scrollTop = 300;
+    pane.dispatchEvent(new Event('scroll'));
+    Object.defineProperty(pane, 'scrollHeight', { value: 600, configurable: true });
+    reply.set('More');
+    await tick();
+
+    // assert
+    expect(pane.scrollTop).toBe(600);
+  });
+
+  test('new user turn scrolls to bottom while scrolled up, agent turn does not', async () => {
+    // arrange
+    const { rebuild, find } = render(chat());
+    const pane = find('chat-pane')!;
+    Object.defineProperty(pane, 'scrollHeight', { value: 500, configurable: true });
+    Object.defineProperty(pane, 'clientHeight', { value: 200, configurable: true });
+    pane.scrollTop = 50;
+    pane.dispatchEvent(new Event('scroll'));
+
+    // act: agent turn appended while scrolled up
+    rebuild(
+      chatSessionItem({
+        id: 'chat',
+        turns: [
+          { role: 'user', text: 'Hi' },
+          { role: 'agent', text: 'Hello' }
+        ]
+      })
+    );
+
+    // assert
+    expect(pane.scrollTop).toBe(50);
+
+    // act: user + agent turn appended together while scrolled up
+    rebuild(
+      chatSessionItem({
+        id: 'chat',
+        turns: [
+          { role: 'user', text: 'Hi' },
+          { role: 'agent', text: 'Hello' },
+          { role: 'user', text: 'Follow up' },
+          { role: 'agent', text: 'Immediate reply' }
+        ]
+      })
+    );
+
+    // assert
+    expect(pane.scrollTop).toBe(500);
+  });
+
   test('no reply', () => {
     // act
     const { find } = render(chat());

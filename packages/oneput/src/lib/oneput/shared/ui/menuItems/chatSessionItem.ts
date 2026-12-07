@@ -28,13 +28,38 @@ export function chatSessionPaneId(itemId: string) {
   return `${itemId}-pane`;
 }
 
+const PIN_THRESHOLD_PX = 24;
+
+type PaneScrollState = { pinned: boolean; lastTurnCount: number };
+const paneScrollState = new WeakMap<HTMLElement, PaneScrollState>();
+
+function scrollStateFor(el: HTMLElement): PaneScrollState {
+  let state = paneScrollState.get(el);
+  if (!state) {
+    state = { pinned: true, lastTurnCount: 0 };
+    paneScrollState.set(el, state);
+  }
+  return state;
+}
+
+function isNearBottom(el: HTMLElement): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= PIN_THRESHOLD_PX;
+}
+
 /**
- * Scroll a chat session pane to the latest message.
+ * Scroll a chat session pane to the latest message and re-pin auto-scroll.
  */
 export function scrollChatSessionPaneToBottom(paneId: string) {
   const el = document.getElementById(paneId);
   if (!el) return;
+  scrollStateFor(el).pinned = true;
   el.scrollTop = el.scrollHeight;
+}
+
+function scrollChatSessionPaneIfPinned(paneId: string) {
+  const el = document.getElementById(paneId);
+  if (!el) return;
+  if (scrollStateFor(el).pinned) el.scrollTop = el.scrollHeight;
 }
 
 /**
@@ -101,9 +126,10 @@ function replyRow(id: string, reply: Pull<string>): FlexParams {
  * One compound menu item: a scrollable chat session with an optional absolute
  * jump-to-latest control. Nest beside ordinary suggestion / action rows.
  *
- * Stick-to-bottom is internal: a length-keyed FChild sentinel remounts when
- * `turns.length` / `busy` changes and scrolls the pane from `onMount`. The
- * `reply` bubble also scrolls the pane each time its text changes.
+ * Stick-to-bottom is internal and pin-aware: the pane tracks whether the user
+ * is near the bottom on `scroll`. Live `reply` updates and new agent turns only
+ * auto-scroll while pinned; scrolling back near the bottom, clicking the jump
+ * button, or appending a user turn re-pins and scrolls to the bottom.
  *
  * Styles live in `chatSessionItem.css`, loaded as a side-effect import from
  * this module (so hosts that only `@import` defaults do not hit nested CSS
@@ -127,6 +153,12 @@ export function chatSessionItem(params: ChatSessionItemParams): MenuItem {
         id: paneId,
         type: 'vflex',
         classes: ['oneput__chat-session-pane'],
+        attr: {
+          onscroll: (event: Event) => {
+            const pane = event.currentTarget as HTMLElement | null;
+            if (pane) scrollStateFor(pane).pinned = isNearBottom(pane);
+          }
+        },
         children: [
           ...params.turns.map((turn, index) => ({
             id: `${id}-msg-${index}`,
@@ -182,7 +214,16 @@ export function chatSessionItem(params: ChatSessionItemParams): MenuItem {
               'aria-hidden': true
             },
             onMount: (_node, mountContext) => {
-              scrollChatSessionPaneToBottom(paneId);
+              const el = document.getElementById(paneId);
+              if (el) {
+                const state = scrollStateFor(el);
+                const userTurnAdded =
+                  turnCount > state.lastTurnCount &&
+                  params.turns.slice(state.lastTurnCount).some((turn) => turn.role === 'user');
+                state.lastTurnCount = turnCount;
+                if (userTurnAdded) scrollChatSessionPaneToBottom(paneId);
+                else scrollChatSessionPaneIfPinned(paneId);
+              }
               if (!reply) return;
               let alive = true;
               let scheduled = false;
@@ -191,7 +232,7 @@ export function chatSessionItem(params: ChatSessionItemParams): MenuItem {
                 scheduled = true;
                 void tick().then(() => {
                   scheduled = false;
-                  if (alive && reply.get() !== '') scrollChatSessionPaneToBottom(paneId);
+                  if (alive && reply.get() !== '') scrollChatSessionPaneIfPinned(paneId);
                 });
               };
               // Subscribe to reply first so a throw can't leak a notifier listener.

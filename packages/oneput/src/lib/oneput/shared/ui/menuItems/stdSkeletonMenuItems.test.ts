@@ -31,7 +31,7 @@ function shapeOf(row: MenuItem) {
   };
 }
 
-const circle = ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--circle'];
+const circle = ['oneput__skeleton', 'oneput__skeleton--circle'];
 const plainShape = {
   std: true,
   hidden: 'true',

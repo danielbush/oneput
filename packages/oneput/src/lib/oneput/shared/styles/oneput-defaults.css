@@ -1128,14 +1128,18 @@
   .oneput__skeleton-menu-item .oneput__std-menu-item-bottom-center::before {
     display: block;
     border-radius: 4px;
-    background: linear-gradient(
-      90deg,
-      rgba(130, 130, 130, 0.12) 25%,
-      rgba(130, 130, 130, 0.24) 37%,
-      rgba(130, 130, 130, 0.12) 63%
-    );
-    background-size: 400% 100%;
-    animation: oneput-skeleton-shimmer 1.4s ease infinite;
+    background: rgb(130 130 130);
+    /* Also the resting value when motion is reduced. */
+    opacity: 0.4;
+    animation: oneput-skeleton-pulse 1.4s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .oneput__skeleton,
+    .oneput__skeleton-menu-item .oneput__std-menu-item-title::before,
+    .oneput__skeleton-menu-item .oneput__std-menu-item-bottom-center::before {
+      animation: none;
+    }
   }
 
   /* Match the footprint of a real oneput__icon so the left hflex centers it
@@ -1182,13 +1186,14 @@
     height: 0.6rem;
   }
 
-  @keyframes oneput-skeleton-shimmer {
-    0% {
-      background-position: 100% 50%;
+  @keyframes oneput-skeleton-pulse {
+    0%,
+    100% {
+      opacity: 0.25;
     }
 
-    100% {
-      background-position: 0 50%;
+    50% {
+      opacity: 0.55;
     }
   }
 

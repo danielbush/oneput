@@ -43,7 +43,7 @@ function textsIn(node: unknown): unknown[] {
 }
 
 /** Row IDs of the loading menu's skeleton rows. */
-const skeletonRows = Array.from({ length: 10 }, (_, i) => `oneput-skeleton-${i}`);
+const skeletonRows = Array.from({ length: 3 }, (_, i) => `oneput-skeleton-${i}`);
 
 function rowIds(ctl: Controller) {
   return ctl.currentProps.menuItems?.map((item) => item.id);

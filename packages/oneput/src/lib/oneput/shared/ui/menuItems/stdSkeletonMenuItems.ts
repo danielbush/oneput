@@ -11,10 +11,9 @@ import type { Menu, MenuItem } from '../../../types.js';
  * Appearance comes from `oneput__menu-item-skeleton*` classes in
  * oneput-defaults.css.
  *
- * @param count number of placeholder rows (default 4)
+ * @param count number of placeholder rows (default 3)
  */
-export function stdSkeletonMenuItems(count = 4): MenuItem[] {
-  const widths = ['70%', '55%', '80%', '45%'];
+export function stdSkeletonMenuItems(count = 3): MenuItem[] {
   return Array.from({ length: count }, (_, i) =>
     menuItem({
       id: `oneput-skeleton-${i}`,
@@ -22,10 +21,7 @@ export function stdSkeletonMenuItems(count = 4): MenuItem[] {
       ignored: true,
       children: (b) => [
         b.fchild({ classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--circle'] }),
-        b.fchild({
-          classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--bar'],
-          style: { width: widths[i % widths.length] }
-        }),
+        b.fchild({ classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--bar'] }),
         b.fchild({ classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--pill'] })
       ]
     })
@@ -33,6 +29,6 @@ export function stdSkeletonMenuItems(count = 4): MenuItem[] {
 }
 
 /** The `loading` menu that `setMenuLoading` and a declarative `menu.loading` show. */
-export function loadingMenu(count = 10): Menu {
+export function loadingMenu(count?: number): Menu {
   return { id: 'loading', items: stdSkeletonMenuItems(count) };
 }

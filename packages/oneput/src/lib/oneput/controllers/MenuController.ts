@@ -473,7 +473,7 @@ export class MenuController {
    *   }
    * ```
    *
-   * @param count number of placeholder rows (default 10)
+   * @param count number of placeholder rows (default 3)
    */
   setMenuLoading(count?: number) {
     this.setMenu(loadingMenu(count));

@@ -295,8 +295,8 @@ describe('layouts', () => {
 
 describe('loading menu', () => {
   test.each<[true | number, number]>([
-    [true, 10],
-    [3, 3],
+    [true, 3],
+    [5, 5],
     [0, 0]
   ])('loading: %s shows %i skeleton rows in place of the rows', (loading, count) => {
     // arrange

@@ -85,6 +85,8 @@ export type ViewDef<
     items?: readonly ViewRow<Rows, Source, Event>[];
     /** Dynamic `menu` source whose rows render before `items`. */
     $from?: List;
+    /** Show skeleton rows instead of the rows: `true` shows 10, a number sets how many. */
+    loading?: boolean | number;
   };
   placeholder?: Text<Source>;
   /**

@@ -1,4 +1,6 @@
 import { err, Result } from 'neverthrow';
+import type { Menu } from '../../../types.js';
+import { loadingMenu } from '../../ui/menuItems/stdSkeletonMenuItems.js';
 import type { RowBuilders, RowParams } from '../model/RowBuilder.js';
 import type { SharedParams } from '../model/ViewDef.js';
 import type { LayoutSlots, ViewLayout, ViewLayouts } from '../model/ViewLayout.js';
@@ -25,7 +27,8 @@ function filledOf(record: Record<string, unknown>) {
 /**
  * Merges active states' `meta.view` declarations (see {@link mergeViews}) and
  * resolves all `{ $from }` references into a renderable {@link ResolvedView}.
- * Dynamic `menu.$from` rows come first, then fixed `menu.items`.
+ * Dynamic `menu.$from` rows come first, then fixed `menu.items`; `menu.loading`
+ * shows skeleton rows instead.
  * A child's `inputFocus` replaces its parent's (see {@link gatherInputFocus}).
  */
 export function resolveView<
@@ -85,6 +88,24 @@ export function resolveView<
       }))
     );
 
+  const resolved = (values: ResolvedValues, shown: Menu): ResolvedView<Event> => ({
+    ...values,
+    menu: shown,
+    menuReadables: reader.menuReadables,
+    readValues,
+    checkLive: () => reader.checkLive(),
+    settings: merged.settings,
+    inputFocus: gatherInputFocus(snapshot),
+    focusItem: menu.focusItem,
+    actions: merged.actions,
+    inputSend: merged.inputSend
+  });
+
+  if (menu.loading !== undefined && menu.loading !== false) {
+    const shown = loadingMenu(menu.loading === true ? undefined : menu.loading);
+    return readValues().map((values) => resolved(values, shown));
+  }
+
   let listRows: readonly AnyRow<Event>[] = [];
   if (menu.$from !== undefined) {
     const list = reader.readList(menu.$from);
@@ -95,16 +116,7 @@ export function resolveView<
   return Result.combine([
     resolveRows([...listRows, ...merged.fixedRows], sources.menuItem, reader, activate),
     readValues()
-  ]).map(([items, values]) => ({
-    ...values,
-    menu: { id: menuId, focusBehaviour: menu.focusBehaviour, items },
-    menuReadables: reader.menuReadables,
-    readValues,
-    checkLive: () => reader.checkLive(),
-    settings: merged.settings,
-    inputFocus: gatherInputFocus(snapshot),
-    focusItem: menu.focusItem,
-    actions: merged.actions,
-    inputSend: merged.inputSend
-  }));
+  ]).map(([items, values]) =>
+    resolved(values, { id: menuId, focusBehaviour: menu.focusBehaviour, items })
+  );
 }

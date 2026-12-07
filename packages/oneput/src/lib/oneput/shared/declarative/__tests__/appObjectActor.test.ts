@@ -98,7 +98,7 @@ const secondView: PageView = {
 };
 
 /** A two-state actor: root > first | second. NEXT_PAGE moves first to second. */
-function createPageActor(second: PageView = secondView) {
+function createPageActor(second: PageView = secondView, first?: PageView) {
   let state: 'first' | 'second' = 'first';
   const listeners = new Set<() => void>();
   const snapshot = (): Page => ({
@@ -107,6 +107,7 @@ function createPageActor(second: PageView = secondView) {
     },
     getMeta: () => ({
       root: { view: rootView },
+      ...(state === 'first' && first && { first: { view: first } }),
       ...(state === 'second' && { second: { view: second } })
     }),
     can: () => false
@@ -184,6 +185,34 @@ test('a row sends its named event and the child view patches the row in place', 
   expect(ctl.app.isCurrent(app)).toBe(true);
   ctl.app.goBack();
   expect(ctl.app.isCurrent(home)).toBe(true);
+});
+
+test('a loading view shows unfocusable skeleton rows until the next state shows its rows', async () => {
+  // arrange
+  const ctl = Controller.createNull({ menuOpen: true });
+  controllers.push(ctl);
+  const actor = createPageActor(secondView, { menu: { loading: 3 } });
+  const focused: (string | undefined)[] = [];
+  const send = actor.send;
+  actor.send = (event) => {
+    if (event.type === 'ITEM_FOCUSED') focused.push(event.id);
+    send(event);
+  };
+  const app = appObjectActor(ctl, actor, { slot: {}, menu: {}, menuItem: builders }, layouts);
+  const skeletons = menuShows(ctl, 'oneput-skeleton-2');
+  ctl.app.run(app);
+  await skeletons;
+  const skeletonIds = ctl.currentProps.menuItems?.map((row) => row.id);
+  const rows = menuShows(ctl, 'Second page');
+
+  // act
+  actor.send({ type: 'NEXT_PAGE' });
+  await rows;
+
+  // assert
+  expect(skeletonIds).toEqual(['oneput-skeleton-0', 'oneput-skeleton-1', 'oneput-skeleton-2']);
+  expect(focused.filter((id) => id?.includes('skeleton'))).toEqual([]);
+  expect(ctl.currentProps.menuItems?.map((row) => row.id)).toEqual(['next', 'help']);
 });
 
 test('a child view switches the input kind on the redraw and keeps the typed text', async () => {

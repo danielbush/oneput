@@ -1,13 +1,20 @@
 import '../../styles/layers.css'; // IMPORT_CSS_GOTCHA: the layer order first
 import './chatSessionItem.css';
+import type { Pull } from '../../../lib/pull.js';
 import { randomId } from '../../../lib/utils.js';
-import type { MenuItem } from '../../../types.js';
+import type { FlexParams, MenuItem } from '../../../types.js';
 
 export type ChatSessionTurn = { role: 'user' | 'agent'; text: string };
 
 export type ChatSessionItemParams = {
   id?: string;
   turns: ChatSessionTurn[];
+  /**
+   * The agent reply that is still arriving. It shows as one agent bubble after
+   * `turns` and updates without a menu rebuild. The bubble is hidden while the
+   * text is `''`. When the reply is complete, add it to `turns` and set it to `''`.
+   */
+  reply?: Pull<string>;
   /** Show an agent-side “thinking” indicator at the end of the transcript. */
   busy?: boolean;
   /** Icon name registered with Oneput (e.g. ChevronDown). */
@@ -30,11 +37,66 @@ export function scrollChatSessionPaneToBottom(paneId: string) {
 }
 
 /**
+ * Class instance (not a plain object) so Svelte `$state` leaves its identity
+ * intact across menu rebuilds and does not re-subscribe.
+ */
+class ReplyHiddenPull implements Pull<boolean> {
+  constructor(private readonly reply: Pull<string>) {}
+  get() {
+    return this.reply.get() === '';
+  }
+  subscribe(onChange: () => void) {
+    return this.reply.subscribe?.(onChange) ?? (() => {});
+  }
+}
+
+const replyHiddenCache = new WeakMap<Pull<string>, ReplyHiddenPull>();
+
+function replyHiddenPull(reply: Pull<string>): Pull<boolean> {
+  let hidden = replyHiddenCache.get(reply);
+  if (!hidden) {
+    hidden = new ReplyHiddenPull(reply);
+    replyHiddenCache.set(reply, hidden);
+  }
+  return hidden;
+}
+
+/**
+ * The agent bubble for a `reply` that is still arriving. The row is `hidden`
+ * while the reply is `''`. The bubble scrolls the pane when its text changes.
+ */
+function replyRow(id: string, paneId: string, reply: Pull<string>): FlexParams {
+  return {
+    id: `${id}-reply`,
+    type: 'hflex',
+    classes: ['oneput__chat-session-row'],
+    attr: {
+      hidden: replyHiddenPull(reply)
+    },
+    children: [
+      {
+        id: `${id}-reply-bubble`,
+        type: 'fchild',
+        classes: ['oneput__chat-session-bubble', 'oneput__chat-session-bubble--agent'],
+        textContent: reply,
+        onMount: (node) => {
+          if (reply.get() !== '') scrollChatSessionPaneToBottom(paneId);
+          const observer = new MutationObserver(() => scrollChatSessionPaneToBottom(paneId));
+          observer.observe(node, { characterData: true, childList: true, subtree: true });
+          return () => observer.disconnect();
+        }
+      }
+    ]
+  };
+}
+
+/**
  * One compound menu item: a scrollable chat session with an optional absolute
  * jump-to-latest control. Nest beside ordinary suggestion / action rows.
  *
  * Stick-to-bottom is internal: a length-keyed FChild sentinel remounts when
- * `turns.length` / `busy` changes and scrolls the pane from `onMount`.
+ * `turns.length` / `busy` changes and scrolls the pane from `onMount`. The
+ * `reply` bubble also scrolls the pane each time its text changes.
  *
  * Styles live in `chatSessionItem.css`, loaded as a side-effect import from
  * this module (so hosts that only `@import` defaults do not hit nested CSS
@@ -45,6 +107,7 @@ export function chatSessionItem(params: ChatSessionItemParams): MenuItem {
   const paneId = chatSessionPaneId(id);
   const turnCount = params.turns.length;
   const busy = params.busy === true;
+  const reply = params.reply;
 
   return {
     id,
@@ -74,6 +137,7 @@ export function chatSessionItem(params: ChatSessionItemParams): MenuItem {
               }
             ]
           })),
+          reply && replyRow(id, paneId, reply),
           busy && {
             id: `${id}-busy`,
             type: 'hflex' as const,

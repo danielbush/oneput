@@ -46,6 +46,11 @@
     white-space: normal;
   }
 
+  /* A `reply` with no text yet: its row is `hidden`; the flex `display` would show it. */
+  .oneput__chat-session-row[hidden] {
+    display: none;
+  }
+
   .oneput__chat-session-bubble--user {
     margin-left: auto;
     border-bottom-right-radius: 2px;

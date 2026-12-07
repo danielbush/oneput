@@ -11,7 +11,7 @@ import {
 import type { FChildParams } from '@oneput/oneput';
 import { mountOneput } from '@oneput/oneput/shared/test/mountOneput.js';
 import { OneputAction } from '@oneput/oneput/shared/actions/OneputAction.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { safeHtmlText } from '@oneput/safe-html';
 import { createActor } from 'xstate';
 import { Layout, viewLayouts } from '../../../common/layout.js';
@@ -296,10 +296,18 @@ describe('declarative KaTeX in a mounted Oneput', () => {
     };
   }
 
-  // Over 100ms: jsdom renders all of Oneput for the first time. The updates take about 30ms.
+  let mounted: Awaited<ReturnType<typeof mountKatex>>;
+
+  // The first full render of Oneput in jsdom takes most of the time, about
+  // 250ms, and much longer on a busy machine. In a hook it does not count
+  // against the test timeout. The updates take about 30ms.
+  beforeEach(async () => {
+    mounted = await mountKatex();
+  });
+
   it('updates the DOM in place as the user types and toggles, with no menu rebuild', async () => {
     // arrange
-    const { ctl, find, shown, domShows } = await mountKatex();
+    const { ctl, find, shown, domShows } = mounted;
     const atStart = shown();
     const nodes = () => ['#katex-preview', '#katex-insert', '#katex-display-mode'].map(find);
     const nodesAtStart = nodes();

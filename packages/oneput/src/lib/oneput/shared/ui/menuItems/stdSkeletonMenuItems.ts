@@ -6,6 +6,9 @@ import type { Menu, MenuItem } from '../../../types.js';
  * transitioning between AppObjects (`ctl.menu.setMenu({ id, items })`) or as
  * the debounce placeholder for an async menu (`setMenuItemsFnAsync`).
  *
+ * Each row mirrors a `stdMenuItem`: a left circle, bars in the middle and a
+ * right circle at the far edge.
+ *
  * Items are `canFilter: false` so typing never matches or highlights them, and
  * `ignored` so they never take focus.
  * Appearance comes from `oneput__menu-item-skeleton*` classes in
@@ -15,27 +18,20 @@ import type { Menu, MenuItem } from '../../../types.js';
  * @param options.detail adds a detail bar below each row's bar
  */
 export function stdSkeletonMenuItems(count = 3, { detail = false } = {}): MenuItem[] {
-  const bar = (b: FlexChildBuilder) =>
-    b.fchild({ classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--bar'] });
+  const shape = (b: FlexChildBuilder, name: string) =>
+    b.fchild({ classes: ['oneput__menu-item-skeleton', `oneput__menu-item-skeleton--${name}`] });
   return Array.from({ length: count }, (_, i) =>
     menuItem({
       id: `oneput-skeleton-${i}`,
       canFilter: false,
       ignored: true,
       children: (b) => [
-        b.fchild({ classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--circle'] }),
-        detail
-          ? b.vflex({
-              classes: ['oneput__menu-item-skeleton-lines'],
-              children: (b) => [
-                bar(b),
-                b.fchild({
-                  classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--detail']
-                })
-              ]
-            })
-          : bar(b),
-        b.fchild({ classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--pill'] })
+        shape(b, 'circle'),
+        b.vflex({
+          classes: ['oneput__menu-item-skeleton-lines'],
+          children: (b) => (detail ? [shape(b, 'bar'), shape(b, 'detail')] : [shape(b, 'bar')])
+        }),
+        shape(b, 'circle')
       ]
     })
   );

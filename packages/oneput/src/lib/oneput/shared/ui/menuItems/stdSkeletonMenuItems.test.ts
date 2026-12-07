@@ -28,7 +28,9 @@ test.each([
 test('every row has a bar of the same width', () => {
   // act
   const bars = stdSkeletonMenuItems(5).map((row) =>
-    (row.children as FChildParams[]).find((child) => child.classes?.includes(`${skeleton}--bar`))
+    ((row.children as FlexParams[])[1].children as FChildParams[]).find((child) =>
+      child.classes?.includes(`${skeleton}--bar`)
+    )
   );
 
   // assert
@@ -37,12 +39,12 @@ test('every row has a bar of the same width', () => {
   expect(new Set(withoutIds).size).toBe(1);
 });
 
-test('a row without detail is a circle, a bar and a pill', () => {
+test('a row without detail is a left circle, a middle bar and a right circle', () => {
   // act & assert
   expect(shapeOf(stdSkeletonMenuItems(1)[0])).toEqual([
     `${skeleton}--circle`,
-    `${skeleton}--bar`,
-    `${skeleton}--pill`
+    [`${skeleton}--bar`],
+    `${skeleton}--circle`
   ]);
 });
 
@@ -50,7 +52,7 @@ test('a row without detail is a circle, a bar and a pill', () => {
 const detailShape = [
   `${skeleton}--circle`,
   [`${skeleton}--bar`, `${skeleton}--detail`],
-  `${skeleton}--pill`
+  `${skeleton}--circle`
 ];
 
 test('a row with detail has a detail bar below its bar, in a column', () => {

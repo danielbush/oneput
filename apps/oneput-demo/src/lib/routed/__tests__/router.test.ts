@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Controller, type AppObject } from '@oneput/oneput';
-import { routeMachine } from '@oneput/oneput/shared/routing/xstate/routeMachine.js';
+import { routeByState } from '@oneput/oneput/shared/routing/xstate/routeByState.js';
 import { waitForState } from '@oneput/oneput/shared/test/index.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createActor, setup } from 'xstate';
@@ -118,7 +118,7 @@ describe('routed declarative async search', () => {
     actor.start();
     const searchShown = menuHas(ctl, 'instructions');
     const home: AppObject = {};
-    const route = routeMachine(ctl, actor, {
+    const route = routeByState(ctl, actor, {
       search: asyncSearch.fromChild(ctl, 'search'),
       home: () => home
     });
@@ -173,7 +173,7 @@ describe('routed declarative async search', () => {
     const actor = createActor(parentMachine);
     actor.start();
     const firstShown = menuHas(ctl, 'instructions');
-    const route = routeMachine(ctl, actor, {
+    const route = routeByState(ctl, actor, {
       search: asyncSearch.fromChild(ctl, 'search'),
       done: () => ({})
     });

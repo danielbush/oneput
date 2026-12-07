@@ -4,11 +4,11 @@
  */
 import type { Controller } from '../../../controllers/controller.js';
 import {
-  routeMachine,
+  routeByState,
   type AppMap,
   type MachineActor,
   type MachineSnapshot
-} from './routeMachine.js';
+} from './routeByState.js';
 
 /**
  * The part of an XState actor that {@link createActorRouter} uses. The event
@@ -22,7 +22,7 @@ export type RoutableActor = MachineActor<MachineSnapshot> & {
 };
 
 /**
- * Connect `actor` to Oneput with {@link routeMachine}. `appsFor` gives the
+ * Connect `actor` to Oneput with {@link routeByState}. `appsFor` gives the
  * route map. Give an actor that is not started: the router starts and stops it.
  *
  * Call `start` one time only, because a stopped XState actor cannot start
@@ -35,7 +35,7 @@ export function createActorRouter<A extends RoutableActor>(
 ) {
   /** The controller given to `start`. It is set only while the router runs. */
   let startedCtl: Controller | undefined;
-  let routing: ReturnType<typeof routeMachine> | undefined;
+  let routing: ReturnType<typeof routeByState> | undefined;
   let unregisterDestroy: (() => void) | undefined;
 
   const send = ((event: never) => actor.send(event)) as A['send'];
@@ -64,7 +64,7 @@ export function createActorRouter<A extends RoutableActor>(
       unregisterDestroy = ctl.onDestroy(stop);
       actor.start();
       if (!startedCtl) return;
-      const next = routeMachine(ctl, actor, appsFor(ctl, send));
+      const next = routeByState(ctl, actor, appsFor(ctl, send));
       // The first `onStart` can stop the router before there is a handle to keep.
       if (!startedCtl) next.stop();
       else routing = next;

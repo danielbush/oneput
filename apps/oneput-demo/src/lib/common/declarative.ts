@@ -15,7 +15,7 @@ import type { ViewSources } from '@oneput/oneput/shared/declarative/model/ViewSo
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
 import { infoRow } from '@oneput/oneput/shared/declarative/infoRow.js';
 import { standardRow } from '@oneput/oneput/shared/declarative/standardRow.js';
-import { fromChild, type StateValue } from '@oneput/oneput/shared/routing/xstate/routeMachine.js';
+import { fromChild, type StateValue } from '@oneput/oneput/shared/routing/xstate/routeByState.js';
 import type { ActorLogic, ActorRef, Snapshot as ActorSnapshot } from 'xstate';
 import { viewLayouts } from './layout.js';
 
@@ -69,7 +69,7 @@ export function declarativeAppWith<
   type Actor = ActorRef<Snapshot, OneputEvent | Event>;
   return {
     machine,
-    /** The `routeMachine` entry for the actor that the parent invokes as `id`. */
+    /** The `routeByState` entry for the actor that the parent invokes as `id`. */
     fromChild: (ctl: Controller, id: string) =>
       fromChild(id, (_, child: Actor) => attachAppObjectActor(ctl, child, content, viewLayouts))
   };

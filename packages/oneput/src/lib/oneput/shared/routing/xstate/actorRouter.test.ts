@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Controller } from '../../../controllers/controller.js';
 import type { AppObject } from '../../../types.js';
 import { createActorRouter } from './actorRouter.js';
-import type { MachineSnapshot } from './routeMachine.js';
+import type { MachineSnapshot } from './routeByState.js';
 
 /**
  * An actor as createActorRouter sees it, with an EMBEDDED_STUB for XState:

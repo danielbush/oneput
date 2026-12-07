@@ -10,7 +10,7 @@ import { routeApp } from '../routeApp.js';
 export type StateValue = string | { [state: string]: StateValue | undefined };
 
 /**
- * The part of an XState snapshot that routeMachine reads: the state value,
+ * The part of an XState snapshot that routeByState reads: the state value,
  * the status (`done` once the machine reached a final state), and the
  * invoked children by invoke id.
  */
@@ -21,7 +21,7 @@ export type MachineSnapshot = {
 };
 
 /**
- * The part of an XState actor that routeMachine uses. Any XState actor fits
+ * The part of an XState actor that routeByState uses. Any XState actor fits
  * it, so Oneput needs no import from XState.
  */
 export type MachineActor<S extends MachineSnapshot> = {
@@ -92,11 +92,11 @@ export function findApp<S, A = unknown>(
   const entry = apps[name];
   const at = [...path, name];
   if (entry === undefined)
-    throw new Error(`routeMachine: no AppObject for state '${at.join('.')}'`);
+    throw new Error(`routeByState: no AppObject for state '${at.join('.')}'`);
   if (typeof entry === 'function') return { path: at.join('.'), make: entry };
   if (entry instanceof ChildRoute) return { path: at.join('.'), child: entry };
   if (child === undefined) {
-    throw new Error(`routeMachine: state '${at.join('.')}' has a map but no child state`);
+    throw new Error(`routeByState: state '${at.join('.')}' has a map but no child state`);
   }
   return findApp(child, entry, at);
 }
@@ -105,7 +105,7 @@ function oneChild(value: { [name: string]: StateValue | undefined }, path: strin
   const entries = Object.entries(value);
   if (entries.length !== 1) {
     const at = path.length ? path.join('.') : 'the root';
-    throw new Error(`routeMachine: parallel states under ${at} are not supported`);
+    throw new Error(`routeByState: parallel states under ${at} are not supported`);
   }
   return entries[0];
 }
@@ -184,7 +184,7 @@ export function resolveRoute(
  * A route that is not settled (see {@link resolveRoute}) keeps the AppObject
  * that is shown.
  */
-export function routeMachine<A extends MachineActor<MachineSnapshot>>(
+export function routeByState<A extends MachineActor<MachineSnapshot>>(
   ctl: Controller,
   actor: A,
   apps: AppMap<ReturnType<A['getSnapshot']>, A>
@@ -192,7 +192,7 @@ export function routeMachine<A extends MachineActor<MachineSnapshot>>(
   const root = actor as MachineActor<MachineSnapshot>;
   const map = apps as AppMap<never, never>;
   const first = resolveRoute(root, map);
-  if (!first) throw new Error('routeMachine: the route is not settled at the start');
+  if (!first) throw new Error('routeByState: the route is not settled at the start');
   let current = first;
   const get = () => {
     current = resolveRoute(root, map) ?? current;

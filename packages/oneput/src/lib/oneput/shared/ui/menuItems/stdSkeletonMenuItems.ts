@@ -12,15 +12,14 @@ import { stdMenuItem } from './stdMenuItem.js';
  *
  * Items are `canFilter: false` so typing never matches or highlights them, and
  * `ignored` so they never take focus. They are hidden from assistive technology.
- * Appearance comes from `oneput__skeleton-menu-item` and
- * `oneput__menu-item-skeleton*` classes in oneput-defaults.css.
+ * Appearance comes from `oneput__skeleton*` classes in oneput-defaults.css.
  *
  * @param count number of placeholder rows (default 3)
  * @param options.detail adds a detail bar below each row's bar
  */
 export function stdSkeletonMenuItems(count = 3, { detail = false } = {}): MenuItem[] {
   const circle = (b: FlexChildBuilder) => [
-    b.fchild({ classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--circle'] })
+    b.fchild({ classes: ['oneput__skeleton', 'oneput__skeleton--circle'] })
   ];
   // A non-breaking space keeps a line of text's height; CSS draws the bar over it.
   const line = '\u00a0';

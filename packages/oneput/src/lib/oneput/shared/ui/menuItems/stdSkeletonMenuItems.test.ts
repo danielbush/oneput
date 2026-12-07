@@ -22,6 +22,7 @@ function shapeOf(row: MenuItem) {
   const slot = (id: string) => (find(row, id) as FlexParams | undefined)?.children?.[0];
   return {
     std: row.classes?.includes('oneput__std-menu-item'),
+    hidden: row.attr?.['aria-hidden'],
     left: (slot(ids.left) as FChildParams | undefined)?.classes,
     right: (slot(ids.right) as FChildParams | undefined)?.classes,
     title: find(row, ids.title) !== undefined,
@@ -33,6 +34,7 @@ function shapeOf(row: MenuItem) {
 const circle = ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--circle'];
 const plainShape = {
   std: true,
+  hidden: 'true',
   left: circle,
   right: circle,
   title: true,

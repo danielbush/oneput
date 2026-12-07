@@ -11,7 +11,7 @@ import { stdMenuItem } from './stdMenuItem.js';
  * icon slots, and bars where the title and the detail go.
  *
  * Items are `canFilter: false` so typing never matches or highlights them, and
- * `ignored` so they never take focus.
+ * `ignored` so they never take focus. They are hidden from assistive technology.
  * Appearance comes from `oneput__skeleton-menu-item` and
  * `oneput__menu-item-skeleton*` classes in oneput-defaults.css.
  *
@@ -28,6 +28,7 @@ export function stdSkeletonMenuItems(count = 3, { detail = false } = {}): MenuIt
     stdMenuItem({
       id: `oneput-skeleton-${i}`,
       classes: ['oneput__menu-item', 'oneput__skeleton-menu-item'],
+      attr: { 'aria-hidden': 'true' },
       canFilter: false,
       ignored: true,
       left: circle,

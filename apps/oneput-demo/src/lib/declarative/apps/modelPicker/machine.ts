@@ -38,7 +38,7 @@ export function createMachine(runtime: ManagedRuntime.ManagedRuntime<ModelServic
           view: {
             params: { busy: true },
             slots: { status: 'Loading...' },
-            menu: { loading: true }
+            menu: { loading: { detail: true } }
           }
         },
         invoke: {

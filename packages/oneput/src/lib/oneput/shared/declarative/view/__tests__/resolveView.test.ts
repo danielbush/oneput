@@ -293,9 +293,9 @@ describe('layouts', () => {
   });
 });
 
-/** True when a skeleton row has a detail bar. */
+/** True when a skeleton row has a detail section. */
 function hasDetail(item: unknown) {
-  return JSON.stringify(item).includes('oneput__menu-item-skeleton--detail');
+  return JSON.stringify(item).includes('oneput__std-menu-item-bottom-center');
 }
 
 describe('loading menu', () => {

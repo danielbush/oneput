@@ -1123,7 +1123,9 @@
 
   /* #region menu item skeleton loader */
 
-  .oneput__menu-item-skeleton {
+  .oneput__menu-item-skeleton,
+  .oneput__skeleton-menu-item .oneput__std-menu-item-title::before,
+  .oneput__skeleton-menu-item .oneput__std-menu-item-bottom-center::before {
     display: block;
     border-radius: 4px;
     background: linear-gradient(
@@ -1148,21 +1150,34 @@
     border-radius: 999px;
   }
 
-  /* Like .oneput__std-menu-item-center: the middle takes the rest of the row,
-     so the right circle sits at the far edge. */
-  .oneput__menu-item-skeleton-lines {
-    flex: 1 1 0;
-    min-width: 0;
-    align-items: flex-start;
-    gap: 0.4rem;
+  /* A real row is usually a button, which has a transparent border (see
+     `.oneput__container button`); match it so rows don't jump on load. */
+  .oneput__skeleton-menu-item {
+    border: 0.5px solid rgb(0 0 0 / 0);
   }
 
-  .oneput__menu-item-skeleton--bar {
+  /* The title and detail hold a non-breaking space, so a skeleton row is as
+     tall as a real stdMenuItem; the bars are drawn over that space. */
+  .oneput__skeleton-menu-item .oneput__std-menu-item-title,
+  .oneput__skeleton-menu-item .oneput__std-menu-item-bottom-center {
+    position: relative;
+  }
+
+  .oneput__skeleton-menu-item .oneput__std-menu-item-title::before,
+  .oneput__skeleton-menu-item .oneput__std-menu-item-bottom-center::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  .oneput__skeleton-menu-item .oneput__std-menu-item-title::before {
     width: 70%;
     height: 0.8rem;
   }
 
-  .oneput__menu-item-skeleton--detail {
+  .oneput__skeleton-menu-item .oneput__std-menu-item-bottom-center::before {
     width: 40%;
     height: 0.6rem;
   }

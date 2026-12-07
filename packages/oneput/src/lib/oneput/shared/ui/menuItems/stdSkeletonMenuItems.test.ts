@@ -1,17 +1,45 @@
 import { expect, test } from 'vitest';
 import { Controller } from '../../../controllers/controller.js';
 import type { FChildParams, FlexParams, MenuItem } from '../../../types.js';
+import { StdMenuItemIds } from './stdMenuItem.js';
 import { loadingMenu, stdSkeletonMenuItems } from './stdSkeletonMenuItems.js';
 
-const skeleton = 'oneput__menu-item-skeleton';
+type Node = FlexParams | FChildParams;
 
-/** The skeleton classes of a row, in order, with nested children in a list. */
-function shapeOf(node: FlexParams | FChildParams): unknown {
-  if ('children' in node && Array.isArray(node.children)) {
-    return node.children.map((child) => shapeOf(child as FlexParams | FChildParams));
+function find(node: Node, id: string): Node | undefined {
+  if (node.id === id) return node;
+  if (!('children' in node) || !Array.isArray(node.children)) return undefined;
+  for (const child of node.children as Node[]) {
+    const found = find(child, id);
+    if (found) return found;
   }
-  return node.classes?.find((name) => typeof name === 'string' && name.startsWith(`${skeleton}--`));
+  return undefined;
 }
+
+/** The `stdMenuItem` sections a skeleton row has, and what its icon slots hold. */
+function shapeOf(row: MenuItem) {
+  const ids = new StdMenuItemIds(row.id);
+  const slot = (id: string) => (find(row, id) as FlexParams | undefined)?.children?.[0];
+  return {
+    std: row.classes?.includes('oneput__std-menu-item'),
+    left: (slot(ids.left) as FChildParams | undefined)?.classes,
+    right: (slot(ids.right) as FChildParams | undefined)?.classes,
+    title: find(row, ids.title) !== undefined,
+    divider: find(row, ids.divider) !== undefined,
+    bottom: find(row, ids.bottomCenter) !== undefined
+  };
+}
+
+const circle = ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--circle'];
+const plainShape = {
+  std: true,
+  left: circle,
+  right: circle,
+  title: true,
+  divider: false,
+  bottom: false
+};
+const detailShape = { ...plainShape, divider: true, bottom: true };
 
 test.each([
   ['stdSkeletonMenuItems', () => stdSkeletonMenuItems()],
@@ -25,48 +53,34 @@ test.each([
   ]);
 });
 
-test('every row has a bar of the same width', () => {
+test('every row is the same apart from its IDs', () => {
   // act
-  const bars = stdSkeletonMenuItems(5).map((row) =>
-    ((row.children as FlexParams[])[1].children as FChildParams[]).find((child) =>
-      child.classes?.includes(`${skeleton}--bar`)
-    )
+  const rows = stdSkeletonMenuItems(5, { detail: true }).map((row) =>
+    JSON.stringify(row).replace(/oneput-skeleton-\d+/g, '')
   );
 
   // assert
-  expect(bars.every((bar) => bar !== undefined)).toBe(true);
-  const withoutIds = bars.map((bar) => JSON.stringify({ ...bar, id: undefined }));
-  expect(new Set(withoutIds).size).toBe(1);
+  expect(new Set(rows).size).toBe(1);
 });
 
-test('a row without detail is a left circle, a middle bar and a right circle', () => {
+test('a row without detail is a stdMenuItem with circles in its icon slots and no bottom', () => {
   // act & assert
-  expect(shapeOf(stdSkeletonMenuItems(1)[0])).toEqual([
-    `${skeleton}--circle`,
-    [`${skeleton}--bar`],
-    `${skeleton}--circle`
-  ]);
+  expect(shapeOf(stdSkeletonMenuItems(1)[0])).toEqual(plainShape);
 });
 
-/** A row with a detail bar below its main bar. */
-const detailShape = [
-  `${skeleton}--circle`,
-  [`${skeleton}--bar`, `${skeleton}--detail`],
-  `${skeleton}--circle`
-];
-
-test('a row with detail has a detail bar below its bar, in a column', () => {
-  // act
-  const rows = stdSkeletonMenuItems(2, { detail: true });
-
-  // assert
-  expect(rows.map(shapeOf)).toEqual([detailShape, detailShape]);
-  expect(rows.map((row) => (row.children as FlexParams[])[1].type)).toEqual(['vflex', 'vflex']);
+test('a row with detail is a stdMenuItem with a divider and a bottom', () => {
+  // act & assert
+  expect(stdSkeletonMenuItems(2, { detail: true }).map(shapeOf)).toEqual([
+    detailShape,
+    detailShape
+  ]);
 });
 
 test('detail false gives the plain rows', () => {
   // act & assert
-  expect(stdSkeletonMenuItems(2, { detail: false })).toEqual(stdSkeletonMenuItems(2));
+  expect(JSON.stringify(stdSkeletonMenuItems(2, { detail: false }))).toBe(
+    JSON.stringify(stdSkeletonMenuItems(2))
+  );
 });
 
 test.each([
@@ -96,6 +110,6 @@ test.each([
   expect(rows.map((row) => row.id)).toEqual(
     Array.from({ length: count }, (_, i) => `oneput-skeleton-${i}`)
   );
-  expect(JSON.stringify(rows).includes(`${skeleton}--detail`)).toBe(detail);
+  expect(rows.map((row) => shapeOf(row).bottom)).toEqual(Array(count).fill(detail));
   ctl._destroy();
 });

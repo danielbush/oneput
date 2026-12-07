@@ -1,38 +1,39 @@
-import { menuItem, type FlexChildBuilder } from '../../../lib/builder.js';
+import type { FlexChildBuilder } from '../../../lib/builder.js';
 import type { Menu, MenuItem } from '../../../types.js';
+import { stdMenuItem } from './stdMenuItem.js';
 
 /**
  * Placeholder menu rows shown while real menu items load. Useful when
  * transitioning between AppObjects (`ctl.menu.setMenu({ id, items })`) or as
  * the debounce placeholder for an async menu (`setMenuItemsFnAsync`).
  *
- * Each row mirrors a `stdMenuItem`: a left circle, bars in the middle and a
- * right circle at the far edge.
+ * Each row is a `stdMenuItem`, so it has a real row's height: circles in the
+ * icon slots, and bars where the title and the detail go.
  *
  * Items are `canFilter: false` so typing never matches or highlights them, and
  * `ignored` so they never take focus.
- * Appearance comes from `oneput__menu-item-skeleton*` classes in
- * oneput-defaults.css.
+ * Appearance comes from `oneput__skeleton-menu-item` and
+ * `oneput__menu-item-skeleton*` classes in oneput-defaults.css.
  *
  * @param count number of placeholder rows (default 3)
  * @param options.detail adds a detail bar below each row's bar
  */
 export function stdSkeletonMenuItems(count = 3, { detail = false } = {}): MenuItem[] {
-  const shape = (b: FlexChildBuilder, name: string) =>
-    b.fchild({ classes: ['oneput__menu-item-skeleton', `oneput__menu-item-skeleton--${name}`] });
+  const circle = (b: FlexChildBuilder) => [
+    b.fchild({ classes: ['oneput__menu-item-skeleton', 'oneput__menu-item-skeleton--circle'] })
+  ];
+  // A non-breaking space keeps a line of text's height; CSS draws the bar over it.
+  const line = '\u00a0';
   return Array.from({ length: count }, (_, i) =>
-    menuItem({
+    stdMenuItem({
       id: `oneput-skeleton-${i}`,
+      classes: ['oneput__menu-item', 'oneput__skeleton-menu-item'],
       canFilter: false,
       ignored: true,
-      children: (b) => [
-        shape(b, 'circle'),
-        b.vflex({
-          classes: ['oneput__menu-item-skeleton-lines'],
-          children: (b) => (detail ? [shape(b, 'bar'), shape(b, 'detail')] : [shape(b, 'bar')])
-        }),
-        shape(b, 'circle')
-      ]
+      left: circle,
+      right: circle,
+      textContent: line,
+      bottom: detail ? { textContent: line } : undefined
     })
   );
 }

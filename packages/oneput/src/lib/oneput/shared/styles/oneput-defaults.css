@@ -1153,6 +1153,16 @@
     height: 0.8rem;
   }
 
+  .oneput__menu-item-skeleton-lines {
+    flex: 1 1 0;
+    gap: 0.4rem;
+  }
+
+  .oneput__menu-item-skeleton--detail {
+    width: 40%;
+    height: 0.6rem;
+  }
+
   .oneput__menu-item-skeleton--pill {
     width: 2.5rem;
     height: 0.8rem;

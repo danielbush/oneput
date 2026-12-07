@@ -1,5 +1,6 @@
 import type { ActionBinding } from '../../../lib/bindings.js';
 import type { AppLayoutParams, Menu, UIFlags } from '../../../types.js';
+import type { MenuLoading } from '../../ui/menuItems/stdSkeletonMenuItems.js';
 import type { RowBuilders, RowParams } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
 import type { Fill, Text } from '../view/Fill.js';
@@ -85,8 +86,11 @@ export type ViewDef<
     items?: readonly ViewRow<Rows, Source, Event>[];
     /** Dynamic `menu` source whose rows render before `items`. */
     $from?: List;
-    /** Show skeleton rows instead of the rows: `true` shows 3, a number sets how many. */
-    loading?: boolean | number;
+    /**
+     * Show skeleton rows instead of the rows: `true` shows 3, a number sets how
+     * many, and `{ count?, detail? }` can add detail bars.
+     */
+    loading?: boolean | MenuLoading;
   };
   placeholder?: Text<Source>;
   /**

@@ -293,12 +293,19 @@ describe('layouts', () => {
   });
 });
 
+/** True when a skeleton row has a detail bar. */
+function hasDetail(item: unknown) {
+  return JSON.stringify(item).includes('oneput__menu-item-skeleton--detail');
+}
+
 describe('loading menu', () => {
-  test.each<[true | number, number]>([
+  test.each<[true | number | { count?: number; detail?: boolean }, number]>([
     [true, 3],
     [5, 5],
-    [0, 0]
-  ])('loading: %s shows %i skeleton rows in place of the rows', (loading, count) => {
+    [0, 0],
+    [{ detail: true }, 3],
+    [{ count: 5, detail: true }, 5]
+  ])('loading: %o shows %i skeleton rows in place of the rows', (loading, count) => {
     // arrange
     const pages = createPages<PageView>(
       { layout: 'plain', menu: { id: 'pages', $from: 'pages' } },
@@ -313,6 +320,8 @@ describe('loading menu', () => {
     expect(menu.items.map((item) => item && item.id)).toEqual(
       Array.from({ length: count }, (_, i) => `oneput-skeleton-${i}`)
     );
+    const detail = typeof loading === 'object' && loading.detail === true;
+    expect(menu.items.every((item) => hasDetail(item) === detail)).toBe(true);
   });
 
   test('a child with loading false shows the rows', () => {

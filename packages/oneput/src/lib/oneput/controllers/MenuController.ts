@@ -14,7 +14,7 @@ import { CurrentMenu } from './helpers/CurrentMenu.js';
 import { GenerativeMenuManager } from './helpers/GenerativeMenuManager.js';
 import { FilterManager } from './helpers/FilterManager.js';
 import { PointerFocusGuard } from './helpers/PointerFocusGuard.js';
-import { loadingMenu } from '../shared/ui/menuItems/stdSkeletonMenuItems.js';
+import { loadingMenu, type MenuLoading } from '../shared/ui/menuItems/stdSkeletonMenuItems.js';
 import { tick } from 'svelte';
 
 type MenuInputMode = 'none' | 'filter' | 'generative';
@@ -473,10 +473,10 @@ export class MenuController {
    *   }
    * ```
    *
-   * @param count number of placeholder rows (default 3)
+   * @param loading row count (default 3), or `{ count?, detail? }` for detail bars
    */
-  setMenuLoading(count?: number) {
-    this.setMenu(loadingMenu(count));
+  setMenuLoading(loading?: MenuLoading) {
+    this.setMenu(loadingMenu(loading));
   }
 
   private setMenuOnly(params?: {

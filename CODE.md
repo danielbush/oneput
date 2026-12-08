@@ -48,7 +48,7 @@ How the code meets [NFR.md](./NFR.md): how it is structured, tested and document
   - **No arbitrary `setTimeout(0)` or settle waits** in tests — wait on an explicit event, state condition (`waitForState` / `reach`), or tracked output instead.
   - **Test Oneput AppObjects against `Controller.createNull()`** using `@oneput/oneput/shared/test` (state assertions, `Pull` reads, tracked outputs) — do not mount Svelte (`mountOneput`) in `jsdom` in consumer tests to re-prove Oneput's renderer.
   - **Split plan from execution inside `packages/oneput`:** compute menu, refresh, and focus plans as pure data tested synchronously (no timers); prove the thin Svelte/DOM boundary once in narrow `packages/oneput` tests without `MutationObserver` waits.
-  - **Use a small Playwright suite for real browser behavior** (focus/blur order, scroll, keyboard/CSS layout) rather than slow `jsdom` approximations.
+  - **Keep Playwright strictly to simple smoke tests** for a few critical real-browser happy paths (focus/blur, scroll, keyboard/CSS layout) — no complex e2e logic; push all other coverage down into fast Nullables tests.
   - Never write production code to accommodate tests; instead use configurable responses and embedded stubs, even when that means configuring a queue of return values in a nullable dependency.
 
 ## Documentation

@@ -1,5 +1,5 @@
 import type { ActionBinding } from '../../../lib/bindings.js';
-import type { AppLayoutParams, Menu, UIFlags } from '../../../types.js';
+import type { AppLayoutParams, FlexParams, Menu, UIFlags } from '../../../types.js';
 import type { MenuLoading } from '../../ui/menuItems/stdSkeletonMenuItems.js';
 import type { RowBuilders, RowParams } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
@@ -22,6 +22,9 @@ export type ViewAction<Event extends ViewEvent> = {
 };
 
 export type InputFocus = 'focused' | 'blurred';
+
+/** Builds a menu footer whose controls can send events to the machine; the value of a `menu.footer` slot source. */
+export type ViewFooter<Event extends ViewEvent> = (send: (event: Event) => void) => FlexParams;
 
 export type ViewSettings = Pick<
   UIFlags,
@@ -91,6 +94,8 @@ export type ViewDef<
      * many, and `{ count?, detail? }` can add detail bars.
      */
     loading?: boolean | MenuLoading;
+    /** Pinned footer (`Menu['footer']`) from a {@link ViewFooter} source; `false` clears a parent's. */
+    footer?: Extract<Fill<ViewFooter<Event>, Source>, { $from: unknown }> | false;
   };
   placeholder?: Text<Source>;
   /**

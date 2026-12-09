@@ -1,6 +1,6 @@
 import { slot } from '../../model/Slot.js';
 import { viewLayout, type LayoutSlots } from '../../model/ViewLayout.js';
-import type { ViewDef } from '../../model/ViewDef.js';
+import type { ViewDef, ViewFooter } from '../../model/ViewDef.js';
 import {
   component,
   type Layouts,
@@ -104,6 +104,32 @@ const sendFunction: SaveView = { inputSend: { run: () => {} } };
 // @ts-expect-error 'flag' gives a boolean; the input value is text.
 const flagInputValue: SaveView = { inputValue: { $from: 'flag' } };
 
+// The menu footer names a footer source of the view's events, or `false` to clear it.
+type FooterView = ViewDef<
+  Sources & { saveFooter: ViewFooter<{ type: 'SAVE' }> },
+  never,
+  { type: 'SAVE' },
+  Rows,
+  Layouts
+>;
+const menuFooters: FooterView[] = [
+  { menu: { footer: { $from: 'saveFooter' } } },
+  { menu: { footer: false } }
+];
+// @ts-expect-error 'known' gives text, not a footer.
+const textFooter: FooterView = { menu: { footer: { $from: 'known' } } };
+// @ts-expect-error Inline footer functions are not allowed in machine config; use `{ $from }`.
+const inlineFooter: FooterView = { menu: { footer: () => ({ id: 'f', type: 'hflex' }) } };
+type OtherEventFooterView = ViewDef<
+  Sources & { saveFooter: ViewFooter<{ type: 'SAVE' }> },
+  never,
+  { type: 'OTHER' },
+  Rows,
+  Layouts
+>;
+// @ts-expect-error 'saveFooter' sends SAVE, which a view of OTHER cannot take.
+const footerOfOtherEvents: OtherEventFooterView = { menu: { footer: { $from: 'saveFooter' } } };
+
 // An action with no event declines, so its key does what the browser does.
 const declined: SaveView = { actions: { DO_ACTION: {} } };
 // Focus intent is a literal: the input is focused or blurred, and the menu names a row ID.
@@ -192,6 +218,9 @@ const textarea: PlainView = {
 };
 
 void [
+  menuFooters,
+  textFooter,
+  footerOfOtherEvents,
   unknownLayout,
   wrongSlot,
   unknownSlot,

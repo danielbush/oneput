@@ -1,8 +1,8 @@
-import { err, Result } from 'neverthrow';
+import { err, ok, Result } from 'neverthrow';
 import type { Menu } from '../../../types.js';
 import { loadingMenu } from '../../ui/menuItems/stdSkeletonMenuItems.js';
 import type { RowBuilders, RowParams } from '../model/RowBuilder.js';
-import type { SharedParams } from '../model/ViewDef.js';
+import type { SharedParams, ViewFooter } from '../model/ViewDef.js';
 import type { LayoutSlots, ViewLayout, ViewLayouts } from '../model/ViewLayout.js';
 import type { ViewEvent } from '../model/ViewEvent.js';
 import type { DeclaredSlots, ViewSnapshot } from '../model/ViewSnapshot.js';
@@ -28,7 +28,7 @@ function filledOf(record: Record<string, unknown>) {
  * Merges active states' `meta.view` declarations (see {@link mergeViews}) and
  * resolves all `{ $from }` references into a renderable {@link ResolvedView}.
  * Dynamic `menu.$from` rows come first, then fixed `menu.items`; `menu.loading`
- * shows skeleton rows instead.
+ * shows skeleton rows instead. `menu.footer` builds the menu's pinned footer.
  * A child's `inputFocus` replaces its parent's (see {@link gatherInputFocus}).
  */
 export function resolveView<
@@ -101,9 +101,17 @@ export function resolveView<
     inputSend: merged.inputSend
   });
 
+  const footer: Result<Menu['footer'], ViewError> =
+    menu.footer === undefined || menu.footer === false
+      ? ok(undefined)
+      : reader
+          .readMenuValue(menu.footer)
+          .andThen((build) => attempt(() => (build as ViewFooter<Event>)(activate)));
+  if (footer.isErr()) return err(footer.error);
+
   if (menu.loading !== undefined && menu.loading !== false) {
     const shown = loadingMenu(menu.loading === true ? undefined : menu.loading);
-    return readValues().map((values) => resolved(values, shown));
+    return readValues().map((values) => resolved(values, { ...shown, footer: footer.value }));
   }
 
   let listRows: readonly AnyRow<Event>[] = [];
@@ -117,6 +125,11 @@ export function resolveView<
     resolveRows([...listRows, ...merged.fixedRows], sources.menuItem, reader, activate),
     readValues()
   ]).map(([items, values]) =>
-    resolved(values, { id: menuId, focusBehaviour: menu.focusBehaviour, items })
+    resolved(values, {
+      id: menuId,
+      focusBehaviour: menu.focusBehaviour,
+      items,
+      footer: footer.value
+    })
   );
 }

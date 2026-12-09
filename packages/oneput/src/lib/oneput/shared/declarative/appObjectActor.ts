@@ -21,7 +21,7 @@ type OwnedViewActor<Snapshot, Event extends { type: string }> = AttachedViewActo
  *   `stopped`) and stops the actor. On `done`, the AppObject exits with `snapshot.output`.
  *   An unhandled `BACK` exits the AppObject when it is current and the stack can go back.
  * - Rendering: a new snapshot refreshes the whole view. A readable source refreshes it only if
- *   the menu list or a `slot` row param reads it. Other sources update just the layout params,
+ *   the menu list, footer or a `slot` row param reads it. Other sources update just the layout params,
  *   placeholder and input text. Menu, actions, keys and focus stay as they are. `live` params
  *   patch their own row in place.
  * - Errors: if reading a source throws, the user is notified and the current view stays.

@@ -18,7 +18,7 @@ export type MergedView<Source, List extends string, Event extends ViewEvent> = P
   layoutName?: string;
   slots: Record<string, unknown>;
   params: Record<string, unknown>;
-  menu: Omit<NonNullable<ViewDef<Source, List>['menu']>, 'items'>;
+  menu: Omit<NonNullable<ViewDef<Source, List, Event>['menu']>, 'items'>;
   fixedRows: readonly AnyRow<Event>[];
   settings: ViewSettings;
   actions: Record<string, ViewAction<Event>>;

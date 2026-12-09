@@ -53,7 +53,7 @@ How the code meets [NFR.md](./NFR.md): how it is structured, tested and document
 
 ## Documentation
 
-Use ASD-STE100 (Simplified Technical English) when writing docstrings, comments and technical documentation.
+Write docstrings and comments in short, plain English: one sentence on what the construct is and why it exists — never narrate how it works or list internal states/callers, and omit docstrings on obvious internal helpers. A docstring should only need to change when the construct's purpose or contract changes.
 
 When making code changes, look for opportunities to update docs. We're progressively moving towards a "deep modules" format (from John Ousterhout's *A Philosophy of Software Design*) — modules should have simple interfaces that hide complexity. Applied to documentation, this means progressive disclosure across three layers:
 

@@ -32,7 +32,7 @@ export type ResolvedValues = {
 
 export type ResolvedView<Event extends ViewEvent = ViewEvent> = ResolvedValues & {
   menu: Menu;
-  /** Readable sources read by the menu list or `slot` row params (not `live` ones). */
+  /** Readable sources read by the menu list, footer or `slot` row params (not `live` ones). */
   menuReadables: ReadonlySet<ReadableSource<unknown>>;
   /** Re-reads {@link ResolvedValues} for the same snapshot without rebuilding rows. */
   readValues: () => Result<ResolvedValues, ViewError>;

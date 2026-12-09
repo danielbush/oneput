@@ -56,7 +56,7 @@ export class SourceReader<Snapshot, Source, List extends string> {
     this.#context = context;
   }
 
-  /** Readable sources read by the menu list or `slot` row params so far. */
+  /** Readable sources read by the menu list, footer or `slot` row params so far. */
   get menuReadables(): ReadonlySet<ReadableSource<unknown>> {
     return this.#menuReadables;
   }
@@ -64,6 +64,11 @@ export class SourceReader<Snapshot, Source, List extends string> {
   /** Gives a literal as it is, or the current value of its source. */
   read(value: unknown): Result<unknown, NameError | ReadError> {
     return this.#read(value, readCurrent);
+  }
+
+  /** As {@link read}, for a value that the menu shows. */
+  readMenuValue(value: unknown): Result<unknown, NameError | ReadError> {
+    return this.#read(value, this.#readForMenu);
   }
 
   readAll(record: Record<string, unknown>) {

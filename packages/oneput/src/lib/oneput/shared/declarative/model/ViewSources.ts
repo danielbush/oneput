@@ -11,7 +11,7 @@ export type ViewContext = {
 
 /**
  * Runtime registries referenced by name from `meta.view`:
- * - `slot`: dynamic values for layout slots, shared params, and row params
+ * - `slot`: dynamic values for layout slots, shared params, row params, and `menu.footer`
  * - `menu`: dynamic row lists referenced via `menu.$from`
  * - `menuItem`: row builders referenced via `build` (`default` is used when omitted)
  *

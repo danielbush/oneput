@@ -1,5 +1,5 @@
 import type { ActionBinding } from '../../../lib/bindings.js';
-import type { AppLayoutParams, FlexParams, Menu, UIFlags } from '../../../types.js';
+import type { AppActions, AppLayoutParams, FlexParams, Menu, UIFlags } from '../../../types.js';
 import type { MenuLoading } from '../../ui/menuItems/stdSkeletonMenuItems.js';
 import type { RowBuilders, RowParams } from './RowBuilder.js';
 import type { AllNames, TypesByName } from './Slot.js';
@@ -108,8 +108,10 @@ export type ViewDef<
    * changes rather than on every redraw.
    */
   inputFocus?: InputFocus;
-  /** Actions by ID; merged with parent states (child overrides parent). */
-  actions?: { [actionId: string]: ViewAction<Event> };
+  /** Actions by ID, or `{ $from }` referencing an {@link AppActions} slot source; static entries override dynamic ones. */
+  actions?:
+    | { [actionId: string]: ViewAction<Event> }
+    | Extract<Fill<AppActions, Source>, { $from: unknown }>;
   /** Layout send button (`inputSend`), enabled while the machine accepts `send`. */
   inputSend?: { send: Event };
   settings?: ViewSettings;

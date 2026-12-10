@@ -162,7 +162,7 @@ export class Refresher<Event extends ViewEvent> {
    */
   #apply(plan: RefreshPlan<Event>) {
     if (plan.menu) this.#menu = plan.menu;
-    if (plan.actions) this.#publishActions(plan.actions);
+    if (plan.actions) this.#publishActions(plan.actions, plan.dynamicActions);
     const { focus } = this.#shown;
     executePlan(this.#ctl, plan, this.#machine);
     // Each reset makes a new `focus` object.
@@ -170,12 +170,18 @@ export class Refresher<Event extends ViewEvent> {
     this.#shown = { ...this.#shown, ...plan.nextShown, ...(focusReset && { focus: {} }) };
   }
 
-  #publishActions(actions: NonNullable<RefreshPlan<Event>['actions']>) {
-    this.#actions = Object.fromEntries(
-      Object.entries(actions).map(([id, { send, binding }]) => [
-        id,
-        { action: () => send !== undefined && this.#machine.accept(send), binding }
-      ])
-    );
+  #publishActions(
+    actions: NonNullable<RefreshPlan<Event>['actions']>,
+    dynamicActions?: AppActions
+  ) {
+    this.#actions = {
+      ...dynamicActions,
+      ...Object.fromEntries(
+        Object.entries(actions).map(([id, { send, binding }]) => [
+          id,
+          { action: () => send !== undefined && this.#machine.accept(send), binding }
+        ])
+      )
+    };
   }
 }

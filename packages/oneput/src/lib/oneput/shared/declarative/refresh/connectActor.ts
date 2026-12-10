@@ -134,6 +134,9 @@ export function connectActor<
     onMenuItemFocus({ menuId, menuItem, index, cause }) {
       sendIfCurrent({ type: 'ITEM_FOCUSED', menuId, id: menuItem?.id, index, cause });
     },
+    onMenuOpenChange({ open }) {
+      sendIfCurrent({ type: 'MENU_OPEN_CHANGED', open });
+    },
     onInputChange({ value }) {
       sendIfCurrent({ type: 'INPUT_CHANGED', value });
     },

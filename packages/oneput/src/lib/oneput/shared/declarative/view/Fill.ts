@@ -15,7 +15,12 @@ export type Fill<T, Source> = Literal<T> | { $from: SourceFor<Source, T> };
 export type Text<Source> = Fill<string, Source>;
 
 export function isFrom(value: unknown): value is { $from: string } {
-  return typeof value === 'object' && value !== null && '$from' in value;
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    '$from' in value &&
+    typeof (value as { $from: unknown }).$from === 'string'
+  );
 }
 
 /** Null-prototype map so arbitrary slot names can't collide with `Object.prototype`. */

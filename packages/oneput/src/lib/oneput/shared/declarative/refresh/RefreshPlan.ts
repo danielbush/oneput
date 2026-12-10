@@ -1,4 +1,4 @@
-import type { AppLayoutParams, Menu, UIFlags } from '../../../types.js';
+import type { AppActions, AppLayoutParams, Menu, UIFlags } from '../../../types.js';
 import type { InputFocus } from '../model/ViewDef.js';
 import type { ViewAction } from '../model/ViewDef.js';
 import type { ViewLayout } from '../model/ViewLayout.js';
@@ -40,6 +40,8 @@ export type RefreshPlan<Event extends ViewEvent> = {
   menu?: Menu;
   /** Updates what `AppObject.actions()` returns. */
   actions?: Record<string, ViewAction<Event>>;
+  /** Dynamic actions merged before static `actions`. */
+  dynamicActions?: AppActions;
   layout?: {
     /** Set only when the layout component changes. */
     create?: ViewLayout['create'];

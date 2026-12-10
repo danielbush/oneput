@@ -22,7 +22,7 @@ describe('first view', () => {
       focusItem: 'b',
       inputSend: { send: { type: 'SAVE' } },
       actions: { SAVE: { send: { type: 'SAVE' } } },
-      settings: { enableFilter: false, clearInputAfterAction: false }
+      settings: { enableFilter: false, clearInputAfterAction: false, enableGoBack: false }
     });
 
     // act
@@ -40,6 +40,7 @@ describe('first view', () => {
       flags: {
         enableFilter: false,
         clearInputAfterAction: false,
+        enableGoBack: false,
         focusInputOnMenuOpen: false
       },
       placeholder: { to: 'Type...' },
@@ -53,6 +54,17 @@ describe('first view', () => {
         focus: { inputFocus: 'focused', focusItem: 'b' }
       }
     });
+  });
+
+  test('no enableGoBack', () => {
+    // arrange
+    const view = viewOf({ settings: {} });
+
+    // act
+    const plan = planRefresh(nothingShown, ok(view));
+
+    // assert
+    expect(plan.flags).not.toHaveProperty('enableGoBack');
   });
 
   test('no focus fields', () => {

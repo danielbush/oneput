@@ -49,6 +49,8 @@ export function planRefresh<Event extends ViewEvent>(
       enableInputElement: settings.enableInputElement,
       enableMenuItemFocus: settings.enableMenuItemFocus,
       clearInputAfterAction: settings.clearInputAfterAction,
+      // An `undefined` value would turn Back on again, so leave the key out.
+      ...(settings.enableGoBack !== undefined && { enableGoBack: settings.enableGoBack }),
       // A view that gives `inputFocus` decides input focus when the menu opens.
       focusInputOnMenuOpen: inputFocus === undefined
     },

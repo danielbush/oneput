@@ -28,7 +28,11 @@ export type ViewFooter<Event extends ViewEvent> = (send: (event: Event) => void)
 
 export type ViewSettings = Pick<
   UIFlags,
-  'enableFilter' | 'enableInputElement' | 'enableMenuItemFocus' | 'clearInputAfterAction'
+  | 'enableFilter'
+  | 'enableInputElement'
+  | 'enableMenuItemFocus'
+  | 'clearInputAfterAction'
+  | 'enableGoBack'
 >;
 
 type SlotValues<Types, Source> = [keyof Types] extends [never]

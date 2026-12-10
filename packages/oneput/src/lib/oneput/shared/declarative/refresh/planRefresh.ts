@@ -32,12 +32,13 @@ export function planRefresh<Event extends ViewEvent>(
   if (next.isErr()) return { notify: [next.error], nextShown: { current: undefined } };
 
   const view = next.value;
-  const { layout, menu, actions, settings, inputFocus, focusItem } = view;
+  const { layout, menu, actions, dynamicActions, settings, inputFocus, focusItem } = view;
   const rows = rowKey(menu);
   const rowsChanged = rows !== shown.rows;
   return {
     menu,
     actions,
+    dynamicActions,
     layout: {
       create: layout.name === shown.layout ? undefined : layout.create,
       params: layout.params,

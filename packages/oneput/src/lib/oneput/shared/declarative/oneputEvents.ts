@@ -28,6 +28,8 @@ export type OneputEvent =
    * (`false`) native focus, from any cause, including a view's `inputFocus`.
    */
   | { type: 'INPUT_FOCUS_CHANGED'; focused: boolean }
+  /** Replaces AppObject.onMenuOpenChange. */
+  | { type: 'MENU_OPEN_CHANGED'; open: boolean }
   /** Replaces AppObject.onInputChange and the active claim's value.write. */
   | { type: 'INPUT_CHANGED'; value: string }
   /** Replaces the claim's onRelease and names its menu row when it has one. */

@@ -2,7 +2,7 @@ import type { ViewAction, ViewDef, ViewSettings } from '../model/ViewDef.js';
 import type { TypesByName } from '../model/Slot.js';
 import { defaultRow, type RowFields } from '../model/ViewRow.js';
 import type { ViewEvent } from '../model/ViewEvent.js';
-import { slotRecord } from './Fill.js';
+import { isFrom, slotRecord } from './Fill.js';
 
 /** A row with its builder and param types erased. */
 export type AnyRow<Event extends ViewEvent> = RowFields<Event> & {
@@ -22,6 +22,7 @@ export type MergedView<Source, List extends string, Event extends ViewEvent> = P
   fixedRows: readonly AnyRow<Event>[];
   settings: ViewSettings;
   actions: Record<string, ViewAction<Event>>;
+  actionsFrom?: { $from: string };
 };
 
 /**
@@ -59,6 +60,7 @@ export function mergeViews<
   let inputValue: ViewDef<Source>['inputValue'];
   let inputSend: ViewDef<Source, List, Event>['inputSend'];
   let actions: Record<string, ViewAction<Event>> = {};
+  let actionsFrom: { $from: string } | undefined;
   let menu: MergedView<Source, List, Event>['menu'] = {};
   let settings: ViewSettings = {};
   let slots = slotRecord<unknown>();
@@ -72,7 +74,11 @@ export function mergeViews<
     if ('placeholder' in view) placeholder = view.placeholder;
     if ('inputValue' in view) inputValue = view.inputValue;
     if ('inputSend' in view) inputSend = view.inputSend;
-    actions = { ...actions, ...view.actions };
+    if (isFrom(view.actions)) {
+      actionsFrom = view.actions;
+    } else if (view.actions !== undefined) {
+      actions = { ...actions, ...view.actions };
+    }
     menu = { ...menu, ...view.menu };
     settings = { ...settings, ...view.settings };
     Object.assign(slots, view.slots);
@@ -91,6 +97,7 @@ export function mergeViews<
     menu,
     fixedRows: [...fixedRows.values()],
     settings,
-    actions
+    actions,
+    actionsFrom
   };
 }

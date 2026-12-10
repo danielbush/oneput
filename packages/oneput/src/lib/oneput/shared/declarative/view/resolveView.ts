@@ -1,5 +1,5 @@
 import { err, ok, Result } from 'neverthrow';
-import type { Menu } from '../../../types.js';
+import type { AppActions, Menu } from '../../../types.js';
 import { loadingMenu } from '../../ui/menuItems/stdSkeletonMenuItems.js';
 import type { RowBuilders, RowParams } from '../model/RowBuilder.js';
 import type { SharedParams, ViewFooter } from '../model/ViewDef.js';
@@ -88,6 +88,12 @@ export function resolveView<
       }))
     );
 
+  const dynamicActions: Result<AppActions | undefined, ViewError> =
+    merged.actionsFrom === undefined
+      ? ok(undefined)
+      : reader.readMenuValue(merged.actionsFrom).map((value) => value as AppActions);
+  if (dynamicActions.isErr()) return err(dynamicActions.error);
+
   const resolved = (values: ResolvedValues, shown: Menu): ResolvedView<Event> => ({
     ...values,
     menu: shown,
@@ -98,6 +104,7 @@ export function resolveView<
     inputFocus: gatherInputFocus(snapshot),
     focusItem: menu.focusItem,
     actions: merged.actions,
+    dynamicActions: dynamicActions.value,
     inputSend: merged.inputSend
   });
 

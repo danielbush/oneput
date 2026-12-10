@@ -1,5 +1,5 @@
 import type { Result } from 'neverthrow';
-import type { AppLayoutParams, Menu } from '../../../types.js';
+import type { AppActions, AppLayoutParams, Menu } from '../../../types.js';
 import type { ReadableSource } from '../model/Readable.js';
 import type { InputFocus, ViewAction, ViewSettings } from '../model/ViewDef.js';
 import type { ViewLayout } from '../model/ViewLayout.js';
@@ -47,5 +47,6 @@ export type ResolvedView<Event extends ViewEvent = ViewEvent> = ResolvedValues &
   /** Row ID to focus (`menu.focusItem`). */
   focusItem?: string;
   actions: Record<string, ViewAction<Event>>;
+  dynamicActions?: AppActions;
   inputSend?: { send: Event };
 };

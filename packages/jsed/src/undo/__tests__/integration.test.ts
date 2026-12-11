@@ -12,6 +12,7 @@ import {
 } from '../../test/util.js';
 import { Editor } from '../../editor/Editor.js';
 import type { JsedDocument } from '../../JsedDocument.js';
+import { isAnchor, isDeletedElement } from '../../lib/core/taxonomy.js';
 
 function createNullEditor(doc: JsedDocument): Editor {
   return Editor.createNull({
@@ -21,6 +22,68 @@ function createNullEditor(doc: JsedDocument): Editor {
 }
 
 describe('undo / redo integration', () => {
+  it('replays two Enter presses in a list item with inline emphasis', () => {
+    // arrange
+    const style = document.createElement('style');
+    style.textContent = 'em { display: inline; }';
+    document.head.append(style);
+    const originalHTML = '<ul><li><em>one</em></li></ul>';
+    const doc = makeRoot(originalHTML);
+    const editor = createNullEditor(doc);
+
+    try {
+      editor.start();
+
+      // act
+      const entered = editor.handleEnter();
+      const originalFocus = editor.nav.getFocus();
+      const originalCursor = editor.getCursor()?.getPlace() ?? null;
+      const originalDOM = doc.root.innerHTML;
+      const split = editor.handleEnter();
+      const splitFocus = editor.nav.getFocus();
+      const splitCursor = editor.getCursor()?.getPlace() ?? null;
+      const splitDOM = doc.root.innerHTML;
+
+      // assert
+      expect(entered.isOk()).toBe(true);
+      expect(split.isOk()).toBe(true);
+      expect(editor.serialize()).toBe('<ul><li></li><li><em>one</em></li></ul>');
+      expect(isAnchor(originalCursor)).toBe(true);
+      expect(isAnchor(splitCursor)).toBe(true);
+      expect(splitCursor).not.toBe(originalCursor);
+      expect(editor.canUndo()).toBe(true);
+
+      // act
+      while (editor.canUndo()) editor.undo();
+
+      // assert
+      expect(editor.serialize()).toBe(originalHTML);
+      const restored = doc.root.cloneNode(true) as HTMLElement;
+      for (const marker of restored.querySelectorAll('template')) {
+        if (isDeletedElement(marker)) marker.remove();
+      }
+      expect(restored.innerHTML).toBe(originalDOM);
+      expect(editor.nav.getFocus()).toBe(originalFocus);
+      expect(editor.getCursor()?.getPlace()).toBe(originalCursor);
+      expect(doc.root.contains(originalFocus)).toBe(true);
+      expect(doc.root.contains(originalCursor)).toBe(true);
+      expect(editor.canRedo()).toBe(true);
+
+      // act
+      while (editor.canRedo()) editor.redo();
+
+      // assert
+      expect(doc.root.innerHTML).toBe(splitDOM);
+      expect(editor.nav.getFocus()).toBe(splitFocus);
+      expect(editor.getCursor()?.getPlace()).toBe(splitCursor);
+      expect(doc.root.contains(splitFocus)).toBe(true);
+      expect(doc.root.contains(splitCursor)).toBe(true);
+    } finally {
+      editor.destroy();
+      style.remove();
+    }
+  });
+
   it('replays deleting an inserted empty paragraph', () => {
     // arrange
     const doc = makeRoot('<p></p>');

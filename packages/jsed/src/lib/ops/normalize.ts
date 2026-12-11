@@ -1,5 +1,6 @@
 import { anchorize } from './anchor.js';
 import { wrapInterstitials } from './implicitLine.js';
+import { placeChild } from './NormalizationChanges.js';
 
 /**
  * Re-assert the derived structure on a region a mutation just touched.
@@ -11,7 +12,7 @@ import { wrapInterstitials } from './implicitLine.js';
  * anchorize — `anchorize` is IMPLICIT_LINE-aware (it anchors inside a wrapper,
  * not around it).
  */
-export function normalize(el: HTMLElement): void {
-  wrapInterstitials(el);
-  anchorize(el);
+export function normalize(el: HTMLElement, place = placeChild): void {
+  wrapInterstitials(el, place);
+  anchorize(el, place);
 }

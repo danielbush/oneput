@@ -1,4 +1,5 @@
 import { isIgnorableNode, isImplicitLine, isToken, JSED_IMPLICIT_CLASS } from '../core/taxonomy.js';
+import { placeChild } from './NormalizationChanges.js';
 
 /**
  * Wrap interstitial text runs — bare text that sits alongside NESTED_LINE's
@@ -33,7 +34,7 @@ export function removeImplicitLines(root: HTMLElement) {
   }
 }
 
-export function wrapInterstitials(el: HTMLElement) {
+export function wrapInterstitials(el: HTMLElement, place = placeChild) {
   if (!hasBlockChild(el)) return;
   const runs: ChildNode[][] = [];
   let current: ChildNode[] = [];
@@ -54,8 +55,8 @@ export function wrapInterstitials(el: HTMLElement) {
 
   for (const run of runs) {
     const span = createImplicitLine();
-    run[0].before(span);
-    for (const node of run) span.appendChild(node);
+    place(span, { parent: el, before: run[0] });
+    for (const node of run) place(node, { parent: span, before: null });
   }
 }
 

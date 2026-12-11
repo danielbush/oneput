@@ -16,6 +16,7 @@ import {
   JSED_ANCHOR_CLASS
 } from '../core/taxonomy.js';
 import { findNextNode } from '../core/walk2.js';
+import { placeChild } from './NormalizationChanges.js';
 
 /**
  * Create an ANCHOR
@@ -272,8 +273,14 @@ export function removeAnchors(el: HTMLElement): HTMLElement[] {
 }
 
 /** Reconcile ANCHOR positions across IGNORABLE siblings while preserving CURSOR history nodes. */
-export function anchorize(el: HTMLElement): HTMLElement[] {
+export function anchorize(el: HTMLElement, place = placeChild): HTMLElement[] {
   const anchors = new Set<HTMLElement>();
+  const ensureAnchor = (parent: Node, before: ChildNode | null, existing: Node | null) => {
+    if (existing instanceof HTMLElement && isAnchor(existing) && isToken(existing)) return existing;
+    const anchor = createAnchor();
+    place(anchor, { parent, before });
+    return anchor;
+  };
   findNextNode(el, {
     ceiling: el,
     visitStart: true,
@@ -281,16 +288,20 @@ export function anchorize(el: HTMLElement): HTMLElement[] {
     shouldDescend: (node) => isFocusCandidate(node) && !isOpaque(node),
     pre: (node) => {
       // Returning void keeps the walk going; a returned Node would stop it.
-      const anchor = anchorizeLeadingSegment(node);
+      const anchor = anchorizeLeadingSegment(node, ensureAnchor);
       if (anchor) anchors.add(anchor);
     },
     post: (node) => {
-      const anchor = anchorizeAfter(node, node === el ? isSegmentContent : isAnchorBoundaryContent);
+      const anchor = anchorizeAfter(
+        node,
+        node === el ? isSegmentContent : isAnchorBoundaryContent,
+        ensureAnchor
+      );
       if (anchor) anchors.add(anchor);
     }
   });
   for (const anchor of el.querySelectorAll<HTMLElement>(`.${JSED_ANCHOR_CLASS}`)) {
-    if (!anchors.has(anchor)) anchor.remove();
+    if (!anchors.has(anchor)) place(anchor, null);
   }
   return [...anchors];
 }
@@ -307,10 +318,7 @@ function isNonIgnorable(node: Node): boolean {
   return !isIgnorable(node);
 }
 
-function ensureAnchor(parent: Node, before: ChildNode | null, existing: Node | null) {
-  if (existing instanceof HTMLElement && isAnchor(existing) && isToken(existing)) return existing;
-  return parent.insertBefore(createAnchor(), before);
-}
+type EnsureAnchor = (parent: Node, before: ChildNode | null, existing: Node | null) => HTMLElement;
 
 /**
  * Maybe insert ANCHOR at the beginning of the children of node.
@@ -318,7 +326,7 @@ function ensureAnchor(parent: Node, before: ChildNode | null, existing: Node | n
  * - Covers leading LINE_SEGMENT's for a line.
  * - Covers the case where the parent is empty, in which case we effectively append an ANCHOR.
  */
-function anchorizeLeadingSegment(node: Node) {
+function anchorizeLeadingSegment(node: Node, ensureAnchor: EnsureAnchor) {
   if (isFocusable(node) && !isOpaque(node)) {
     const firstRealSib = getNextSibling(node.firstChild, isAnchorBoundaryContent, true);
     if (!firstRealSib) {
@@ -346,7 +354,11 @@ function anchorizeLeadingSegment(node: Node) {
  * - covers interstitial LINE_SEGMENT's for a LINE.
  * - covers trailing LINE_SEGMENT's for a LINE.
  */
-function anchorizeAfter(node: Node, isBoundaryContent: (node: Node) => boolean) {
+function anchorizeAfter(
+  node: Node,
+  isBoundaryContent: (node: Node) => boolean,
+  ensureAnchor: EnsureAnchor
+) {
   // OPAQUE's are allowed here: the ANCHOR lands in the OPAQUE's parent (after
   // it), not inside it. Anchoring inside an OPAQUE is prevented by the
   // !isOpaque guards in anchorizeLeadingSegment and shouldDescend.

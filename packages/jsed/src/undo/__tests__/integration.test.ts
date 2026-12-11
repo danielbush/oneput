@@ -11,8 +11,10 @@ import {
   t
 } from '../../test/util.js';
 import { Editor } from '../../editor/Editor.js';
+import { EditorState } from '../../editor/lib/EditorState.js';
 import type { JsedDocument } from '../../JsedDocument.js';
 import { isAnchor, isDeletedElement } from '../../lib/core/taxonomy.js';
+import { getValue } from '../../lib/ops/token.js';
 
 function createNullEditor(doc: JsedDocument): Editor {
   return Editor.createNull({
@@ -22,6 +24,75 @@ function createNullEditor(doc: JsedDocument): Editor {
 }
 
 describe('undo / redo integration', () => {
+  it('redoes typing in an empty list item after exiting editing and rejecting a paragraph insert', () => {
+    // arrange
+    const originalHTML = '<ul><li></li></ul>';
+    const doc = makeRoot(originalHTML);
+    const editor = new Editor(
+      EditorState.createNull({ document: doc, userInput: Controller.createNull().input })
+    );
+    editor.start();
+    const focus = editor.nav.getFocus();
+    const originalViewDOM = doc.root.cloneNode(true);
+
+    try {
+      expect(editor.handleEnter().isOk()).toBe(true);
+      const cursor = editor.getCursor()!;
+      const seat = cursor.getPlace()!;
+      const originalEditingDOM = doc.root.cloneNode(true);
+
+      // act
+      cursor.replaceWithText(getValue(seat) + 'x');
+      const typedDOM = doc.root.cloneNode(true);
+      const typedText = seat.firstChild;
+      editor.undo();
+      const undoneEditingDOM = doc.root.cloneNode(true);
+
+      // assert
+      expect(editor.nav.getFocus()).toBe(focus);
+      expect(editor.getCursor()?.getPlace()).toBe(seat);
+      expect(editor.canUndo()).toBe(false);
+      expect(editor.canRedo()).toBe(true);
+
+      // act
+      editor.exitEditing();
+      const inserted = editor.focusOps.insertNewBefore({ tagName: 'p' });
+      while (editor.canUndo()) editor.undo();
+      const undoneViewDOM = doc.root.cloneNode(true);
+      const undoneHTML = editor.serialize();
+
+      // assert
+      expect(inserted).toBe(false);
+      expect(editor.canRedo()).toBe(true);
+      expect(editor.nav.getFocus()).toBe(focus);
+      expect(editor.getCursor()).toBeUndefined();
+
+      // act
+      while (editor.canRedo()) editor.redo();
+
+      // assert
+      expect(undoneEditingDOM.isEqualNode(originalEditingDOM)).toBe(true);
+      expect(undoneViewDOM.isEqualNode(originalViewDOM)).toBe(true);
+      expect(undoneHTML).toBe(originalHTML);
+      expect(editor.serialize()).toBe('<ul><li>x</li></ul>');
+      expect(editor.nav.getFocus()).toBe(focus);
+      expect(editor.getCursor()).toBeUndefined();
+      expect(doc.root.contains(seat)).toBe(true);
+      expect(seat.firstChild).toBe(typedText);
+
+      // act
+      const entered = editor.handleEnter();
+
+      // assert
+      expect(entered.isOk()).toBe(true);
+      expect(doc.root.isEqualNode(typedDOM)).toBe(true);
+      expect(editor.nav.getFocus()).toBe(focus);
+      expect(editor.getCursor()?.getPlace()).toBe(seat);
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it('replays two Enter presses in a list item with inline emphasis', () => {
     // arrange
     const style = document.createElement('style');

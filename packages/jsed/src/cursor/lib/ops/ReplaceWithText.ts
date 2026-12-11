@@ -150,14 +150,14 @@ export class ReplaceWithText implements UndoRecord {
       // the TOKEN's it inserted.
       return;
     }
-    // Collapse last ReplaceWithText to DeleteAtCursor
+    // Only a replacement of existing text can collapse to deletion of that text.
     if (next instanceof DeleteAtCursor) {
       if (
         next.removeToken &&
         next.removeToken.token === this.replaceText.token &&
-        next.removeToken.token.firstChild
+        this.replaceText.before !== null
       ) {
-        next.removeToken.token.firstChild.nodeValue = this.replaceText.before;
+        undoReplaceText(this.replaceText);
         return next;
       }
     }

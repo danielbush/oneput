@@ -10,7 +10,10 @@ import {
 import type { UndoRecord } from '../../../undo/index.js';
 import { findClosestFocusableAncestor } from '../../../lib/ops/focusable/find.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
+import {
+  emptyNormalization,
+  type NormalizationReplay
+} from '../../../lib/ops/NormalizationChanges.js';
 import { detokenize } from '../../../lib/ops/tokenize.js';
 
 /**
@@ -39,7 +42,7 @@ export class PatchElement implements UndoRecord {
       return;
     }
 
-    const changes = operation.alternateChildren ? normalize(element) : new NormalizationChanges();
+    const changes = operation.alternateChildren ? normalize(element) : emptyNormalization;
     state.eventsEmitter.emitElementChange({
       type: 'focusable-patched',
       element
@@ -49,7 +52,7 @@ export class PatchElement implements UndoRecord {
 
   constructor(
     private readonly operation: PatchElementOperation,
-    private readonly changes: NormalizationChanges
+    private readonly changes: NormalizationReplay
   ) {}
 
   undo(_state: EditorState): void {

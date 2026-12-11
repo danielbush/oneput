@@ -1,7 +1,10 @@
 import type { EditorState } from '../EditorState.js';
 import * as move from '../../../lib/ops/focusable/move.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
+import {
+  emptyNormalization,
+  type NormalizationReplay
+} from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
@@ -34,13 +37,13 @@ export class MoveElement implements UndoRecord {
       containers.push(destParent);
     }
     const [parent, ...otherParents] = containers;
-    const changes = parent ? normalize(parent, ...otherParents) : new NormalizationChanges();
+    const changes = parent ? normalize(parent, ...otherParents) : emptyNormalization;
     return new MoveElement(op, changes);
   }
 
   constructor(
     private readonly op: move.MoveElement,
-    private readonly changes: NormalizationChanges
+    private readonly changes: NormalizationReplay
   ) {}
 
   undo(state: EditorState) {

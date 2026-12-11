@@ -1,7 +1,10 @@
 import type { EditorState } from '../EditorState.js';
 import * as insert from '../../../lib/ops/focusable/insert.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
+import {
+  emptyNormalization,
+  type NormalizationReplay
+} from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
@@ -33,14 +36,14 @@ export class InsertElementAfter implements UndoRecord {
     });
 
     const parent = op.target.parentElement;
-    const changes = parent ? normalize(parent) : new NormalizationChanges();
+    const changes = parent ? normalize(parent) : emptyNormalization;
     return new InsertElementAfter(op, focus ?? undefined, changes);
   }
 
   constructor(
     private readonly op: insert.InsertElementAfter,
     private readonly priorFocus: HTMLElement | undefined,
-    private readonly changes: NormalizationChanges
+    private readonly changes: NormalizationReplay
   ) {}
 
   undo(state: EditorState) {

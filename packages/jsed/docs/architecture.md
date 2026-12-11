@@ -52,7 +52,7 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
     `undo*`/`redo*` counterparts).
   - **ANCHOR normalization convention.** A forward structural edit that needs
     normalization calls `normalize()` once for its affected containers and
-    retains the returned `NormalizationChanges` journal on its undo record.
+    retains the returned `NormalizationReplay` journal on its undo record.
     Undo reverses the journal before reversing the structural edit. Redo
     reapplies the structural edit and then replays the journal. Editor-level
     FOCUS operations and `SplitAtToken` reuse the recorded ANCHOR and IMPLICIT_LINE

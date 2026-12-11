@@ -2,7 +2,7 @@ import type { EditorState } from '../EditorState.js';
 import * as remove from '../../../lib/ops/focusable/remove.js';
 import { canDelete } from '../../../lib/core/dom-rules.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import type { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
+import type { NormalizationReplay } from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
@@ -32,7 +32,7 @@ export class Delete implements UndoRecord {
   constructor(
     private readonly op: remove.DeleteElement,
     private readonly undoFocusTarget: HTMLElement,
-    private readonly changes: NormalizationChanges
+    private readonly changes: NormalizationReplay
   ) {}
 
   undo(state: EditorState) {

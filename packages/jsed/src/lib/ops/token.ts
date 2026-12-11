@@ -205,6 +205,7 @@ export type ReplaceText = {
  * before / after the TOKEN is managed by adjacent separator text nodes.
  */
 export function replaceText(token: HTMLElement, val: string): ReplaceText {
+  validate(token);
   const before = isAnchor(token) ? null : getValue(token);
   const text =
     before === null ? token.ownerDocument.createTextNode('') : (token.firstChild as Text);
@@ -215,7 +216,7 @@ export function replaceText(token: HTMLElement, val: string): ReplaceText {
     before,
     after: val.trim()
   };
-  redoReplaceText(op);
+  applyReplaceText(op);
   return op;
 }
 
@@ -230,6 +231,10 @@ export function undoReplaceText(op: ReplaceText) {
 }
 
 export function redoReplaceText(op: ReplaceText) {
+  applyReplaceText(op);
+}
+
+function applyReplaceText(op: ReplaceText) {
   const { after, before, text, token } = op;
   text.data = after;
   if (before === null) {

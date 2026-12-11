@@ -1,6 +1,7 @@
 import type { EditorState } from '../EditorState.js';
 import * as insert from '../../../lib/ops/focusable/insert.js';
 import { normalize } from '../../../lib/ops/normalize.js';
+import type { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
@@ -30,33 +31,24 @@ export class AppendElement implements UndoRecord {
       element: op.element
     });
 
-    const record = new AppendElement(op, focus ?? undefined);
-    record.normalize();
-    return record;
+    const changes = normalize(op.parent);
+    return new AppendElement(op, focus ?? undefined, changes);
   }
 
   constructor(
-    private op: insert.AppendElement,
-    private priorFocus: HTMLElement | undefined
+    private readonly op: insert.AppendElement,
+    private readonly priorFocus: HTMLElement | undefined,
+    private readonly changes: NormalizationChanges
   ) {}
 
-  /**
-   * Re-assert derived structure on the append parent.
-   *
-   * `op.parent` stays put across do/undo/redo. `normalize` is idempotent.
-   */
-  private normalize() {
-    normalize(this.op.parent);
-  }
-
   undo(state: EditorState) {
+    this.changes.undo();
     insert.undoAppendElement(this.op);
     state.nav.repairFocus(this.priorFocus ?? this.op.marker);
-    this.normalize();
   }
 
   redo(_state: EditorState) {
     insert.redoAppendElement(this.op);
-    this.normalize();
+    this.changes.redo();
   }
 }

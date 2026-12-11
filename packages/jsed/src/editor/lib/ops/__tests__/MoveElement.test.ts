@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { Controller } from '@oneput/oneput';
+import { JSED_ANCHOR_CLASS, JSED_IMPLICIT_CLASS } from '../../../../lib/core/taxonomy.js';
 import { byId, frag, identifyChildren, makeRoot, p } from '../../../../test/util.js';
 import { EditorState } from '../../EditorState.js';
 import type { JsedDocument } from '../../../../JsedDocument.js';
@@ -84,6 +85,75 @@ describe('MoveElement.run', () => {
 });
 
 describe('MoveElement undo / redo', () => {
+  test('cross-parent move: replays both parents’ normalization', () => {
+    // arrange
+    const doc = makeRoot(
+      '<ul><li id="from"><p id="moved">text</p></li><li id="to">loose text</li></ul>'
+    );
+    const state = getEditorState(doc);
+    const from = byId(doc, 'from');
+    const to = byId(doc, 'to');
+    const moved = byId(doc, 'moved');
+    const anchorSelector = `.${JSED_ANCHOR_CLASS}`;
+    const implicitLineSelector = `.${JSED_IMPLICIT_CLASS}`;
+
+    // act
+    const record = MoveElement.run(state, moved, {
+      type: 'append',
+      parent: to
+    })!;
+    const fromAnchor = from.querySelector(anchorSelector);
+    const implicitLine = to.querySelector(implicitLineSelector);
+
+    // assert
+    expect(fromAnchor).not.toBeNull();
+    expect(implicitLine?.textContent).toBe('loose text');
+
+    // act
+    record.undo(state);
+
+    // assert
+    expect(moved.parentNode).toBe(from);
+    expect(from.contains(fromAnchor)).toBe(false);
+    expect(to.querySelector(implicitLineSelector)).toBeNull();
+    expect(to.textContent).toBe('loose text');
+
+    // act
+    state.tokenizer.tokenizeLineAt(to);
+    record.redo(state);
+
+    // assert
+    expect(from.querySelector(anchorSelector)).toBe(fromAnchor);
+    expect(to.querySelector(implicitLineSelector)).toBe(implicitLine);
+    expect(implicitLine?.textContent).toBe('loose text');
+    expect(moved.parentNode).toBe(to);
+
+    state.destroy();
+  });
+
+  test('undo repairs focus after removing the focused implicit line', () => {
+    // arrange
+    const doc = makeRoot(
+      '<ul><li id="from"><p id="moved">text</p></li><li id="to">loose text</li></ul>'
+    );
+    const state = getEditorState(doc);
+    const moved = byId(doc, 'moved');
+    const to = byId(doc, 'to');
+    const record = MoveElement.run(state, moved, { type: 'append', parent: to })!;
+    const implicitLine = to.querySelector<HTMLElement>(`.${JSED_IMPLICIT_CLASS}`)!;
+    state.nav.FOCUS(implicitLine);
+    expect(state.nav.getFocus()).toBe(implicitLine);
+
+    // act
+    record.undo(state);
+
+    // assert
+    expect(implicitLine.isConnected).toBe(false);
+    expect(state.nav.getFocus()).toBe(moved);
+
+    state.destroy();
+  });
+
   it('restores the prior sibling order', () => {
     const doc = makeRoot(frag(p({ id: 'p1' }, 'a'), p({ id: 'p2' }, 'b'), p({ id: 'p3' }, 'c')));
     const state = getEditorState(doc);

@@ -30,6 +30,8 @@ import {
 } from '../../../test/util.js';
 import { addImplicitLines } from '../implicitLine.js';
 import { createElementDeleteMarker } from '../focusable/retention.js';
+import { normalize } from '../normalize.js';
+import { detokenizeLine } from '../tokenize.js';
 
 describe('anchorize', () => {
   test.todo('empty root → leading anchor', () => {
@@ -82,6 +84,22 @@ describe('anchorize', () => {
     // assert
     expect(marker.nextSibling).toBe(existingAnchor);
     expect(line.childNodes).toHaveLength(2);
+  });
+
+  test('undo restores removed ANCHOR after adjacent TOKEN detokenizes', () => {
+    // arrange
+    const root = makeRawRoot(p({ id: 'line' }, a(), t('word')));
+    const line = rawById(root, 'line');
+    const anchor = line.firstChild;
+    const changes = normalize(line);
+    detokenizeLine(line);
+
+    // act
+    changes.undo();
+
+    // assert
+    expect(line.firstChild).toBe(anchor);
+    expect(line.textContent).toBe('word');
   });
 
   test.each([

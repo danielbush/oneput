@@ -4,10 +4,8 @@ import { checkPatchContent, checkPatchAttributes } from './lib/patchSafety.js';
 /**
  * A declarative update to one existing element.
  *
- * Child patches accept caller-built nodes. The shared document policy checks
- * both new children and the undo snapshot. It refuses active content.
- * Each write uses new clones, so caller changes and live edits cannot change
- * undo or redo data.
+ * Child patches accept caller-built nodes and check both child sets with the
+ * shared document policy. The forward edit copies caller nodes once.
  */
 export type ElementPatch = {
   /** Set an attribute, or remove it with `null`. */
@@ -28,7 +26,6 @@ export type ElementPatch = {
 type TouchedElementState = {
   attributes?: ReadonlyMap<string, string | null>;
   classes?: ReadonlyMap<string, boolean>;
-  children?: DocumentFragment;
 };
 
 /**
@@ -37,8 +34,9 @@ type TouchedElementState = {
 export type PatchElementOperation = {
   readonly action: 'patch-element';
   readonly element: HTMLElement;
-  readonly patch: ElementPatch;
+  readonly patch: Omit<ElementPatch, 'children'>;
   readonly before: TouchedElementState;
+  readonly alternateChildren?: DocumentFragment;
 };
 
 /**
@@ -49,18 +47,22 @@ export function patchElement(
   input: ElementPatch
 ): PatchElementOperation | null {
   if (checkElementPatch(element, input).isErr()) return null;
-  const patch = copyElementPatch(input);
-  if (!wouldChangeElement(element, patch)) {
+  if (!wouldChangeElement(element, input)) {
     return null;
   }
 
+  const patch = copyElementPatch(input);
   const before = captureTouchedState(element, patch);
+  const alternateChildren =
+    input.children && element.ownerDocument.importNode(input.children, true);
   applyElementPatch(element, patch);
+  if (alternateChildren) swapChildren(element, alternateChildren);
   return {
     action: 'patch-element',
     element,
     patch,
-    before
+    before,
+    alternateChildren
   };
 }
 
@@ -94,20 +96,24 @@ export function checkElementPatch(
  * Restore the state touched by an element patch.
  */
 export function undoPatchElement(operation: PatchElementOperation): void {
-  restoreTouchedState(operation.element, operation.before);
+  const { element, before, alternateChildren } = operation;
+  restoreTouchedState(element, before);
+  if (alternateChildren) swapChildren(element, alternateChildren);
 }
 
 /**
  * Reapply an element patch.
  */
 export function redoPatchElement(operation: PatchElementOperation): void {
-  applyElementPatch(operation.element, operation.patch);
+  const { element, patch, alternateChildren } = operation;
+  applyElementPatch(element, patch);
+  if (alternateChildren) swapChildren(element, alternateChildren);
 }
 
 /**
  * Copy caller-owned patch data so redo remains deterministic.
  */
-function copyElementPatch(patch: ElementPatch): ElementPatch {
+function copyElementPatch(patch: ElementPatch): Omit<ElementPatch, 'children'> {
   return {
     attributes: patch.attributes ? { ...patch.attributes } : undefined,
     classes: patch.classes
@@ -115,8 +121,7 @@ function copyElementPatch(patch: ElementPatch): ElementPatch {
           add: patch.classes.add ? [...patch.classes.add] : undefined,
           remove: patch.classes.remove ? [...patch.classes.remove] : undefined
         }
-      : undefined,
-    children: patch.children?.cloneNode(true) as DocumentFragment | undefined
+      : undefined
   };
 }
 
@@ -147,9 +152,12 @@ function wouldChangeElement(element: HTMLElement, patch: ElementPatch): boolean 
 }
 
 /**
- * Capture only the attributes, class tokens, and children named by a patch.
+ * Capture only the attributes and class tokens named by a patch.
  */
-function captureTouchedState(element: HTMLElement, patch: ElementPatch): TouchedElementState {
+function captureTouchedState(
+  element: HTMLElement,
+  patch: Omit<ElementPatch, 'children'>
+): TouchedElementState {
   const attributes = patch.attributes
     ? new Map(Object.keys(patch.attributes).map((name) => [name, element.getAttribute(name)]))
     : undefined;
@@ -160,15 +168,14 @@ function captureTouchedState(element: HTMLElement, patch: ElementPatch): Touched
 
   return {
     attributes,
-    classes,
-    children: patch.children === undefined ? undefined : cloneChildren(element)
+    classes
   };
 }
 
 /**
- * Apply attributes, class removals, class additions, and children in order.
+ * Apply attributes, class removals, and class additions in order.
  */
-function applyElementPatch(element: HTMLElement, patch: ElementPatch): void {
+function applyElementPatch(element: HTMLElement, patch: Omit<ElementPatch, 'children'>): void {
   for (const [name, value] of Object.entries(patch.attributes ?? {})) {
     if (value === null) {
       element.removeAttribute(name);
@@ -182,10 +189,6 @@ function applyElementPatch(element: HTMLElement, patch: ElementPatch): void {
   }
   for (const token of patch.classes?.add ?? []) {
     element.classList.add(token);
-  }
-
-  if (patch.children !== undefined) {
-    element.replaceChildren(patch.children.cloneNode(true));
   }
 }
 
@@ -204,15 +207,11 @@ function restoreTouchedState(element: HTMLElement, state: TouchedElementState): 
   for (const [token, present] of state.classes ?? []) {
     element.classList.toggle(token, present);
   }
-
-  if (state.children !== undefined) {
-    element.replaceChildren(state.children.cloneNode(true));
-  }
 }
 
-/** Copy children without parsing or moving live nodes. */
-function cloneChildren(element: HTMLElement): DocumentFragment {
-  const fragment = element.ownerDocument.createDocumentFragment();
-  for (const child of element.childNodes) fragment.append(child.cloneNode(true));
-  return fragment;
+/** Keep the inactive child set intact so history can replay the same nodes. */
+function swapChildren(element: HTMLElement, alternate: DocumentFragment): void {
+  const current = [...element.childNodes];
+  element.replaceChildren(alternate);
+  for (const child of current) alternate.appendChild(child);
 }

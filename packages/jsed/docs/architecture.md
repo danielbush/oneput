@@ -50,13 +50,14 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
   - The records replay the tripartite (do / undo / redo op-record) shape of the
     low-level `lib/ops` mutations (e.g. `focusable.deleteElement` and its
     `undo*`/`redo*` counterparts).
-  - **ANCHOR normalization convention.** Structural `UndoRecord`s own the
-    region they normalize. Operations such as `InsertAfter` re-derive ANCHOR's
-    in each replay direction using the idempotent `normalize` operation.
-    `SplitAtToken` keeps the changes returned by `normalize` alongside the split because
-    the split boundary and CURSOR can refer to ANCHOR nodes. Undo reverses those
-    changes before merging the two sides, and redo restores the same nodes after
-    splitting again.
+  - **ANCHOR normalization convention.** A forward structural edit that needs
+    normalization calls `normalize()` once for its affected containers and
+    retains the returned `NormalizationChanges` journal on its undo record.
+    Undo reverses the journal before reversing the structural edit. Redo
+    reapplies the structural edit and then replays the journal. Editor-level
+    FOCUS operations and `SplitAtToken` reuse the recorded ANCHOR and IMPLICIT_LINE
+    nodes during replay so history can refer to the same nodes. Applying this
+    convention to `DeleteSelection` in `lib/ops/selection.ts` is a follow-up.
   - may expand or be generalised in future to support operation transform
 
 - `src/input`

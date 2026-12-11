@@ -10,6 +10,7 @@ import {
 import type { UndoRecord } from '../../../undo/index.js';
 import { findClosestFocusableAncestor } from '../../../lib/ops/focusable/find.js';
 import { normalize } from '../../../lib/ops/normalize.js';
+import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
 import { detokenize } from '../../../lib/ops/tokenize.js';
 
 /**
@@ -38,34 +39,27 @@ export class PatchElement implements UndoRecord {
       return;
     }
 
-    const record = new PatchElement(operation);
-    record.normalize();
+    const changes = operation.alternateChildren ? normalize(element) : new NormalizationChanges();
     state.eventsEmitter.emitElementChange({
       type: 'focusable-patched',
       element
     });
-    return record;
+    return new PatchElement(operation, changes);
   }
 
-  constructor(private operation: PatchElementOperation) {}
+  constructor(
+    private readonly operation: PatchElementOperation,
+    private readonly changes: NormalizationChanges
+  ) {}
 
   undo(_state: EditorState): void {
+    this.changes.undo();
     undoPatchElement(this.operation);
-    this.normalize();
   }
 
   redo(_state: EditorState): void {
     redoPatchElement(this.operation);
-    this.normalize();
-  }
-
-  /**
-   * Re-assert derived structure after replacing authored child markup.
-   */
-  private normalize(): void {
-    if (this.operation.patch.children !== undefined) {
-      normalize(this.operation.element);
-    }
+    this.changes.redo();
   }
 }
 

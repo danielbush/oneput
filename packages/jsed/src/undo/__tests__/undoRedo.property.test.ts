@@ -1,8 +1,13 @@
 import { Controller } from '@oneput/oneput';
 import fc from 'fast-check';
-import { expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { Editor } from '../../editor/Editor.js';
+import { EditorState } from '../../editor/lib/EditorState.js';
+import { getNextLineSibling, getPreviousLineSibling } from '../../lib/core/line.js';
+import { isAnchor, isToken } from '../../lib/core/taxonomy.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
+import { isEmpty } from '../../lib/ops/focusable/empty.js';
+import { getValue } from '../../lib/ops/token.js';
 import { makeRoot } from '../../test/util.js';
 
 const { FUZZ_RUNS, FUZZ_SEED } = process.env;
@@ -28,106 +33,241 @@ function fuzzParameters(): fc.Parameters<unknown> {
   return { numRuns, seed };
 }
 
+const textArb = fc.constantFrom('one', 'two', 'one two', 'three four five');
+const inlineArb = fc.oneof(
+  textArb,
+  fc
+    .tuple(fc.constantFrom('em', 'strong'), textArb)
+    .map(([tag, text]) => `<${tag}>${text}</${tag}>`)
+);
+const lineArb = fc.array(inlineArb, { maxLength: 2 }).map((parts) => parts.join(' '));
+const blockArb = fc
+  .tuple(fc.constantFrom('p', 'h2'), lineArb)
+  .map(([tag, line]) => `<${tag}>${line}</${tag}>`);
+const listArb = fc
+  .array(lineArb, { minLength: 1, maxLength: 2 })
+  .map((items) => `<ul>${items.map((line) => `<li>${line}</li>`).join('')}</ul>`);
+const htmlDocArb = fc
+  .array(fc.oneof(blockArb, listArb), { minLength: 1, maxLength: 3 })
+  .map((blocks) => blocks.join(''));
+
+const actionsArb = fc.array(
+  fc.constantFrom(
+    'insertBefore',
+    'insertAfter',
+    'delete',
+    'moveNext',
+    'movePrevious',
+    'moveUp',
+    'moveDown',
+    'enterEditing',
+    'exitEditing',
+    'typeLetter',
+    'handleEnter',
+    'handleDelete',
+    'undo',
+    'redo'
+  ),
+  { minLength: 1, maxLength: 15 }
+);
+
+interface Snapshot {
+  html: string;
+  focus: HTMLElement;
+  elements: HTMLElement[];
+}
+
+type Edit = { kind: 'insert' | 'delete' | 'cursor' } | { kind: 'typing'; token: HTMLElement };
+
+type HistoryEntry = Edit & { before: Snapshot; after: Snapshot };
+
+let inlineStyle: HTMLStyleElement;
+beforeAll(() => {
+  // See INLINE_COMPUTED_STYLE for happy-dom's missing inline defaults.
+  inlineStyle = document.createElement('style');
+  inlineStyle.textContent = 'em, strong { display: inline; }';
+  document.head.append(inlineStyle);
+});
+afterAll(() => inlineStyle.remove());
+
 test('undo and redo restore document content and focus through mixed edits', testOptions, () => {
-  const parameters = fuzzParameters();
-  // On failure, fast-check shrinks the input by trying shorter or simpler sequences that still fail.
-  // Each real edit saves a snapshot to history; each undo, redo, or rejected edit asserts state matches it.
+  let totalEdits = 0;
   fc.assert(
-    fc.property(
-      // Generate random sequences of 1–5 insert, delete, undo, or redo actions.
-      fc.array(fc.constantFrom('insert before', 'insert after', 'delete', 'undo', 'redo'), {
-        minLength: 1,
-        maxLength: 5
-      }),
-      (actions) => {
-        // arrange
-        const doc = makeRoot('<p>One</p><p>Two</p>');
-        const editor = Editor.createNull({
-          document: doc,
-          userInput: Controller.createNull().input
-        });
-        try {
-          editor.start();
-          const snapshot = () => {
-            // Jsed keeps deletion markers in the live DOM for undo and redo.
-            const content = doc.root.cloneNode(true) as HTMLElement;
-            // Strip internal anchors and unwrap implicit lines so the HTML comparison checks content.
-            removeArtifacts(content);
-            const focus = editor.nav.getFocus();
-            expect(doc.root.contains(focus)).toBe(true);
-            expect(focus?.isConnected).toBe(true);
-            return {
-              html: content.innerHTML,
-              focus,
-              paragraphs: [...doc.root.querySelectorAll('p')]
-            };
-          };
-          const initial = snapshot();
-          const history = [initial];
-          let position = 0;
-          const edits = {
-            'insert before': () => editor.focusOps.insertNewBefore({ tagName: 'p' }),
-            'insert after': () => editor.focusOps.insertNewAfter({ tagName: 'p' }),
-            delete: () => editor.focusOps.delete()
-          };
+    fc.property(htmlDocArb, actionsArb, (html, actions) => {
+      // arrange
+      const doc = makeRoot(html);
+      const editor = new Editor(
+        EditorState.createNull({ document: doc, userInput: Controller.createNull().input })
+      );
 
-          const expectSnapshot = (actual: typeof initial, expected: typeof initial) => {
-            expect(actual.html).toBe(expected.html);
-            expect(actual.focus).toBe(expected.focus);
-            expect(actual.paragraphs.length).toBe(expected.paragraphs.length);
-            for (let i = 0; i < expected.paragraphs.length; i++) {
-              expect(actual.paragraphs[i]).toBe(expected.paragraphs[i]);
-            }
+      try {
+        editor.start();
+        const snapshot = (): Snapshot => {
+          const content = doc.root.cloneNode(true) as HTMLElement;
+          removeArtifacts(content);
+          // Moving focus can leave an empty class attribute. The generator authors no classes.
+          for (const element of content.querySelectorAll('[class=""]')) {
+            element.removeAttribute('class');
+          }
+          const focus = editor.nav.getFocus();
+          if (!focus || !doc.root.contains(focus) || !focus.isConnected) {
+            throw new Error('Editor focus is detached from the document root');
+          }
+          return {
+            html: content.innerHTML,
+            focus,
+            elements: [...doc.root.querySelectorAll<HTMLElement>('p, h2, ul, li, em, strong')]
           };
+        };
 
-          // act & assert
-          for (const action of actions) {
-            let edited = false;
-            if (action === 'undo') {
-              editor.undo();
-              position = Math.max(0, position - 1);
-            } else if (action === 'redo') {
-              editor.redo();
-              position = Math.min(history.length - 1, position + 1);
+        const expectContent = (actual: Snapshot, expected: Snapshot, operation: string) => {
+          expect(actual.html, operation).toBe(expected.html);
+          expect(actual.elements, operation).toHaveLength(expected.elements.length);
+          for (const [index, element] of expected.elements.entries()) {
+            expect(actual.elements[index], operation).toBe(element);
+          }
+        };
+
+        const history: HistoryEntry[] = [];
+        let position = 0;
+        const expectAvailability = () => {
+          expect(editor.canUndo()).toBe(position > 0);
+          expect(editor.canRedo()).toBe(position < history.length);
+        };
+
+        const replay = (direction: 'undo' | 'redo', before: Snapshot) => {
+          const entry = history[direction === 'undo' ? position - 1 : position];
+          const editing = editor.isEditing();
+          const seat = editor.getCursor()?.getPlace();
+          // Redo of a view-mode delete only repairs focus if it removes the current focus.
+          const repairsFocus = entry?.before.focus.contains(before.focus);
+          editor[direction]();
+          const actual = snapshot();
+          if (!entry) {
+            expectContent(actual, before, direction);
+            expect(actual.focus, direction).toBe(before.focus);
+          } else {
+            position += direction === 'undo' ? -1 : 1;
+            const expected = direction === 'undo' ? entry.before : entry.after;
+            expectContent(actual, expected, direction);
+            const detachedByCursorUndo =
+              entry.kind === 'cursor' &&
+              direction === 'undo' &&
+              !editing &&
+              !doc.root.contains(before.focus);
+            const restoresFocus =
+              entry.kind === 'cursor' || entry.kind === 'typing'
+                ? editing
+                : entry.kind === 'insert' || direction === 'undo' || repairsFocus;
+            if (detachedByCursorUndo) {
+              expect(actual.focus, direction).not.toBe(before.focus);
+            } else if (
+              (entry.kind === 'insert' || entry.kind === 'delete') &&
+              seat &&
+              !doc.root.contains(seat)
+            ) {
+              // Reseating via enterEditing() can focus the container's first editable child.
+              expect(expected.focus.contains(actual.focus), direction).toBe(true);
             } else {
-              edited = edits[action]();
-              // These edits are unavailable when all paragraphs are gone and focus is on the root.
-              expect(edited).toBe(history[position].focus !== doc.root);
+              expect(actual.focus, direction).toBe(restoresFocus ? expected.focus : before.focus);
             }
+          }
+          expectAvailability();
+          return actual;
+        };
 
-            const actual = snapshot();
-            // The test records each forward edit's actual snapshot in history without predicting it,
-            // then checks that undo and redo reproduce those exact snapshots.
-            if (edited) {
-              expect(actual.html).not.toBe(history[position].html);
-              history.splice(position + 1, history.length, actual);
+        const initial = snapshot();
+        let current = initial;
+        expectAvailability();
+
+        // act & assert
+        for (const action of actions) {
+          if (action === 'undo' || action === 'redo') {
+            current = replay(action, current);
+            continue;
+          }
+
+          const cursor = editor.getCursor();
+          const seat = cursor?.getPlace();
+          let edit: Edit | undefined;
+          switch (action) {
+            case 'insertBefore':
+              if (editor.focusOps.insertNewBefore({ tagName: 'p' })) edit = { kind: 'insert' };
+              break;
+            case 'insertAfter':
+              if (editor.focusOps.insertNewAfter({ tagName: 'p' })) edit = { kind: 'insert' };
+              break;
+            case 'delete':
+              if (editor.focusOps.delete()) edit = { kind: 'delete' };
+              break;
+            case 'moveNext':
+            case 'movePrevious':
+            case 'moveUp':
+            case 'moveDown':
+              editor[action]();
+              break;
+            case 'enterEditing':
+              if (!cursor) editor.enterEditing();
+              break;
+            case 'exitEditing':
+              if (cursor) editor.exitEditing();
+              break;
+            case 'typeLetter':
+              if (cursor && seat && isToken(seat)) {
+                cursor.replaceWithText(getValue(seat) + 'x');
+                edit = { kind: 'typing', token: seat };
+              }
+              break;
+            case 'handleEnter':
+              if (isToken(seat)) edit = { kind: 'cursor' };
+              editor.handleEnter();
+              break;
+            case 'handleDelete':
+              if (
+                seat?.parentElement &&
+                isAnchor(seat) &&
+                isEmpty(seat.parentElement) &&
+                (getPreviousLineSibling(seat, doc.root) || getNextLineSibling(seat, doc.root))
+              ) {
+                edit = { kind: 'cursor' };
+              }
+              editor.handleDelete();
+              break;
+            default:
+              action satisfies 'undo' | 'redo';
+          }
+
+          const after = snapshot();
+          if (edit) {
+            expect(after.html, action).not.toBe(current.html);
+            totalEdits++;
+            const previous = history[position - 1];
+            history.splice(position);
+            if (
+              edit.kind === 'typing' &&
+              previous?.kind === 'typing' &&
+              previous.token === edit.token
+            ) {
+              previous.after = after;
+            } else {
+              history.push({ ...edit, before: current, after });
               position++;
-            } else {
-              expectSnapshot(actual, history[position]);
             }
-            expect(editor.canUndo()).toBe(position > 0);
-            expect(editor.canRedo()).toBe(position < history.length - 1);
+          } else {
+            expectContent(after, current, action);
           }
-
-          // act & assert
-          // Step back through every saved state to the initial snapshot at position zero.
-          while (position > 0) {
-            editor.undo();
-            position--;
-            expectSnapshot(snapshot(), history[position]);
-          }
-          expect(editor.canUndo()).toBe(false);
-          while (position < history.length - 1) {
-            editor.redo();
-            position++;
-            expectSnapshot(snapshot(), history[position]);
-          }
-          expect(editor.canRedo()).toBe(false);
-        } finally {
-          editor.destroy();
+          expectAvailability();
+          current = after;
         }
+
+        while (position > 0) current = replay('undo', current);
+        expectContent(current, initial, 'full undo');
+        while (position < history.length) current = replay('redo', current);
+      } finally {
+        editor.destroy();
       }
-    ),
-    parameters
+    }),
+    fuzzParameters()
   );
+  expect(totalEdits).toBeGreaterThan(0);
 });

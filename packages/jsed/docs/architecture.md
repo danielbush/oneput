@@ -52,8 +52,8 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
     `undo*`/`redo*` counterparts).
   - **ANCHOR normalization convention.** Structural `UndoRecord`s own the
     region they normalize. Operations such as `InsertAfter` re-derive ANCHOR's
-    in each replay direction using the idempotent `anchorize` operation.
-    `SplitAtToken` records normalization changes alongside the split because
+    in each replay direction using the idempotent `normalize` operation.
+    `SplitAtToken` keeps the changes returned by `normalize` alongside the split because
     the split boundary and CURSOR can refer to ANCHOR nodes. Undo reverses those
     changes before merging the two sides, and redo restores the same nodes after
     splitting again.

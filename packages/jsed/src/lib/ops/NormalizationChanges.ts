@@ -6,7 +6,7 @@ type Change = {
   to: Position | null;
 };
 
-export function placeChild(node: ChildNode, position: Position | null): void {
+function placeChild(node: ChildNode, position: Position | null): void {
   if (position) {
     position.parent.insertBefore(node, position.before);
   } else {
@@ -18,11 +18,11 @@ export function placeChild(node: ChildNode, position: Position | null): void {
 export class NormalizationChanges {
   private readonly changes: Change[] = [];
 
-  place = (node: ChildNode, to: Position | null): void => {
+  place(node: ChildNode, to: Position | null): void {
     const from = node.parentNode && { parent: node.parentNode, before: node.nextSibling };
     placeChild(node, to);
     this.changes.push({ node, from, to });
-  };
+  }
 
   undo(): void {
     for (const { node, from } of [...this.changes].reverse()) {

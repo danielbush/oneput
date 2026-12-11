@@ -16,7 +16,7 @@ import {
   JSED_ANCHOR_CLASS
 } from '../core/taxonomy.js';
 import { findNextNode } from '../core/walk2.js';
-import { placeChild } from './NormalizationChanges.js';
+import { NormalizationChanges } from './NormalizationChanges.js';
 
 /**
  * Create an ANCHOR
@@ -273,12 +273,12 @@ export function removeAnchors(el: HTMLElement): HTMLElement[] {
 }
 
 /** Reconcile ANCHOR positions across IGNORABLE siblings while preserving CURSOR history nodes. */
-export function anchorize(el: HTMLElement, place = placeChild): HTMLElement[] {
+export function anchorize(el: HTMLElement, changes = new NormalizationChanges()): HTMLElement[] {
   const anchors = new Set<HTMLElement>();
   const ensureAnchor = (parent: Node, before: ChildNode | null, existing: Node | null) => {
     if (existing instanceof HTMLElement && isAnchor(existing) && isToken(existing)) return existing;
     const anchor = createAnchor();
-    place(anchor, { parent, before });
+    changes.place(anchor, { parent, before });
     return anchor;
   };
   findNextNode(el, {
@@ -301,7 +301,7 @@ export function anchorize(el: HTMLElement, place = placeChild): HTMLElement[] {
     }
   });
   for (const anchor of el.querySelectorAll<HTMLElement>(`.${JSED_ANCHOR_CLASS}`)) {
-    if (!anchors.has(anchor)) place(anchor, null);
+    if (!anchors.has(anchor)) changes.place(anchor, null);
   }
   return [...anchors];
 }

@@ -45,7 +45,7 @@ export class NormalizationChanges {
   }
 
   /** Keep the same wrapper and its content range across tokenization and replay. */
-  recordWrap(wrapper: HTMLElement): void {
+  recordImplicitLineWrap(wrapper: HTMLElement): void {
     const start = createElementDeleteMarker(wrapper.ownerDocument);
     const end = createElementDeleteMarker(wrapper.ownerDocument);
     this.changes.push({

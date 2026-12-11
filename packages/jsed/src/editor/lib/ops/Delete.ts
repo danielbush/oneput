@@ -2,16 +2,12 @@ import type { EditorState } from '../EditorState.js';
 import * as remove from '../../../lib/ops/focusable/remove.js';
 import { canDelete } from '../../../lib/core/dom-rules.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import { removeAnchors } from '../../../lib/ops/anchor.js';
+import type { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
- * Editor-level FOCUS operation: delete the focused FOCUSABLE.
- *
- * Mirrors the CURSOR's `DeleteAtCursor` pattern — `run` performs the mutation,
- * emits the element change, moves FOCUS, and returns a {@link UndoRecord} that
- * replays the tripartite low-level op ({@link remove.deleteElement} /
- * {@link remove.undoDeleteElement} / {@link remove.redoDeleteElement}).
+ * Delete the focused FOCUSABLE and replay its parent's normalization changes
+ * to preserve CURSOR seats used by other history records.
  */
 export class Delete implements UndoRecord {
   static run(state: EditorState): Delete | undefined {
@@ -28,45 +24,26 @@ export class Delete implements UndoRecord {
       element: focus
     });
 
-    const record = new Delete(op, focus, parent);
-    record.normalize();
+    const changes = normalize(parent);
     state.nav.repairFocus(op.marker);
-    return record;
+    return new Delete(op, focus, changes);
   }
 
   constructor(
-    private op: remove.DeleteElement,
-    private undoFocusTarget: HTMLElement,
-    private parent: HTMLElement
+    private readonly op: remove.DeleteElement,
+    private readonly undoFocusTarget: HTMLElement,
+    private readonly changes: NormalizationChanges
   ) {}
 
-  /**
-   * Re-assert derived structure in the parent this op emptied or reshaped.
-   */
-  private normalize() {
-    normalize(this.parent);
-  }
-
-  /**
-   * Rebuild the restored shape without anchors left by the deleted shape.
-   *
-   * Otherwise `normalize` can treat the temporary ANCHOR as interstitial content
-   * and preserve an empty IMPLICIT_LINE beside the restored element.
-   */
-  private normalizeUndo() {
-    removeAnchors(this.parent);
-    this.normalize();
-  }
-
   undo(state: EditorState) {
+    this.changes.undo();
     remove.undoDeleteElement(this.op);
     state.nav.FOCUS(this.undoFocusTarget);
-    this.normalizeUndo();
   }
 
   redo(state: EditorState) {
     remove.redoDeleteElement(this.op);
-    this.normalize();
+    this.changes.redo();
     state.nav.repairFocus(this.op.marker);
   }
 }

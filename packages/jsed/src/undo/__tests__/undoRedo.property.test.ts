@@ -5,7 +5,31 @@ import { Editor } from '../../editor/Editor.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 import { makeRoot } from '../../test/util.js';
 
-test('undo and redo restore document content and focus through mixed edits', () => {
+const { FUZZ_RUNS, FUZZ_SEED } = process.env;
+// The PR tier uses the suite's 1000 ms timeout. Deep fuzzing relies on the CI job timeout.
+const testOptions = FUZZ_RUNS === undefined ? undefined : { timeout: 0 };
+
+function fuzzParameters(): fc.Parameters<unknown> {
+  // Keep the PR tier deterministic and leave time for DOM setup and edits.
+  if (FUZZ_RUNS === undefined) return { numRuns: 10, seed: 1 };
+
+  const numRuns = Number(FUZZ_RUNS);
+  if (!/^\d+$/.test(FUZZ_RUNS) || !Number.isSafeInteger(numRuns) || numRuns < 1) {
+    throw new Error(`FUZZ_RUNS must be a positive integer, got ${JSON.stringify(FUZZ_RUNS)}`);
+  }
+
+  // Deep fuzzing uses a fresh seed unless FUZZ_SEED pins it for replay.
+  if (FUZZ_SEED === undefined) return { numRuns };
+
+  const seed = Number(FUZZ_SEED);
+  if (!/^-?\d+$/.test(FUZZ_SEED) || !Number.isSafeInteger(seed)) {
+    throw new Error(`FUZZ_SEED must be an integer, got ${JSON.stringify(FUZZ_SEED)}`);
+  }
+  return { numRuns, seed };
+}
+
+test('undo and redo restore document content and focus through mixed edits', testOptions, () => {
+  const parameters = fuzzParameters();
   // On failure, fast-check shrinks the input by trying shorter or simpler sequences that still fail.
   // Each real edit saves a snapshot to history; each undo, redo, or rejected edit asserts state matches it.
   fc.assert(
@@ -104,7 +128,6 @@ test('undo and redo restore document content and focus through mixed edits', () 
         }
       }
     ),
-    // Replay a failure with its reported seed and path, e.g. { numRuns: 25, seed: 123, path: '4:1' }.
-    { numRuns: 25 } // About 840 ms for 25 runs leaves headroom under the 1000 ms timeout.
+    parameters
   );
 });

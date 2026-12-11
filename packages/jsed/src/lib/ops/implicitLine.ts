@@ -57,7 +57,7 @@ export function wrapInterstitials(el: HTMLElement, changes?: NormalizationChange
     const wrapper = createImplicitLine();
     run[0].before(wrapper);
     for (const node of run) wrapper.appendChild(node);
-    changes?.recordWrap(wrapper);
+    changes?.recordImplicitLineWrap(wrapper);
   }
 }
 

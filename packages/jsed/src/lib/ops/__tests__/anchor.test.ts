@@ -29,6 +29,7 @@ import {
   t
 } from '../../../test/util.js';
 import { addImplicitLines } from '../implicitLine.js';
+import { createElementDeleteMarker } from '../focusable/retention.js';
 
 describe('anchorize', () => {
   test.todo('empty root → leading anchor', () => {
@@ -52,6 +53,90 @@ describe('anchorize', () => {
 
     // assert
     expect(identifyChildren(rawById(root, 'p1'))).toEqual(['[anchor]']);
+  });
+
+  test('deleted ANCHOR → live leading anchor', () => {
+    // arrange
+    const root = makeRawRoot(
+      p({ id: 'p1' }, span({ class: 'jsed-anchor-token jsed-deleted jsed-ignore' }))
+    );
+
+    // act
+    anchorize(root);
+
+    // assert
+    expect(identifyChildren(rawById(root, 'p1'))).toEqual(['[anchor]']);
+  });
+
+  test('empty LINE → reuse leading anchor after delete marker', () => {
+    // arrange
+    const root = makeRawRoot(p({ id: 'p1' }, a()));
+    const line = rawById(root, 'p1');
+    const existingAnchor = line.firstChild;
+    const marker = createElementDeleteMarker();
+    line.prepend(marker);
+
+    // act
+    anchorize(root);
+
+    // assert
+    expect(marker.nextSibling).toBe(existingAnchor);
+    expect(line.childNodes).toHaveLength(2);
+  });
+
+  test.each([
+    { position: 'without delete markers', withMarkers: false },
+    { position: 'next to delete markers', withMarkers: true }
+  ])('reuse anchors around INLINE_FLOWs $position', ({ withMarkers }) => {
+    // arrange
+    const root = makeRawRoot(
+      p(
+        { id: 'p1' },
+        a(),
+        emTag({ id: 'em1', ...inlineStyleHack }, t('a')),
+        a(),
+        strongTag({ id: 's1', ...inlineStyleHack }, t('b')),
+        a()
+      )
+    );
+    const line = rawById(root, 'p1');
+    const em = rawById(root, 'em1');
+    const strong = rawById(root, 's1');
+    const leadingAnchor = em.previousSibling;
+    const betweenAnchor = strong.previousSibling;
+    const trailingAnchor = line.lastChild;
+    if (withMarkers) {
+      em.before(createElementDeleteMarker());
+      strong.before(createElementDeleteMarker());
+      line.append(createElementDeleteMarker());
+    }
+
+    // act
+    anchorize(root);
+
+    // assert
+    const lineAnchors = Array.from(line.children).filter(isAnchor);
+    expect(lineAnchors).toHaveLength(3);
+    expect(lineAnchors[0]).toBe(leadingAnchor);
+    expect(lineAnchors[1]).toBe(betweenAnchor);
+    expect(lineAnchors[2]).toBe(trailingAnchor);
+  });
+
+  test('INLINE_FLOW root → preserve an existing outer anchor', () => {
+    // arrange
+    const root = makeRawRoot(
+      p({ id: 'p1' }, emTag({ id: 'em1', ...inlineStyleHack }, t('foo')), a(), s())
+    );
+
+    // act
+    anchorize(rawById(root, 'em1'));
+
+    // assert
+    expect(identifyChildren(rawById(root, 'p1'))).toEqual([
+      '[element:em#em1]',
+      '[anchor]',
+      '[nodeType=3:" "]'
+    ]);
   });
 
   test('empty non-anchorable FOCUSABLE → no leading anchor', () => {

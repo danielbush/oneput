@@ -271,9 +271,9 @@ export function removeAnchors(el: HTMLElement): HTMLElement[] {
   return Array.from(anchors) as HTMLElement[];
 }
 
+/** Reconcile ANCHOR positions across IGNORABLE siblings while preserving CURSOR history nodes. */
 export function anchorize(el: HTMLElement): HTMLElement[] {
-  removeAnchors(el);
-  const anchors: HTMLElement[] = [];
+  const anchors = new Set<HTMLElement>();
   findNextNode(el, {
     ceiling: el,
     visitStart: true,
@@ -282,14 +282,34 @@ export function anchorize(el: HTMLElement): HTMLElement[] {
     pre: (node) => {
       // Returning void keeps the walk going; a returned Node would stop it.
       const anchor = anchorizeLeadingSegment(node);
-      if (anchor) anchors.push(anchor);
+      if (anchor) anchors.add(anchor);
     },
     post: (node) => {
-      const anchor = anchorizeAfter(node);
-      if (anchor) anchors.push(anchor);
+      const anchor = anchorizeAfter(node, node === el ? isSegmentContent : isAnchorBoundaryContent);
+      if (anchor) anchors.add(anchor);
     }
   });
-  return anchors;
+  for (const anchor of el.querySelectorAll<HTMLElement>(`.${JSED_ANCHOR_CLASS}`)) {
+    if (!anchors.has(anchor)) anchor.remove();
+  }
+  return [...anchors];
+}
+
+function isAnchorBoundaryContent(node: Node): boolean {
+  return !isAnchor(node) && isSegmentContent(node);
+}
+
+function isSegmentContent(node: Node): boolean {
+  return isFocusable(node) || isTokenizableTextNode(node) || isLineSibling(node);
+}
+
+function isNonIgnorable(node: Node): boolean {
+  return !isIgnorable(node);
+}
+
+function ensureAnchor(parent: Node, before: ChildNode | null, existing: Node | null) {
+  if (existing instanceof HTMLElement && isAnchor(existing) && isToken(existing)) return existing;
+  return parent.insertBefore(createAnchor(), before);
 }
 
 /**
@@ -300,28 +320,21 @@ export function anchorize(el: HTMLElement): HTMLElement[] {
  */
 function anchorizeLeadingSegment(node: Node) {
   if (isFocusable(node) && !isOpaque(node)) {
-    const firstRealSib = getNextSibling(
-      node.firstChild,
-      (sib) => isFocusable(sib) || isTokenizableTextNode(sib) || isLineSibling(sib),
-      true
-    );
+    const firstRealSib = getNextSibling(node.firstChild, isAnchorBoundaryContent, true);
     if (!firstRealSib) {
       if (node instanceof HTMLElement && !canCreateWithAnchor(node.tagName)) {
         return null;
       }
-      const anchor = createAnchor();
       // Make anchor the very first thing.
-      node.insertBefore(anchor, node.firstChild);
-      return anchor;
+      const existing = getNextSibling(node.firstChild, isNonIgnorable, true);
+      return ensureAnchor(node, node.firstChild, existing);
     }
     if (isFocusable(firstRealSib) && isInline(firstRealSib)) {
       if (isImplicitLine(firstRealSib)) {
         // Don't anchorize before an IMPLICIT_LINE.
         return null;
       }
-      const anchor = createAnchor();
-      firstRealSib.before(anchor);
-      return anchor;
+      return ensureAnchor(node, firstRealSib, getPreviousSibling(firstRealSib, isNonIgnorable));
     }
   }
   return null;
@@ -333,7 +346,7 @@ function anchorizeLeadingSegment(node: Node) {
  * - covers interstitial LINE_SEGMENT's for a LINE.
  * - covers trailing LINE_SEGMENT's for a LINE.
  */
-function anchorizeAfter(node: Node) {
+function anchorizeAfter(node: Node, isBoundaryContent: (node: Node) => boolean) {
   // OPAQUE's are allowed here: the ANCHOR lands in the OPAQUE's parent (after
   // it), not inside it. Anchoring inside an OPAQUE is prevented by the
   // !isOpaque guards in anchorizeLeadingSegment and shouldDescend.
@@ -342,21 +355,16 @@ function anchorizeAfter(node: Node) {
       // Don't anchorize after an IMPLICIT_LINE.
       return null;
     }
-    const nextSib = getNextSibling(
-      node,
-      (sib) => isFocusable(sib) || isTokenizableTextNode(sib) || isLineSibling(sib),
-      false
-    );
+    const parent = node.parentNode;
+    if (!parent) return null;
+    const nextSib = getNextSibling(node, isBoundaryContent);
     if (!nextSib) {
-      const anchor = createAnchor();
       // Make anchor the very last thing.
-      node.parentNode?.lastChild?.after(anchor);
-      return anchor;
+      const existing = getPreviousSibling(parent.lastChild, isNonIgnorable, true);
+      return ensureAnchor(parent, null, existing);
     }
     if (isFocusable(nextSib)) {
-      const anchor = createAnchor();
-      nextSib.before(anchor);
-      return anchor;
+      return ensureAnchor(parent, nextSib, getPreviousSibling(nextSib, isNonIgnorable));
     }
   }
   return null;

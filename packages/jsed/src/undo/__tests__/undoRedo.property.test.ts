@@ -7,6 +7,7 @@ import { makeRoot } from '../../test/util.js';
 
 test('undo and redo restore document content and focus through mixed edits', () => {
   // On failure, fast-check shrinks the input by trying shorter or simpler sequences that still fail.
+  // Each real edit saves a snapshot to history; each undo, redo, or rejected edit asserts state matches it.
   fc.assert(
     fc.property(
       // Generate random sequences of 1–5 insert, delete, undo, or redo actions.

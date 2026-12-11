@@ -1,12 +1,3 @@
-// fast-check generates 25 random sequences of 1–5 insert, delete, undo, or redo actions.
-// The model checks that undo and redo restore saved HTML, paragraph identity and order,
-// and focus, including when replaying the full history in both directions.
-// removeArtifacts strips internal anchors and unwraps implicit lines so the HTML
-// comparison checks document content.
-// On failure, fast-check shrinks the sequence by removing or simplifying actions
-// until it finds a minimal sequence that still fails. Replay with the reported seed
-// and path in fc.assert options, for example { numRuns: 25, seed: 123, path: '4:1' }.
-// Each sequence creates and destroys an editor, so 25 runs leave headroom under the 1000 ms timeout.
 import { Controller } from '@oneput/oneput';
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
@@ -15,8 +6,10 @@ import { removeArtifacts } from '../../lib/ops/document.js';
 import { makeRoot } from '../../test/util.js';
 
 test('undo and redo restore document content and focus through mixed edits', () => {
+  // On failure, fast-check shrinks the input by trying shorter or simpler sequences that still fail.
   fc.assert(
     fc.property(
+      // Generate random sequences of 1–5 insert, delete, undo, or redo actions.
       fc.array(fc.constantFrom('insert before', 'insert after', 'delete', 'undo', 'redo'), {
         minLength: 1,
         maxLength: 5
@@ -33,6 +26,7 @@ test('undo and redo restore document content and focus through mixed edits', () 
           const snapshot = () => {
             // Jsed keeps deletion markers in the live DOM for undo and redo.
             const content = doc.root.cloneNode(true) as HTMLElement;
+            // Strip internal anchors and unwrap implicit lines so the HTML comparison checks content.
             removeArtifacts(content);
             const focus = editor.nav.getFocus();
             expect(doc.root.contains(focus)).toBe(true);
@@ -107,6 +101,7 @@ test('undo and redo restore document content and focus through mixed edits', () 
         }
       }
     ),
-    { numRuns: 25 }
+    // Replay a failure with its reported seed and path, e.g. { numRuns: 25, seed: 123, path: '4:1' }.
+    { numRuns: 25 } // About 840 ms for 25 runs leaves headroom under the 1000 ms timeout.
   );
 });

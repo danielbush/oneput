@@ -2,6 +2,7 @@ import type { EditorState } from '../EditorState.js';
 import * as remove from '../../../lib/ops/focusable/remove.js';
 import { getInitialFocusTarget } from '../../../lib/ops/focusable/find.js';
 import { normalize } from '../../../lib/ops/normalize.js';
+import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
@@ -30,37 +31,34 @@ export class RemoveElement implements UndoRecord {
       element: op.element
     });
 
-    const record = new RemoveElement(op, {
+    const focusTarget = {
       undo: undoFocus,
       redo: state.nav.getFocus() ?? op.fromParent
-    });
-    record.normalize();
-    return record;
+    };
+    const changes = op.fromParent.isConnected
+      ? normalize(op.fromParent)
+      : new NormalizationChanges();
+    return new RemoveElement(op, focusTarget, changes);
   }
 
   constructor(
-    private op: remove.RemoveElement,
-    private focusTarget: { undo: HTMLElement; redo: HTMLElement }
+    private readonly op: remove.RemoveElement,
+    private readonly focusTarget: { undo: HTMLElement; redo: HTMLElement },
+    private readonly changes: NormalizationChanges
   ) {}
 
-  private normalize() {
-    if (this.op.fromParent.isConnected) {
-      normalize(this.op.fromParent);
-    }
-  }
-
   undo(state: EditorState) {
+    this.changes.undo();
     remove.undoRemoveElement(this.op);
     state.nav.FOCUS(this.focusTarget.undo);
-    this.normalize();
   }
 
   redo(state: EditorState) {
     remove.redoRemoveElement(this.op);
+    this.changes.redo();
     const redoFocus = this.focusTarget.redo.isConnected
       ? this.focusTarget.redo
       : this.op.fromParent;
     state.nav.FOCUS(redoFocus);
-    this.normalize();
   }
 }

@@ -2,6 +2,7 @@ import type { EditorState } from '../EditorState.js';
 import * as insert from '../../../lib/ops/focusable/insert.js';
 import { getInitialFocusTarget } from '../../../lib/ops/focusable/find.js';
 import { normalize } from '../../../lib/ops/normalize.js';
+import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
 import type { ElementSpec } from '../../../lib/core/dom-rules.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
@@ -29,36 +30,26 @@ export class InsertBefore implements UndoRecord {
     });
     state.nav.FOCUS(focusTarget);
 
-    const record = new InsertBefore(op, { undo: focus, redo: focusTarget });
-    record.normalize();
-    return record;
+    const parent = op.target.parentElement;
+    const changes = parent ? normalize(parent) : new NormalizationChanges();
+    return new InsertBefore(op, { undo: focus, redo: focusTarget }, changes);
   }
 
   constructor(
-    private op: insert.InsertElementBefore,
-    private focusTarget: { undo: HTMLElement; redo: HTMLElement }
+    private readonly op: insert.InsertElementBefore,
+    private readonly focusTarget: { undo: HTMLElement; redo: HTMLElement },
+    private readonly changes: NormalizationChanges
   ) {}
 
-  /**
-   * Re-assert derived structure in the region this op touched. `op.target`
-   * stays put across do/undo/redo, so its parent is the stable affected
-   * container. `normalize` is idempotent, so this is safe after every replay.
-   */
-  private normalize() {
-    if (this.op.target.parentElement) {
-      normalize(this.op.target.parentElement);
-    }
-  }
-
   undo(state: EditorState) {
+    this.changes.undo();
     insert.undoInsertElementBefore(this.op);
     state.nav.FOCUS(this.focusTarget.undo);
-    this.normalize();
   }
 
   redo(state: EditorState) {
     insert.redoInsertElementBefore(this.op);
+    this.changes.redo();
     state.nav.FOCUS(this.focusTarget.redo);
-    this.normalize();
   }
 }

@@ -106,27 +106,28 @@ describe('patchElement', () => {
     expect(element.innerHTML).toBe('<strong>after</strong>');
   });
 
-  test('caller and live node changes do not change history', () => {
+  test('copies caller children and retains editor children for replay', () => {
     // arrange
     const element = document.createElement('div');
-    element.append(document.createElement('span'));
-    element.firstChild!.textContent = 'before';
+    const before = document.createElement('span');
+    before.textContent = 'before';
+    element.append(before);
     const children = fragment('<strong>after</strong>');
 
     // act
     const operation = patchElement(element, { children });
+    const after = element.firstChild;
     children.firstChild!.textContent = 'caller change';
-    element.firstChild!.textContent = 'live change';
     undoPatchElement(operation!);
 
     // assert
-    expect(element.innerHTML).toBe('<span>before</span>');
+    expect(element.firstChild).toBe(before);
 
     // act
-    element.firstChild!.textContent = 'another change';
     redoPatchElement(operation!);
 
     // assert
+    expect(element.firstChild).toBe(after);
     expect(element.innerHTML).toBe('<strong>after</strong>');
     expect(children.firstChild!.textContent).toBe('caller change');
   });

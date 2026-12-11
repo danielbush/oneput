@@ -1,5 +1,6 @@
 import { Controller } from '@oneput/oneput';
 import { describe, expect, test } from 'vitest';
+import { JSED_ANCHOR_CLASS, JSED_IMPLICIT_CLASS } from '../../../../lib/core/taxonomy.js';
 import { byId, frag, makeRoot, p } from '../../../../test/util.js';
 import { EditorState, type EditorElementChangeEvent } from '../../EditorState.js';
 import { PatchElement } from '../PatchElement.js';
@@ -167,6 +168,49 @@ describe('PatchElement.run', () => {
     // assert
     expect(target.querySelector('strong')?.textContent).toBe('after');
     expect(state.nav.getFocus()).toBe(focus);
+
+    state.destroy();
+  });
+
+  test('child patch: replays the same IMPLICIT_LINE and ANCHOR', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'before' }, 'before')));
+    const state = EditorState.createNull({
+      document: doc,
+      userInput: Controller.createNull().input
+    });
+    state.start();
+    const target = doc.root;
+    const previousChild = byId(doc, 'before');
+
+    // act
+    const record = PatchElement.run(state, target, {
+      children: fragment('loose text<p id="after"> </p>')
+    })!;
+    const implicitLine = target.querySelector<HTMLElement>(`.${JSED_IMPLICIT_CLASS}`);
+    const anchor = byId(doc, 'after').querySelector(`.${JSED_ANCHOR_CLASS}`);
+
+    // assert
+    expect(implicitLine?.textContent).toBe('loose text');
+    expect(anchor).not.toBeNull();
+
+    // act
+    state.tokenizer.tokenizeLineAt(implicitLine!);
+    state.tokenizer.tokenizeLineAt(byId(doc, 'after'));
+    record.undo(state);
+
+    // assert
+    expect(byId(doc, 'before')).toBe(previousChild);
+    expect(target.contains(implicitLine)).toBe(false);
+    expect(target.contains(anchor)).toBe(false);
+
+    // act
+    record.redo(state);
+
+    // assert
+    expect(target.querySelector(`.${JSED_IMPLICIT_CLASS}`)).toBe(implicitLine);
+    expect(implicitLine?.textContent).toBe('loose text');
+    expect(byId(doc, 'after').querySelector(`.${JSED_ANCHOR_CLASS}`)).toBe(anchor);
 
     state.destroy();
   });

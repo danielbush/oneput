@@ -1,15 +1,15 @@
 import type { EditorState } from '../EditorState.js';
 import * as move from '../../../lib/ops/focusable/move.js';
 import { normalize } from '../../../lib/ops/normalize.js';
+import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
  * Editor-level operation: move an existing element to a new location.
  *
- * Undo restores the prior parent/index. It keeps the current FOCUS: a moved
- * element stays in the document, so FOCUS inside it stays valid. Used by
- * protocol recipes (reorder / promote / demote) rather than freeform HTML
- * editing.
+ * Undo restores the prior parent/index and repairs FOCUS if the normalization
+ * journal removes the focused node. Protocol recipes use this operation for
+ * reorder, promote, and demote.
  */
 export class MoveElement implements UndoRecord {
   static run(
@@ -27,36 +27,30 @@ export class MoveElement implements UndoRecord {
       element: op.element
     });
 
-    const record = new MoveElement(op);
-    record.normalize();
-    return record;
+    const containers: HTMLElement[] = [];
+    if (op.fromParent.isConnected) containers.push(op.fromParent);
+    const destParent = placement.type === 'append' ? placement.parent : placement.ref.parentElement;
+    if (destParent?.isConnected && destParent !== op.fromParent) {
+      containers.push(destParent);
+    }
+    const [parent, ...otherParents] = containers;
+    const changes = parent ? normalize(parent, ...otherParents) : new NormalizationChanges();
+    return new MoveElement(op, changes);
   }
 
-  constructor(private op: move.MoveElement) {}
+  constructor(
+    private readonly op: move.MoveElement,
+    private readonly changes: NormalizationChanges
+  ) {}
 
-  /**
-   * Normalize both the origin and destination containers.
-   */
-  private normalize() {
-    if (this.op.fromParent.isConnected) {
-      normalize(this.op.fromParent);
-    }
-    const destParent =
-      this.op.placement.type === 'append'
-        ? this.op.placement.parent
-        : this.op.placement.ref.parentElement;
-    if (destParent?.isConnected) {
-      normalize(destParent);
-    }
-  }
-
-  undo(_state: EditorState) {
+  undo(state: EditorState) {
+    this.changes.undo();
     move.undoMoveElement(this.op);
-    this.normalize();
+    state.nav.repairFocus(this.op.element);
   }
 
   redo(_state: EditorState) {
     move.redoMoveElement(this.op);
-    this.normalize();
+    this.changes.redo();
   }
 }

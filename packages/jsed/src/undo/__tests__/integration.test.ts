@@ -204,6 +204,62 @@ describe('undo / redo integration', () => {
     }
   });
 
+  it('replays a split followed by deleting an empty paragraph', () => {
+    // arrange
+    const doc = makeRoot('<p></p><p></p>');
+    const editor = createNullEditor(doc);
+    editor.start();
+
+    try {
+      editor.enterEditing();
+      const originalDOM = doc.root.innerHTML;
+      const originalFocus = editor.nav.getFocus();
+      const originalCursor = editor.getCursor()?.getPlace();
+
+      // act
+      const split = editor.handleEnter();
+      editor.moveDown();
+      const deleted = editor.focusOps.delete();
+      const entered = editor.handleEnter();
+      const inserted = editor.focusOps.insertNewBefore({ tagName: 'p' });
+      const editedDOM = doc.root.innerHTML;
+      const editedFocus = editor.nav.getFocus();
+      const editedCursor = editor.getCursor()?.getPlace();
+
+      // assert
+      expect(split.isOk()).toBe(true);
+      expect(deleted).toBe(true);
+      expect(entered.isOk()).toBe(true);
+      expect(inserted).toBe(false);
+      expect(doc.root.contains(editedCursor ?? null)).toBe(true);
+
+      // act
+      while (editor.canUndo()) editor.undo();
+
+      // assert
+      const restored = doc.root.cloneNode(true) as HTMLElement;
+      const markers = [...restored.querySelectorAll('template')].filter(isDeletedElement);
+      expect(markers).toHaveLength(1);
+      for (const marker of markers) marker.remove();
+      expect(restored.innerHTML).toBe(originalDOM);
+      expect(editor.nav.getFocus()).toBe(originalFocus);
+      expect(editor.getCursor()?.getPlace()).toBe(originalCursor);
+      expect(doc.root.contains(originalCursor ?? null)).toBe(true);
+      expect(editor.canRedo()).toBe(true);
+
+      // act
+      while (editor.canRedo()) editor.redo();
+
+      // assert
+      expect(doc.root.innerHTML).toBe(editedDOM);
+      expect(editor.nav.getFocus()).toBe(editedFocus);
+      expect(editor.getCursor()?.getPlace()).toBe(editedCursor);
+      expect(doc.root.contains(editedCursor ?? null)).toBe(true);
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it('split-then-modify', () => {
     // arrange
     const doc = makeRoot(

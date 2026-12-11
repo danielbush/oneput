@@ -68,6 +68,7 @@
     "@testing-library/user-event": "^14.4.3",
     "@types/markdown-it": "^12.2.3",
     "@types/node": "^24.0.0",
+    "fast-check": "^4.11.0",
     "happy-dom": "^18.0.1",
     "prettier": "^3.8.1",
     "typescript": "^5.2.2",
@@ -79,11 +80,11 @@
   },
   "dependencies": {
     "@iktakahiro/markdown-it-katex": "^4.0.1",
+    "@oneput/safe-html": "workspace:",
     "commander": "^11.1.0",
     "lucide": "^1.70.0",
     "markdown-it": "^13.0.1",
-    "neverthrow": "catalog:",
-    "@oneput/safe-html": "workspace:"
+    "neverthrow": "catalog:"
   },
   "nodemonConfig": {
     "ext": "css,ts,js,mjs,yaml,yml,json",

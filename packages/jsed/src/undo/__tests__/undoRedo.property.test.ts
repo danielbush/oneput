@@ -71,6 +71,8 @@ test('undo and redo restore document content and focus through mixed edits', () 
             }
 
             const actual = snapshot();
+            // The test records each forward edit's actual snapshot in history without predicting it,
+            // then checks that undo and redo reproduce those exact snapshots.
             if (edited) {
               expect(actual.html).not.toBe(history[position].html);
               history.splice(position + 1, history.length, actual);

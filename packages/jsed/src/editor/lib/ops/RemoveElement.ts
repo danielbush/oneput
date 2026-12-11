@@ -2,7 +2,10 @@ import type { EditorState } from '../EditorState.js';
 import * as remove from '../../../lib/ops/focusable/remove.js';
 import { getInitialFocusTarget } from '../../../lib/ops/focusable/find.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
+import {
+  emptyNormalization,
+  type NormalizationReplay
+} from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
@@ -35,16 +38,14 @@ export class RemoveElement implements UndoRecord {
       undo: undoFocus,
       redo: state.nav.getFocus() ?? op.fromParent
     };
-    const changes = op.fromParent.isConnected
-      ? normalize(op.fromParent)
-      : new NormalizationChanges();
+    const changes = op.fromParent.isConnected ? normalize(op.fromParent) : emptyNormalization;
     return new RemoveElement(op, focusTarget, changes);
   }
 
   constructor(
     private readonly op: remove.RemoveElement,
     private readonly focusTarget: { undo: HTMLElement; redo: HTMLElement },
-    private readonly changes: NormalizationChanges
+    private readonly changes: NormalizationReplay
   ) {}
 
   undo(state: EditorState) {

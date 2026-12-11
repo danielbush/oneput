@@ -7,9 +7,14 @@ import {
 
 type Position = { parent: Node; before: Node | null };
 
-type Change = {
+export interface NormalizationReplay {
   undo(): void;
   redo(): void;
+}
+
+export const emptyNormalization: NormalizationReplay = {
+  undo() {},
+  redo() {}
 };
 
 function retainAnchorPosition(anchor: HTMLElement, { parent, before }: Position) {
@@ -28,8 +33,8 @@ function retainAnchorPosition(anchor: HTMLElement, { parent, before }: Position)
 }
 
 /** Retains the nodes and positions changed by normalization so history can replay them. */
-export class NormalizationChanges {
-  private readonly changes: Change[] = [];
+export class NormalizationChanges implements NormalizationReplay {
+  private readonly changes: NormalizationReplay[] = [];
 
   insertAnchor(anchor: HTMLElement, position: Position): void {
     position.parent.insertBefore(anchor, position.before);

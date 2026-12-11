@@ -1,6 +1,6 @@
 import { anchorize } from './anchor.js';
 import { wrapInterstitials } from './implicitLine.js';
-import { NormalizationChanges } from './NormalizationChanges.js';
+import { NormalizationChanges, type NormalizationReplay } from './NormalizationChanges.js';
 
 /**
  * Reconcile IMPLICIT_LINE and ANCHOR structure in each container and return one replay record.
@@ -13,7 +13,7 @@ import { NormalizationChanges } from './NormalizationChanges.js';
 export function normalize(
   el: HTMLElement,
   ...additionalElements: HTMLElement[]
-): NormalizationChanges {
+): NormalizationReplay {
   const changes = new NormalizationChanges();
   for (const element of [el, ...additionalElements]) {
     wrapInterstitials(element, changes);

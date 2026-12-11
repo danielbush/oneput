@@ -1,7 +1,7 @@
 import type { EditorState } from '../EditorState.js';
 import * as insert from '../../../lib/ops/focusable/insert.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import type { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
+import type { NormalizationReplay } from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
 
 /**
@@ -38,7 +38,7 @@ export class AppendElement implements UndoRecord {
   constructor(
     private readonly op: insert.AppendElement,
     private readonly priorFocus: HTMLElement | undefined,
-    private readonly changes: NormalizationChanges
+    private readonly changes: NormalizationReplay
   ) {}
 
   undo(state: EditorState) {

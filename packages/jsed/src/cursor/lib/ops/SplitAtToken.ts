@@ -1,7 +1,7 @@
 import { getFirstLineSibling, getLine } from '../../../lib/core/line.js';
 import type { EditorState } from '../../../editor/index.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import type { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
+import type { NormalizationReplay } from '../../../lib/ops/NormalizationChanges.js';
 import {
   recSplitAfterChild,
   recSplitBeforeChild,
@@ -50,7 +50,7 @@ export class SplitAtToken implements UndoRecord {
   constructor(
     private readonly result: SplitResult,
     private readonly undoTarget: HTMLElement,
-    private readonly changes: NormalizationChanges
+    private readonly changes: NormalizationReplay
   ) {}
 
   undo(state: EditorState) {

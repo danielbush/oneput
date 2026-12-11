@@ -31,6 +31,10 @@ tasks:
       task test -- -t "test name filter"
     cmds:
       - pnpm run test {{.CLI_ARGS}}
+  fuzz:
+    desc: Run deep property tests
+    cmds:
+      - FUZZ_RUNS=${FUZZ_RUNS-500} pnpm run test property.test.ts {{.CLI_ARGS}}
   test:update:
     desc: Update snapshots
     cmds:

@@ -82,15 +82,6 @@ function validate(token: Node): void {
   }
 }
 
-/**
- * It's easier to replaceText on an ANCHOR (we don't have to call focus and trigger a selectAll in jsed-ui).
- */
-export function anchor2Token(token: HTMLElement): HTMLElement {
-  token.classList.remove(JSED_ANCHOR_CLASS);
-  token.classList.add(JSED_TOKEN_CLASS);
-  return token;
-}
-
 // #region Insert / Remove
 
 export type InsertTokenAfter = {
@@ -198,44 +189,53 @@ export function redoInsertBefore(op: InsertTokenBefore) {
 export type ReplaceText = {
   action: 'replace-text';
   token: HTMLElement;
-  before: string;
+  text: Text;
+  /** null when the previous state was a childless ANCHOR. */
+  before: string | null;
   after: string;
 };
 
 /**
  * Replaces the text of the existing token.
  *
- * If the token is an ANCHOR, we convert it in-place to a regular token.
+ * An ANCHOR becomes a TOKEN in place. Replay preserves the seat and restores
+ * the childless ANCHOR on undo.
  *
  * In the boundary-spacing model this only updates visible TOKEN text. Spacing
  * before / after the TOKEN is managed by adjacent separator text nodes.
  */
 export function replaceText(token: HTMLElement, val: string): ReplaceText {
-  validate(token);
-  const before = getValue(token);
-  anchor2Token(token);
-  const after = val.trim();
-  if (token.firstChild) {
-    token.firstChild.nodeValue = after;
-  } else {
-    token.append(document.createTextNode(val.trim()));
-  }
-  return {
+  const before = isAnchor(token) ? null : getValue(token);
+  const text =
+    before === null ? token.ownerDocument.createTextNode('') : (token.firstChild as Text);
+  const op: ReplaceText = {
     action: 'replace-text',
     token,
+    text,
     before,
-    after
+    after: val.trim()
   };
+  redoReplaceText(op);
+  return op;
 }
 
 export function undoReplaceText(op: ReplaceText) {
-  const { before, token } = op;
-  token.firstChild!.nodeValue = before;
+  const { before, text, token } = op;
+  if (before === null) {
+    text.remove();
+    token.classList.replace(JSED_TOKEN_CLASS, JSED_ANCHOR_CLASS);
+  } else {
+    text.data = before;
+  }
 }
 
 export function redoReplaceText(op: ReplaceText) {
-  const { after, token } = op;
-  token.firstChild!.nodeValue = after;
+  const { after, before, text, token } = op;
+  text.data = after;
+  if (before === null) {
+    token.classList.replace(JSED_ANCHOR_CLASS, JSED_TOKEN_CLASS);
+    token.append(text);
+  }
 }
 
 export type RemoveTokenAll = RemoveToken | AnchorizeToken;

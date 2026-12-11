@@ -1,7 +1,7 @@
 import { getFirstLineSibling, getLine } from '../../../lib/core/line.js';
 import type { EditorState } from '../../../editor/index.js';
 import { normalize } from '../../../lib/ops/normalize.js';
-import { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
+import type { NormalizationChanges } from '../../../lib/ops/NormalizationChanges.js';
 import {
   recSplitAfterChild,
   recSplitBeforeChild,
@@ -31,11 +31,8 @@ export class SplitAtToken implements UndoRecord {
       ? recSplitBeforeChild(child, (el) => el === line)
       : recSplitAfterChild(child, (el) => el === line);
 
-    const changes = new NormalizationChanges();
-    if (splitBefore) {
-      normalize(result.bottomSplit.parent, changes.place);
-    }
-    normalize(result.bottomSplit.peer, changes.place);
+    const { parent, peer } = result.bottomSplit;
+    const changes = splitBefore ? normalize(parent, peer) : normalize(peer);
     state.eventsEmitter.emitElementChange({
       type: 'focusable-inserted',
       element: result.topSplit.peer

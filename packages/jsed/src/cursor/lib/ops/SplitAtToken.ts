@@ -18,6 +18,7 @@ type SplitResult = RecursiveSplitBeforeAction | RecursiveSplitAfterAction;
 /**
  * Perform SPLIT_BY_TOKEN according to CURSOR_STATE and place the CURSOR on the
  * new peer. Replay the normalization changes with the split to preserve CURSOR seats.
+ * In view mode, repair FOCUS if undo removes its target.
  */
 export class SplitAtToken implements UndoRecord {
   static run(state: CursorState) {
@@ -56,7 +57,11 @@ export class SplitAtToken implements UndoRecord {
   undo(state: EditorState) {
     this.changes.undo();
     undoRecSplit(this.result);
-    state.cursor?.place(this.undoTarget);
+    if (state.cursor) {
+      state.cursor.place(this.undoTarget);
+    } else {
+      state.nav.repairFocus(this.result.topSplit.parent);
+    }
   }
 
   redo(state: EditorState) {

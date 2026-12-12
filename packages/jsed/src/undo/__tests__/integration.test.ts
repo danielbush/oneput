@@ -13,7 +13,12 @@ import {
 import { Editor } from '../../editor/Editor.js';
 import { EditorState } from '../../editor/lib/EditorState.js';
 import type { JsedDocument } from '../../JsedDocument.js';
-import { isAnchor, isDeletedElement } from '../../lib/core/taxonomy.js';
+import {
+  isAnchor,
+  isDeletedElement,
+  JSED_FOCUS_CLASS,
+  JSED_FOCUS_SIBLING
+} from '../../lib/core/taxonomy.js';
 import { getValue } from '../../lib/ops/token.js';
 
 function createNullEditor(doc: JsedDocument): Editor {
@@ -24,6 +29,69 @@ function createNullEditor(doc: JsedDocument): Editor {
 }
 
 describe('undo / redo integration', () => {
+  it('keeps focus attached when replaying a list item split after leaving editing', () => {
+    // arrange
+    const originalHTML = '<ul><li></li><li></li></ul>';
+    const doc = makeRoot(originalHTML);
+    const editor = createNullEditor(doc);
+    editor.start();
+    const list = doc.root.querySelector('ul')!;
+    const firstItem = list.firstElementChild;
+    const lastItem = list.lastElementChild;
+    const contentDOM = () => {
+      const clone = doc.root.cloneNode(true) as HTMLElement;
+      for (const element of clone.querySelectorAll('[class]')) {
+        element.classList.remove(JSED_FOCUS_CLASS, JSED_FOCUS_SIBLING);
+        if (element.classList.length === 0) element.removeAttribute('class');
+      }
+      return clone;
+    };
+
+    try {
+      // act
+      editor.enterEditing();
+      const split = editor.handleEnter();
+      editor.moveNext();
+      editor.moveUp();
+      const inserted = editor.focusOps.insertNewBefore({ tagName: 'p' });
+      const editedDOM = contentDOM();
+      const editedFocus = editor.nav.getFocus();
+
+      // assert
+      expect(split.isOk()).toBe(true);
+      expect(editor.serialize()).toBe('<ul><li></li><li></li><li></li></ul>');
+      expect(inserted).toBe(false);
+      expect(editor.isEditing()).toBe(false);
+      expect(editedFocus).toBe(firstItem?.nextElementSibling);
+
+      // act
+      while (editor.canUndo()) editor.undo();
+
+      // assert
+      const undoneFocus = editor.nav.getFocus();
+      expect(doc.root.contains(undoneFocus)).toBe(true);
+      expect(undoneFocus?.isConnected).toBe(true);
+      expect(undoneFocus).toBe(firstItem);
+      expect(editor.serialize()).toBe(originalHTML);
+      expect(list.firstElementChild).toBe(firstItem);
+      expect(list.lastElementChild).toBe(lastItem);
+      expect(editor.canRedo()).toBe(true);
+
+      // act
+      while (editor.canRedo()) editor.redo();
+
+      // assert
+      expect(contentDOM().isEqualNode(editedDOM)).toBe(true);
+      expect(firstItem?.nextElementSibling).toBe(editedFocus);
+      const redoneFocus = editor.nav.getFocus();
+      expect(redoneFocus).toBe(undoneFocus);
+      expect(doc.root.contains(redoneFocus)).toBe(true);
+      expect(redoneFocus?.isConnected).toBe(true);
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it('redoes typing in an empty list item after exiting editing and rejecting a paragraph insert', () => {
     // arrange
     const originalHTML = '<ul><li></li></ul>';

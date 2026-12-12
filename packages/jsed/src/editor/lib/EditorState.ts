@@ -258,6 +258,19 @@ export class EditorState {
     }
   }
 
+  /**
+   * Reseat the CURSOR on the restored FOCUS when replayed history removed its seat,
+   * so editing continues and the CURSOR never stays on a detached TOKEN.
+   */
+  repairCursor() {
+    const seat = this.cursor?.getPlace();
+    if (seat && !this.document.root.contains(seat)) {
+      if (this.enterEditing().isErr()) {
+        this.exitEditing();
+      }
+    }
+  }
+
   destroy() {
     removeArtifacts(this.document.root);
     this.cursor?.destroy();

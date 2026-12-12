@@ -18,6 +18,7 @@ Serves: the system can be understood without reading every line.
 - Establish and document a clear data model: the inputs into the system, and how they are transformed, stored and emitted.
 - The data model is primary. Code around it is secondary and can always be rewritten or improved.
 - Prefer value objects and meaningful groupings of data over loose primitives.
+- Keep state invariants on the state owner (avoid feature envy): if a method on `A` only reads fields and calls methods on `B` (for example `this.state`), move it onto `B`.
 
 ## Test state, not interactions (STATE_BASED_TESTING)
 

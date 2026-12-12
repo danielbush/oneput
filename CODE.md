@@ -14,6 +14,7 @@ How the code meets [NFR.md](./NFR.md): how it is structured, tested and document
 ## State & Data
 
 - State has one owner. Don't keep a copy of state another part owns (for example whether the menu is open, which Oneput's MenuController owns); read it from the owner, or receive it with the event that needs it. A copy drifts at exactly the moments the owner handles carefully.
+- Keep state invariants on the state owner (avoid feature envy): if a method on `A` only reads fields and calls methods on `B` (for example `this.state`), move it onto `B`.
 - Prefer meaningful value objects or data groupings over passing loose primitives when related values share validation, normalization, or derived behavior — let consumers ask the value object instead of duplicating that logic. Do not invent value objects for unrelated values or simple scalars with no shared rules or behavior.
 
 ## Errors

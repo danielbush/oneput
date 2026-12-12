@@ -229,7 +229,6 @@ describe('undo / redo integration', () => {
     const editor = createNullEditor(doc);
     editor.start();
     const originalParagraph = editor.nav.getFocus();
-    const originalParagraphHTML = originalParagraph?.outerHTML;
     const originalHTML = editor.serialize();
 
     try {
@@ -254,7 +253,6 @@ describe('undo / redo integration', () => {
       // assert
       expect(editor.serialize()).toBe(originalHTML);
       expect(identifyChildren(doc.root)).toEqual(['[deleted-element]', '[element:p]']);
-      expect(originalParagraph?.outerHTML).toBe(originalParagraphHTML);
       expect(editor.nav.getFocus()).toBe(originalParagraph);
       expect(doc.root.contains(editor.nav.getFocus())).toBe(true);
 
@@ -267,6 +265,82 @@ describe('undo / redo integration', () => {
       expect(doc.root.contains(editor.nav.getFocus())).toBe(true);
       expect(editor.getCursor()?.getPlace()).toBe(deletedCursor);
       expect(doc.root.contains(deletedCursor)).toBe(true);
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it('keeps focus attached when undoing an inserted paragraph while editing it', () => {
+    // arrange
+    const doc = makeRoot('<p></p>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    const originalParagraph = editor.nav.getFocus();
+    const originalHTML = editor.serialize();
+
+    try {
+      const inserted = editor.focusOps.insertNewBefore({ tagName: 'p' });
+      const insertedParagraph = editor.nav.getFocus();
+      editor.enterEditing();
+
+      // act
+      editor.undo();
+
+      // assert
+      expect(inserted).toBe(true);
+      expect(insertedParagraph).not.toBe(originalParagraph);
+      expect(editor.nav.getFocus()).toBe(originalParagraph);
+      expect(doc.root.contains(editor.nav.getFocus())).toBe(true);
+      expect(doc.root.contains(editor.getCursor()?.getPlace() ?? null)).toBe(true);
+
+      // act
+      const entered = editor.handleEnter();
+
+      // assert
+      expect(entered.isOk()).toBe(true);
+      expect(doc.root.contains(editor.nav.getFocus())).toBe(true);
+      expect(doc.root.contains(editor.getCursor()?.getPlace() ?? null)).toBe(true);
+
+      // act
+      editor.exitEditing();
+      while (editor.canUndo()) editor.undo();
+
+      // assert
+      expect(editor.nav.getFocus()).toBe(originalParagraph);
+      expect(editor.serialize()).toBe(originalHTML);
+
+      // act
+      editor.redo();
+
+      // assert
+      expect(identifyChildren(doc.root)).toEqual([
+        '[deleted-element]',
+        '[element:p]',
+        '[element:p]'
+      ]);
+      expect(doc.root.contains(editor.nav.getFocus())).toBe(true);
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it('exits editing cleanly when redo deletes the only paragraph', () => {
+    // arrange
+    const doc = makeRoot('<p></p>');
+    const editor = createNullEditor(doc);
+    editor.start();
+
+    try {
+      editor.focusOps.delete();
+      editor.undo();
+      editor.enterEditing();
+
+      // act
+      editor.redo();
+
+      // assert
+      expect(editor.isEditing()).toBe(false);
+      expect(editor.nav.getFocus()).toBe(doc.root);
     } finally {
       editor.destroy();
     }

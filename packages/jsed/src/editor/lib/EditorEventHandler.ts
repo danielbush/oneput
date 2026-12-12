@@ -299,6 +299,7 @@ export class EditorEventHandler {
       return;
     }
     rec.undo(this.state);
+    this.reseatCursorIfSeatDetached();
     this.state.eventsEmitter.emitElementChange({
       type: 'history-applied',
       direction: 'undo'
@@ -311,9 +312,23 @@ export class EditorEventHandler {
       return;
     }
     rec.redo(this.state);
+    this.reseatCursorIfSeatDetached();
     this.state.eventsEmitter.emitElementChange({
       type: 'history-applied',
       direction: 'redo'
     });
   };
+
+  /**
+   * Reseat the CURSOR on the restored FOCUS when replayed history removed its seat,
+   * so editing continues and the CURSOR never stays on a detached TOKEN.
+   */
+  private reseatCursorIfSeatDetached() {
+    const seat = this.state.cursor?.getPlace();
+    if (seat && !this.state.document.root.contains(seat)) {
+      if (this.state.enterEditing().isErr()) {
+        this.state.exitEditing();
+      }
+    }
+  }
 }

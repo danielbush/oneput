@@ -299,6 +299,7 @@ export class EditorEventHandler {
       return;
     }
     rec.undo(this.state);
+    this.state.repairCursor();
     this.state.eventsEmitter.emitElementChange({
       type: 'history-applied',
       direction: 'undo'
@@ -311,6 +312,7 @@ export class EditorEventHandler {
       return;
     }
     rec.redo(this.state);
+    this.state.repairCursor();
     this.state.eventsEmitter.emitElementChange({
       type: 'history-applied',
       direction: 'redo'

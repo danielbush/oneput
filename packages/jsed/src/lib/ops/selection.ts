@@ -10,7 +10,8 @@ import {
   type DeleteElement
 } from './focusable/remove.js';
 import { redoRemove, remove, undoRemove, type RemoveTokenAll } from '../ops/token.js';
-import { anchorize } from './anchor.js';
+import { normalize } from './normalize.js';
+import { NormalizationChanges, type NormalizationReplay } from './NormalizationChanges.js';
 
 /**
  * Does `el` contain any SELECTION_WRAPPER? Used by the detokenizer's
@@ -37,96 +38,117 @@ export function removeSelectionWrappers(el: HTMLElement): void {
   }
 }
 
-export type DeleteSelection = {
-  action: 'delete-selection';
-  deleteHighestEmpty: undefined | false | DeleteElement;
-  removedTokens: RemoveTokenAll[];
-  /**
-   * Something connected that can be used to find next or previous LINE_SIBLING
-   * from once the wrapper and its contents are removed..
-   */
-  marker: HTMLElement;
-};
-
-/**
- * Perform remove on all LINE_SIBLING content in `wrapper`.
- */
-export function deleteSelection(wrapper: HTMLElement, ceiling?: HTMLElement): DeleteSelection {
-  const children = wrapper.childNodes;
-  const parent = wrapper.parentElement;
-  if (!parent) {
-    throw new Error(`removeWrapper: wrapper parentElement does not exist`);
-  }
-  const removedTokens: RemoveTokenAll[] = [];
-  for (const child of children) {
-    if (isToken(child)) {
-      // Whitespace should be handled by token `remove`.
-      removedTokens.push(remove(child as HTMLElement, false));
-    }
-  }
-  removeSelectionWrapper(wrapper);
-  // Don't anchorize wrappers as they are temporary elements.  Do it after
-  // unwrap.
-  anchorize(parent);
-
-  // Delete should still work if the only thing left is an anchor...
-  const deleteHighest =
-    containsOnly(parent, wrapper) && deleteHighestEmpty(parent, ceiling, wrapper);
-
-  return {
-    action: 'delete-selection',
-    deleteHighestEmpty: deleteHighest,
-    removedTokens,
-    marker: (deleteHighest && deleteHighest.marker) || parent
-  };
-}
-
-export function undoDeleteSelection(op: DeleteSelection) {
-  for (const tok of op.removedTokens) {
-    undoRemove(tok);
-  }
-  if (op.deleteHighestEmpty) {
-    undoDeleteElement(op.deleteHighestEmpty);
-    anchorize(op.deleteHighestEmpty.element);
-  }
-}
-
-export function redoDeleteSelection(op: DeleteSelection) {
-  for (const tok of op.removedTokens) {
-    redoRemove(tok);
-  }
-  if (op.deleteHighestEmpty) {
-    redoDeleteElement(op.deleteHighestEmpty);
-    anchorize(op.deleteHighestEmpty.element);
-  }
-}
-
 export type RemoveWrappers = {
   action: 'delete-selection';
-  removedWrappers: DeleteSelection[];
+  removedTokens: RemoveTokenAll[];
+  /** In forward order; an earlier one may end up inside a later one. */
+  deletedElements: DeleteElement[];
+  /** Normalization of the final post-delete shape, recorded once. */
+  changes: NormalizationReplay;
+  /** Connected things to find the previous/next LINE_SIBLING from. */
   firstMarker: HTMLElement | null;
   lastMarker: HTMLElement | null;
 };
 
+/**
+ * Perform remove on all LINE_SIBLING content in `wrappers` and unwrap them.
+ *
+ * Every temporary wrapper is gone before anything is normalized, so recorded
+ * ANCHOR positions never refer to a wrapper.
+ */
 export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): RemoveWrappers {
-  const removedWrappers: DeleteSelection[] = [];
-  let firstMarker: HTMLElement | null = null;
-  let lastMarker: HTMLElement | null = null;
+  const parents: HTMLElement[] = [];
+  const removedTokens: RemoveTokenAll[] = [];
   for (const wrapper of wrappers) {
-    const result = deleteSelection(wrapper, ceiling);
-    if (!firstMarker) {
-      firstMarker = result.marker;
+    const parent = wrapper.parentElement;
+    if (!parent) {
+      throw new Error(`removeWrappers: wrapper parentElement does not exist`);
     }
-    lastMarker = result.marker;
-    removedWrappers.push(result);
+    parents.push(parent);
+    for (const child of wrapper.childNodes) {
+      if (isToken(child)) {
+        // Whitespace should be handled by token `remove`.
+        removedTokens.push(remove(child as HTMLElement, false));
+      }
+    }
   }
+  for (const wrapper of wrappers) {
+    removeSelectionWrapper(wrapper);
+  }
+
+  const deletedElements: DeleteElement[] = [];
+  const isDeleted = (el: HTMLElement) => deletedElements.some((d) => d.element.contains(el));
+  wrappers.forEach((wrapper, i) => {
+    const parent = parents[i];
+    if (isDeleted(parent)) {
+      return;
+    }
+    // Delete should still work if the only thing left is an anchor...
+    const deleted = containsOnly(parent, wrapper) && deleteHighestEmpty(parent, ceiling, wrapper);
+    if (deleted) {
+      deletedElements.push(deleted);
+    }
+  });
+
+  // Normalize once, now that the DOM has its final shape.
+  const toNormalize = new Set<HTMLElement>();
+  for (const parent of parents) {
+    if (!isDeleted(parent)) {
+      toNormalize.add(parent);
+    }
+  }
+  for (const d of deletedElements) {
+    const holder = d.marker.parentElement;
+    if (holder && !isDeleted(holder)) {
+      toNormalize.add(holder);
+    }
+  }
+  const [first, ...rest] = toNormalize;
+  const changes = first ? normalize(first, ...rest) : new NormalizationChanges();
+
+  // Follow the chain: a later deletion may swallow an earlier one's marker.
+  const markerFor = (parent: HTMLElement) => {
+    let marker = parent;
+    for (const d of deletedElements) {
+      if (d.element.contains(marker)) {
+        marker = d.marker;
+      }
+    }
+    return marker;
+  };
 
   return {
     action: 'delete-selection',
-    removedWrappers,
-    firstMarker,
-    lastMarker
+    removedTokens,
+    deletedElements,
+    changes,
+    firstMarker: parents.length ? markerFor(parents[0]) : null,
+    lastMarker: parents.length ? markerFor(parents[parents.length - 1]) : null
   };
+}
+
+/**
+ * Replays only; never derives. Reverse of the forward order: normalize, delete,
+ * remove tokens.
+ */
+export function undoRemoveWrappers(op: RemoveWrappers) {
+  op.changes.undo();
+  for (const d of [...op.deletedElements].reverse()) {
+    undoDeleteElement(d);
+  }
+  for (const tok of [...op.removedTokens].reverse()) {
+    undoRemove(tok);
+  }
+}
+
+export function redoRemoveWrappers(op: RemoveWrappers) {
+  for (const tok of op.removedTokens) {
+    redoRemove(tok);
+  }
+  for (const d of op.deletedElements) {
+    redoDeleteElement(d);
+  }
+  op.changes.redo();
 }
 
 export type ConvertWrapper = {

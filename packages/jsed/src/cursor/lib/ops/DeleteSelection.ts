@@ -1,8 +1,8 @@
 import type { EditorState } from '../../../editor/index.js';
 import {
-  redoDeleteSelection,
+  redoRemoveWrappers,
   removeWrappers,
-  undoDeleteSelection,
+  undoRemoveWrappers,
   type RemoveWrappers
 } from '../../../lib/ops/selection.js';
 import type { UndoRecord } from '../../../undo/UndoRecorder.js';
@@ -14,7 +14,7 @@ export class DeleteSelection implements UndoRecord {
     const seatBefore = state.getPlace();
     const isForward = selection.isForwardDirection();
     const wrappers = state.convertSelection();
-    const result = removeWrappers(wrappers);
+    const result = removeWrappers(wrappers, state.document.root);
     if (isForward && result.lastMarker) {
       const seat = state.ops.getNextFrom(result.lastMarker);
       if (seat) {
@@ -44,16 +44,12 @@ export class DeleteSelection implements UndoRecord {
   ) {}
 
   undo(state: EditorState) {
-    for (const removedWrapper of this.removedWrappers.removedWrappers) {
-      undoDeleteSelection(removedWrapper);
-    }
+    undoRemoveWrappers(this.removedWrappers);
     state.cursor?.place(this.cursorTarget.undo);
   }
 
   redo(state: EditorState) {
-    for (const removedWrapper of this.removedWrappers.removedWrappers) {
-      redoDeleteSelection(removedWrapper);
-    }
+    redoRemoveWrappers(this.removedWrappers);
     state.cursor?.place(this.cursorTarget.redo);
   }
 }

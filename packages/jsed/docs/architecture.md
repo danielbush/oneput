@@ -56,8 +56,12 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
     Undo reverses the journal before reversing the structural edit. Redo
     reapplies the structural edit and then replays the journal. Editor-level
     FOCUS operations and `SplitAtToken` reuse the recorded ANCHOR and IMPLICIT_LINE
-    nodes during replay so history can refer to the same nodes. Applying this
-    convention to `DeleteSelection` in `lib/ops/selection.ts` is a follow-up.
+    nodes during replay so history can refer to the same nodes. `DeleteSelection`
+    (`removeWrappers` in `lib/ops/selection.ts`) unwraps and empties first, then
+    normalizes once on the final shape and replays that `NormalizationReplay` on
+    undo/redo. Undo/redo never calls `normalize` or `anchorize`.
+    `WrapLineSibling` and `WrapSelection` create wrapper elements without
+    normalizing anchors; `WrapSelection` also creates a retention marker on undo.
   - may expand or be generalised in future to support operation transform
 
 - `src/input`

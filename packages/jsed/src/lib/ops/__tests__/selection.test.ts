@@ -8,21 +8,24 @@ import {
   p,
   s,
   sel,
+  strong,
   t
 } from '../../../test/util.js';
 import {
   convertWrapper,
-  deleteSelection,
   redoConvertWrapper,
+  redoRemoveWrappers,
   removeSelectionWrappers,
-  undoConvertWrapper
+  removeWrappers,
+  undoConvertWrapper,
+  undoRemoveWrappers
 } from '../selection.js';
 
 function getWrapper(root: HTMLElement): HTMLElement {
   return root.querySelector(`.${JSED_SELECTION_CLASS}`) as HTMLElement;
 }
 
-describe('removeWrapper', () => {
+describe('removeWrappers', () => {
   test('partially encloses an element content', () => {
     // arrange
     const root = makeRawRoot(
@@ -37,11 +40,11 @@ describe('removeWrapper', () => {
     const wrapper = getWrapper(root);
 
     // act
-    const result = deleteSelection(wrapper, root);
+    const result = removeWrappers([wrapper], root);
 
     // assert
     expect(result.removedTokens).toHaveLength(1);
-    expect(result.deleteHighestEmpty).toBe(false);
+    expect(result.deletedElements).toHaveLength(0);
     expect(identifyChildren(root.querySelector('em'))).toEqual([
       'd("a")', //
       '[deleted-space]',
@@ -63,16 +66,135 @@ describe('removeWrapper', () => {
     const p1 = root.querySelector('p')!;
 
     // act
-    const result = deleteSelection(wrapper, p1);
+    const result = removeWrappers([wrapper], p1);
 
     // assert
     expect(result.removedTokens).toHaveLength(2);
-    // expect(result.deleteHighest).toEqual({});
+    expect(result.deletedElements).toHaveLength(1);
     expect(root.querySelector('em')).toBeNull();
     expect(identifyChildren(root.querySelector('p'))).toEqual([
-      '[deleted-element]', //
-      '[anchor]'
+      '[anchor]', //
+      '[deleted-element]'
     ]);
+  });
+});
+
+describe('undo / redo removeWrappers', () => {
+  function snapshot(root: HTMLElement) {
+    return { html: root.innerHTML, nodes: Array.from(root.querySelectorAll('*')) };
+  }
+
+  function expectSameNodes(actual: Element[], expected: Element[]) {
+    expect(actual).toHaveLength(expected.length);
+    expected.forEach((node, i) => expect(actual[i]).toBe(node));
+  }
+
+  test('partial content: first undo restores tokens, separator and anchors', () => {
+    // arrange
+    const root = makeRawRoot(p(em(inlineStyleHack, sel(t('a'), s()), t('b'))));
+    const before = snapshot(root);
+    const op = removeWrappers([getWrapper(root)], root);
+    const after = snapshot(root);
+
+    // act
+    undoRemoveWrappers(op);
+    const undone = snapshot(root);
+    redoRemoveWrappers(op);
+    const redone = snapshot(root);
+    undoRemoveWrappers(op);
+    const undoneAgain = snapshot(root);
+
+    // assert
+    expect(op.deletedElements).toHaveLength(0);
+    expect(undone.html).toContain('>a</span> <');
+    expect(undone.html).toContain('>b</span>');
+    expectSameNodes(
+      undone.nodes.filter((n) => !n.classList.contains(JSED_SELECTION_CLASS)),
+      before.nodes.filter((n) => !n.classList.contains(JSED_SELECTION_CLASS))
+    );
+    expect(redone.html).toBe(after.html);
+    expectSameNodes(redone.nodes, after.nodes);
+    expect(undoneAgain.html).toBe(undone.html);
+    expectSameNodes(undoneAgain.nodes, undone.nodes);
+  });
+
+  test('deleteHighestEmpty: element and anchor identity survive', () => {
+    // arrange
+    const root = makeRawRoot(p(em(inlineStyleHack, sel(t('a'), s(), t('b')))));
+    const p1 = root.querySelector('p')!;
+    const emEl = root.querySelector('em')!;
+    const op = removeWrappers([getWrapper(root)], p1);
+    const after = snapshot(root);
+
+    // act
+    undoRemoveWrappers(op);
+    const undone = snapshot(root);
+    redoRemoveWrappers(op);
+    const redone = snapshot(root);
+    undoRemoveWrappers(op);
+
+    // assert
+    expect(op.deletedElements).toHaveLength(1);
+    expect(undone.nodes).toContain(emEl);
+    expect(undone.html).toContain('>a</span> <');
+    expect(redone.html).toBe(after.html);
+    expectSameNodes(redone.nodes, after.nodes);
+    expect(root.querySelector('em')).toBe(emEl);
+  });
+
+  test('multiple wrappers: undo-redo-undo keeps identity, no DOMException', () => {
+    // arrange
+    const root = makeRawRoot(p(sel(t('a')), em(inlineStyleHack, sel(t('b'))), sel(t('c')), t('d')));
+    const wrappers = Array.from(root.querySelectorAll<HTMLElement>(`.${JSED_SELECTION_CLASS}`));
+    const [a, b, c] = wrappers.map((w) => w.firstElementChild);
+    const emEl = root.querySelector('em');
+    const op = removeWrappers(wrappers, root);
+    const after = snapshot(root);
+
+    // act
+    undoRemoveWrappers(op);
+    const undone = snapshot(root);
+    expect(undone.nodes).toContain(a);
+    expect(undone.nodes).toContain(b);
+    expect(undone.nodes).toContain(c);
+    expect(root.querySelector('em')).toBe(emEl);
+    redoRemoveWrappers(op);
+    const redone = snapshot(root);
+    undoRemoveWrappers(op);
+    const undoneAgain = snapshot(root);
+
+    // assert
+    expect(root.querySelector(`.${JSED_SELECTION_CLASS}`)).toBeNull();
+    expect(undone.html).toContain('>a</span>');
+    expect(undone.html).toContain('>b</span>');
+    expect(undone.html).toContain('>c</span>');
+    expect(redone.html).toBe(after.html);
+    expectSameNodes(redone.nodes, after.nodes);
+    expect(undoneAgain.html).toBe(undone.html);
+    expectSameNodes(undoneAgain.nodes, undone.nodes);
+  });
+});
+
+describe('removeWrappers markers', () => {
+  test('nested deletions: markers resolve to the surviving outermost marker', () => {
+    // arrange
+    const root = makeRawRoot(
+      p(
+        t('x'),
+        s(),
+        strong(em(inlineStyleHack, sel(t('a'))), em(inlineStyleHack, sel(t('b')))),
+        s(),
+        t('d')
+      )
+    );
+    const wrappers = Array.from(root.querySelectorAll<HTMLElement>(`.${JSED_SELECTION_CLASS}`));
+
+    // act
+    const op = removeWrappers(wrappers, root);
+
+    // assert
+    expect(root.contains(op.firstMarker)).toBe(true);
+    expect(root.contains(op.lastMarker)).toBe(true);
   });
 });
 

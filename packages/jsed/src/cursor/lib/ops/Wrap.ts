@@ -2,6 +2,8 @@ import type { EditorState } from '../../../editor/index.js';
 import { canWrapWith } from '../../../lib/core/dom-rules.js';
 import {
   convertWrapper,
+  isAnchorOnlyWrapper,
+  removeSelectionWrapper,
   redoConvertWrapper,
   undoConvertWrapper,
   type ConvertWrapper
@@ -65,6 +67,10 @@ export class WrapSelection implements UndoRecord {
     const front = selection.getFront();
     const converted: ConvertWrapper[] = [];
     for (const wrapper of state.convertSelection()) {
+      if (isAnchorOnlyWrapper(wrapper)) {
+        removeSelectionWrapper(wrapper);
+        continue;
+      }
       const op = convertWrapper(wrapper, tagName);
       if (op) {
         converted.push(op);

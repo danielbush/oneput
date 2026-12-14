@@ -244,7 +244,6 @@ function selection(ctx: JsedActionProviderContext): ProviderEntries {
             text: `<${tagName}>`,
             icon: icons.Plus,
             action: () => {
-              if (editor.readOnly) return;
               const wrapped = cursor.wrap(tagName);
               if (!wrapped) {
                 ctl.notify('Could not wrap cursor with that tag', { duration: 3000 });
@@ -264,7 +263,6 @@ function selection(ctx: JsedActionProviderContext): ProviderEntries {
               text: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
-                if (editor.readOnly) return;
                 const wrapped = cursor.wrap(item);
                 if (!wrapped) {
                   ctl.notify('Could not wrap cursor with that tag', { duration: 3000 });
@@ -431,7 +429,7 @@ function undo(ctx: JsedActionProviderContext): ProviderEntries {
 function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
   const { ctl, editor } = ctx;
   const pasteAndExit = (paste: () => boolean) => {
-    if (!editor.readOnly) paste();
+    paste();
     ctl.app.exit();
   };
   const runPasteElement = (cut: boolean) => {
@@ -592,8 +590,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
           return;
         }
 
-        if (editor.readOnly) return;
-
         editor.focusOps.delete();
         ctl.menu.closeMenu();
       },
@@ -630,7 +626,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
             text: `<${tagName}>`,
             icon: icons.ArrowLeft,
             action: () => {
-              if (editor.readOnly) return;
               editor.focusOps.convert(tagName);
             }
           };
@@ -647,7 +642,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
               prompt: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
-                if (editor.readOnly) return;
                 editor.focusOps.convert(item);
               }
             }
@@ -673,7 +667,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
             text: option.label,
             icon: icons.Plus,
             action: () => {
-              if (editor.readOnly) return;
               editor.focusOps.insertNewAfter(option.spec);
             }
           };
@@ -690,7 +683,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
               text: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
-                if (editor.readOnly) return;
                 editor.focusOps.insertNewAfter({ tagName: item });
               }
             }
@@ -716,7 +708,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
             text: option.label,
             icon: icons.Plus,
             action: () => {
-              if (editor.readOnly) return;
               editor.focusOps.insertNewBefore(option.spec);
             }
           };
@@ -733,7 +724,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
               text: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
-                if (editor.readOnly) return;
                 editor.focusOps.insertNewBefore({ tagName: item });
               }
             }
@@ -759,7 +749,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
             text: option.label,
             icon: icons.Plus,
             action: () => {
-              if (editor.readOnly) return;
               editor.focusOps.appendNew(option.spec);
             }
           };
@@ -776,7 +765,6 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
               text: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
-                if (editor.readOnly) return;
                 editor.focusOps.appendNew({ tagName: item });
               }
             }

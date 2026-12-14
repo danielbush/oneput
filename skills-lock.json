@@ -1,50 +1,52 @@
 {
-  "version": 1,
   "skills": {
     "btca-cli": {
+      "computedHash": "",
       "source": "davis7dotsh/better-context",
-      "sourceType": "github",
-      "computedHash": "99bc5301f4f839a6f3be99d98955f32f1cd576c218731fa05fa54a003bd20e9b"
+      "sourceType": "github"
     },
     "codebase-docs": {
+      "commit": "b861c4e7cd03b1551be79abf3db8e146f1853ed7",
+      "computedHash": "cd3eca3eae128e0ce83378037322ca3a3d1c8d8d7191ce887a2e2be64099dfee",
+      "skillPath": "skills/codebase-docs/SKILL.md",
       "source": "danielbush/skills",
-      "sourceType": "github",
-      "computedHash": "5c133ad5b64030dfddd33f1864f3f06a10dfb7151ca23f88fa27bd9cf43f1ce8"
+      "sourceType": "github"
     },
     "jcodemunch": {
+      "computedHash": "e5238051435a586e79bc333046587be1ef51ce12790b11663965d752d72a889d",
       "source": "danielbush/skills",
-      "sourceType": "github",
-      "computedHash": "97e01da284e6794596d0504790c1df4239da413b51aa5302d8d16f233e2f17e4"
+      "sourceType": "github"
     },
     "nullable-architecture": {
+      "computedHash": "",
       "source": "danielbush/skills",
-      "sourceType": "github",
-      "computedHash": "718d498ddc110ac9ecdd6e5665c872b056a157469acfcfd3ad67c64d97b7bae4"
+      "sourceType": "github"
     },
     "nullables": {
+      "computedHash": "",
       "source": "danielbush/skills",
-      "sourceType": "github",
-      "computedHash": "44cd158bba2957b0afd0b9f5e169e8b9205a442c20695181fabe71bddac78f37"
+      "sourceType": "github"
     },
     "nullables-refactor": {
+      "computedHash": "",
       "source": "danielbush/skills",
-      "sourceType": "github",
-      "computedHash": "4b938493a5e9b27955b80050909c77a3e2c4f70e8aeade1d47b86b68afef57d6"
+      "sourceType": "github"
     },
     "nullables-test": {
+      "computedHash": "",
       "source": "danielbush/skills",
-      "sourceType": "github",
-      "computedHash": "777f0e050cdcbaf018ff25909b643ded33247245eb0fbcc84e5468ca15d4b533"
+      "sourceType": "github"
     },
     "svelte-code-writer": {
+      "computedHash": "9daf3d63a35997d149e2127c12db860e07791f2adfa937919238e4a76350f36a",
       "source": "sveltejs/ai-tools",
-      "sourceType": "github",
-      "computedHash": "c0e2cce9855f8e312cbb0a05aef164b4659c672d7723e4e598ffa6bc94890542"
+      "sourceType": "github"
     },
     "svelte-core-bestpractices": {
+      "computedHash": "35127c069467f44cdcbe4bf1a2641d8440f7b7a8f08f6f3cae9a449ca2c93f1c",
       "source": "sveltejs/ai-tools",
-      "sourceType": "github",
-      "computedHash": "bec11e369679027edf9d4acbe6d9788f8da33dc14b48b874f231d3ba13705324"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

@@ -1,3 +1,4 @@
+/// <reference path="../../@types/missing/index.d.ts" />
 import MarkdownIt from 'markdown-it';
 import mk from '@iktakahiro/markdown-it-katex';
 

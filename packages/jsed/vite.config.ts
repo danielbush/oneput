@@ -9,7 +9,8 @@ export default defineConfig({
       // Could also be a dictionary or array of multiple entry points
       entry: {
         index: resolve(__dirname, 'src/index.ts'),
-        'ui/oneput/app/index': resolve(__dirname, 'src/ui/oneput/app/index.ts')
+        'ui/oneput/app/index': resolve(__dirname, 'src/ui/oneput/app/index.ts'),
+        'lib/convert/convert': resolve(__dirname, 'src/lib/convert/convert.ts')
       },
       name: 'jsed',
       formats: ['es'],

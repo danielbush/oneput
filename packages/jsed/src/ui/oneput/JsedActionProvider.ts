@@ -68,7 +68,7 @@ export const JsedActionProvider = {
 function getEntries(ctx: JsedActionProviderContext): ProviderEntries {
   const { ctl, editor } = ctx;
 
-  return {
+  const exits: ProviderEntries = {
     [JsedAction.STOP_EDITING]: {
       description: 'Stop editing',
       action: () => {
@@ -127,8 +127,22 @@ function getEntries(ctx: JsedActionProviderContext): ProviderEntries {
           left: (b) => [b.icon(icons.CircleX)],
           action
         })
-    },
+    }
+  };
 
+  // Read-only editors expose navigation only: no editing action or binding exists.
+  if (editor.readOnly) {
+    return {
+      [JsedAction.SOFT_EXIT]: exits[JsedAction.SOFT_EXIT],
+      [JsedAction.EXIT_EDITOR]: exits[JsedAction.EXIT_EDITOR],
+      [JsedAction.CANCEL_VIA_EXIT]: exits[JsedAction.CANCEL_VIA_EXIT],
+      ...navigation(ctx),
+      ...misc(ctx)
+    };
+  }
+
+  return {
+    ...exits,
     ...navigation(ctx),
     ...selection(ctx),
     ...editing(ctx),
@@ -230,6 +244,7 @@ function selection(ctx: JsedActionProviderContext): ProviderEntries {
             text: `<${tagName}>`,
             icon: icons.Plus,
             action: () => {
+              if (editor.readOnly) return;
               const wrapped = cursor.wrap(tagName);
               if (!wrapped) {
                 ctl.notify('Could not wrap cursor with that tag', { duration: 3000 });
@@ -249,6 +264,7 @@ function selection(ctx: JsedActionProviderContext): ProviderEntries {
               text: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
+                if (editor.readOnly) return;
                 const wrapped = cursor.wrap(item);
                 if (!wrapped) {
                   ctl.notify('Could not wrap cursor with that tag', { duration: 3000 });
@@ -330,7 +346,7 @@ function editing(ctx: JsedActionProviderContext): ProviderEntries {
         bindings: ['Enter'],
         when: { menuOpen: false }
       },
-      canShowMenuItem: () => !editor.readOnly && !editor.isEditing(),
+      canShowMenuItem: () => !editor.isEditing(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'EDIT_FIRST',
@@ -382,7 +398,7 @@ function undo(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['$mod+z']
       },
-      canShowMenuItem: () => !editor.readOnly && editor.canUndo(),
+      canShowMenuItem: () => editor.canUndo(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'UNDO',
@@ -400,7 +416,7 @@ function undo(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['Shift+$mod+z']
       },
-      canShowMenuItem: () => !editor.readOnly && editor.canRedo(),
+      canShowMenuItem: () => editor.canRedo(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'REDO',
@@ -415,9 +431,8 @@ function undo(ctx: JsedActionProviderContext): ProviderEntries {
 function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
   const { ctl, editor } = ctx;
   const pasteAndExit = (paste: () => boolean) => {
-    if (paste()) {
-      ctl.app.exit();
-    }
+    if (!editor.readOnly) paste();
+    ctl.app.exit();
   };
   const runPasteElement = (cut: boolean) => {
     ctl.app.run(
@@ -520,7 +535,6 @@ function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['$mod+v b']
       },
-      canShowMenuItem: () => editor.focusOps.canPaste(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'PASTE_BEFORE',
@@ -537,7 +551,6 @@ function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['$mod+v a']
       },
-      canShowMenuItem: () => editor.focusOps.canPaste(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'PASTE_AFTER',
@@ -554,7 +567,6 @@ function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['$mod+v i']
       },
-      canShowMenuItem: () => editor.focusOps.canPaste(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'PASTE_WITHIN',
@@ -579,6 +591,8 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
         if (!yes) {
           return;
         }
+
+        if (editor.readOnly) return;
 
         editor.focusOps.delete();
         ctl.menu.closeMenu();
@@ -616,6 +630,7 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
             text: `<${tagName}>`,
             icon: icons.ArrowLeft,
             action: () => {
+              if (editor.readOnly) return;
               editor.focusOps.convert(tagName);
             }
           };
@@ -632,6 +647,7 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
               prompt: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
+                if (editor.readOnly) return;
                 editor.focusOps.convert(item);
               }
             }
@@ -657,6 +673,7 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
             text: option.label,
             icon: icons.Plus,
             action: () => {
+              if (editor.readOnly) return;
               editor.focusOps.insertNewAfter(option.spec);
             }
           };
@@ -673,6 +690,7 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
               text: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
+                if (editor.readOnly) return;
                 editor.focusOps.insertNewAfter({ tagName: item });
               }
             }
@@ -698,6 +716,7 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
             text: option.label,
             icon: icons.Plus,
             action: () => {
+              if (editor.readOnly) return;
               editor.focusOps.insertNewBefore(option.spec);
             }
           };
@@ -714,6 +733,7 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
               text: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
+                if (editor.readOnly) return;
                 editor.focusOps.insertNewBefore({ tagName: item });
               }
             }
@@ -739,6 +759,7 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
             text: option.label,
             icon: icons.Plus,
             action: () => {
+              if (editor.readOnly) return;
               editor.focusOps.appendNew(option.spec);
             }
           };
@@ -755,6 +776,7 @@ function focusOps(ctx: JsedActionProviderContext): ProviderEntries {
               text: 'Type tag name...',
               icon: icons.Pencil,
               action: (item: string) => {
+                if (editor.readOnly) return;
                 editor.focusOps.appendNew({ tagName: item });
               }
             }

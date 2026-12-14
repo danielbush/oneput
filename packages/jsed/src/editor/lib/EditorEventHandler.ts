@@ -294,7 +294,6 @@ export class EditorEventHandler {
   };
 
   undo = () => {
-    if (this.state.readOnly) return;
     const rec = this.state.undo.popUndo();
     if (!rec) {
       return;
@@ -308,7 +307,6 @@ export class EditorEventHandler {
   };
 
   redo = () => {
-    if (this.state.readOnly) return;
     const rec = this.state.undo.popRedo();
     if (!rec) {
       return;

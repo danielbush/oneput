@@ -50,33 +50,43 @@ describe('JsedActionProvider', () => {
     expect(items).toEqual([undefined]);
   });
 
-  test('readOnly hides mutating menu items and paste does not exit or mutate', () => {
+  test('readOnly exposes navigation only, toggling restores editing', () => {
     // arrange
     const document = makeRoot('<p id="p1">foo</p>');
     const ctl = Controller.createNull();
     const editor = Editor.createNull({ document, userInput: ctl.input, readOnly: true });
     editor.start();
     editor.nav.FOCUS(byId(document, 'p1'));
-    const before = document.root.innerHTML;
     const provider = JsedActionProvider.create(ctl, editor);
-    const hidden = [
+    const mutating = [
       JsedAction.ENTER,
       JsedAction.DELETE_FOCUSED_ELEMENT,
       JsedAction.COPY,
+      JsedAction.CUT,
       JsedAction.PASTE_BEFORE,
       JsedAction.UNDO,
-      JsedAction.REDO
+      JsedAction.REDO,
+      JsedAction.WRAP_SELECTION
     ];
 
     // act
-    const items = provider.getMenuItems(hidden);
-    const app = {};
-    ctl.app.run(app);
-    provider.getActions()[JsedAction.PASTE_BEFORE]!.action(ctl, undefined as never);
+    const readOnlyActions = Object.keys(provider.getActions());
+    const readOnlyBindings = Object.keys(provider.getBindings());
+    const readOnlyItems = provider.getMenuItems(mutating);
+    editor.setReadOnly(false);
+    const editableActions = Object.keys(provider.getActions());
+    const editableBindings = Object.keys(provider.getBindings());
 
     // assert
-    expect(items).toEqual(hidden.map(() => undefined));
-    expect(ctl.app.isCurrent(app)).toBe(true);
-    expect(document.root.innerHTML).toBe(before);
+    expect(readOnlyActions).toContain(JsedAction.DOWN);
+    expect(readOnlyBindings).toContain(JsedAction.DOWN);
+    for (const id of mutating) {
+      expect(readOnlyActions).not.toContain(id);
+      expect(readOnlyBindings).not.toContain(id);
+      expect(editableActions).toContain(id);
+    }
+    expect(readOnlyItems).toEqual(mutating.map(() => undefined));
+    expect(editableBindings).toContain(JsedAction.ENTER);
+    expect(editableBindings).toContain(JsedAction.UNDO);
   });
 });

@@ -52,6 +52,41 @@ describe('JsedEditDocumentUI', () => {
     expect(appChanges.data).toEqual([]);
   });
 
+  it('setReadOnly removes edit actions and menu items, keeps navigation, and restores them', () => {
+    // arrange
+    const document = makeRoot('<p id="p1">foo</p><p id="p2">bar</p>');
+    const ctl = hostController();
+    const editorUI = JsedUI.createNull(ctl, { document });
+    ctl.simulateStart(() => editorUI);
+    editorUI.editor.nav.FOCUS(byId(document, 'p1'));
+    const menuIds = () =>
+      editorUI
+        .menu()
+        .items.filter(Boolean)
+        .map((i) => (i as { id?: string }).id);
+
+    // act
+    const editableActions = Object.keys(editorUI.actions());
+    const editableMenu = menuIds();
+    editorUI.editor.setReadOnly(true);
+    const readOnlyActions = Object.keys(editorUI.actions());
+    const readOnlyMenu = menuIds();
+    editorUI.editor.setReadOnly(false);
+    const restoredActions = Object.keys(editorUI.actions());
+    const restoredMenu = menuIds();
+
+    // assert
+    expect(editableActions).toContain(JsedAction.ENTER);
+    expect(editableMenu).toContain('DELETE_FOCUSED_ELEMENT');
+    expect(readOnlyActions).toContain(JsedAction.DOWN);
+    expect(readOnlyActions).not.toContain(JsedAction.ENTER);
+    expect(readOnlyActions).not.toContain(JsedAction.DELETE_FOCUSED_ELEMENT);
+    expect(readOnlyMenu).not.toContain('DELETE_FOCUSED_ELEMENT');
+    expect(readOnlyMenu).not.toContain('INSERT_ELEMENT_AFTER_FOCUS');
+    expect(restoredActions).toEqual(editableActions);
+    expect(restoredMenu).toEqual(editableMenu);
+  });
+
   it('uses the same app object to move from view mode into edit mode', () => {
     // arrange
     const document = makeRoot('<p id="p1">foo bar</p>');

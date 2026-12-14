@@ -19,6 +19,7 @@ export interface EditorSubscription {
   onTextChange?: (event: EditorTextChangeEvent) => void;
   onElementChange?: (event: EditorElementChangeEvent) => void;
   onDocumentChange?: () => void;
+  onReadOnlyChange?: (readOnly: boolean) => void;
 }
 
 /**
@@ -50,6 +51,12 @@ export class EditorEventsEmitter {
   emitError(err: EditorError) {
     for (const subscriber of this.subscribers) {
       subscriber.onError?.(err);
+    }
+  }
+
+  emitReadOnlyChange(readOnly: boolean) {
+    for (const subscriber of this.subscribers) {
+      subscriber.onReadOnlyChange?.(readOnly);
     }
   }
 

@@ -4,9 +4,9 @@ import type { UserInput } from '../input/UserInput.js';
 import { EditorFocusOps } from './lib/EditorFocusOps.js';
 import { EditorCursorOps } from './lib/EditorCursorOps.js';
 import { EditorEventsEmitter } from './lib/EditorEventsEmitter.js';
-import { EditorState, type SerializeElementError } from './lib/EditorState.js';
+import { EditorState, type EditorError, type SerializeElementError } from './lib/EditorState.js';
 import { transaction, type TransactionOptions } from '../undo/transaction.js';
-import type { Result } from 'neverthrow';
+import { err, type Result } from 'neverthrow';
 
 /**
  * Facade that represents an editor instance for a single "document".
@@ -44,6 +44,9 @@ export class Editor {
   get readOnly(): boolean {
     return this.state.readOnly;
   }
+
+  /** Toggle read-only; turning it on exits editing. */
+  setReadOnly = (readOnly: boolean) => this.state.setReadOnly(readOnly);
 
   /**
    * Broadcast events to non-jsed observers.
@@ -95,7 +98,8 @@ export class Editor {
    * "At CURSOR" operations
    */
   cursorOps: EditorCursorOps;
-  handleEnter = () => this.state.ops.handleEnter();
+  handleEnter = (): Result<void, EditorError> =>
+    this.state.readOnly ? err({ type: 'read-only' }) : this.state.ops.handleEnter();
   handleDelete = (evt?: KeyboardEvent) => this.state.ops.handleDelete(evt);
   // Editing is event driven see EditorController.
 

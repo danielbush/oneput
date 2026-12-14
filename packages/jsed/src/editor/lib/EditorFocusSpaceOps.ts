@@ -12,26 +12,31 @@ export class EditorFocusSpaceOps {
   constructor(private state: EditorState) {}
 
   canInsertSpaceAfterTag(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && space.canInsertSpaceAfterTag(focus));
   }
 
   canRemoveSpaceAfterTag(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && space.getRemovableSpaceAfterTag(focus));
   }
 
   canInsertSpaceBeforeTag(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && space.canInsertSpaceBeforeTag(focus));
   }
 
   canRemoveSpaceBeforeTag(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && space.getRemovableSpaceBeforeTag(focus));
   }
 
   insertSpaceAfterTag(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;
@@ -50,6 +55,7 @@ export class EditorFocusSpaceOps {
   }
 
   removeSpaceAfterTag(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;
@@ -68,6 +74,7 @@ export class EditorFocusSpaceOps {
   }
 
   insertSpaceBeforeTag(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;
@@ -86,6 +93,7 @@ export class EditorFocusSpaceOps {
   }
 
   removeSpaceBeforeTag(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;

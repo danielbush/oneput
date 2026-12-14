@@ -330,7 +330,7 @@ function editing(ctx: JsedActionProviderContext): ProviderEntries {
         bindings: ['Enter'],
         when: { menuOpen: false }
       },
-      canShowMenuItem: () => !editor.isEditing(),
+      canShowMenuItem: () => !editor.readOnly && !editor.isEditing(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'EDIT_FIRST',
@@ -382,7 +382,7 @@ function undo(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['$mod+z']
       },
-      canShowMenuItem: () => editor.canUndo(),
+      canShowMenuItem: () => !editor.readOnly && editor.canUndo(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'UNDO',
@@ -400,7 +400,7 @@ function undo(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['Shift+$mod+z']
       },
-      canShowMenuItem: () => editor.canRedo(),
+      canShowMenuItem: () => !editor.readOnly && editor.canRedo(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'REDO',
@@ -415,8 +415,9 @@ function undo(ctx: JsedActionProviderContext): ProviderEntries {
 function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
   const { ctl, editor } = ctx;
   const pasteAndExit = (paste: () => boolean) => {
-    paste();
-    ctl.app.exit();
+    if (paste()) {
+      ctl.app.exit();
+    }
   };
   const runPasteElement = (cut: boolean) => {
     ctl.app.run(
@@ -519,6 +520,7 @@ function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['$mod+v b']
       },
+      canShowMenuItem: () => editor.focusOps.canPaste(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'PASTE_BEFORE',
@@ -535,6 +537,7 @@ function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['$mod+v a']
       },
+      canShowMenuItem: () => editor.focusOps.canPaste(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'PASTE_AFTER',
@@ -551,6 +554,7 @@ function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
       binding: {
         bindings: ['$mod+v i']
       },
+      canShowMenuItem: () => editor.focusOps.canPaste(),
       menuItem: ({ action }) =>
         stdMenuItem({
           id: 'PASTE_WITHIN',

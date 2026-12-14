@@ -12,23 +12,38 @@ import type { Result } from 'neverthrow';
  * Facade that represents an editor instance for a single "document".
  */
 export class Editor {
-  static create({ document, userInput }: { document: JsedDocument; userInput: UserInput }): Editor {
-    const state = EditorState.create({ document, userInput });
+  static create({
+    document,
+    userInput,
+    readOnly
+  }: {
+    document: JsedDocument;
+    userInput: UserInput;
+    readOnly?: boolean;
+  }): Editor {
+    const state = EditorState.create({ document, userInput, readOnly });
     return new Editor(state);
   }
 
   static createNull({
     document,
-    userInput
+    userInput,
+    readOnly
   }: {
     document: JsedDocument;
     userInput: UserInput;
+    readOnly?: boolean;
   }): Editor {
-    const state = EditorState.createNull({ document, userInput });
+    const state = EditorState.createNull({ document, userInput, readOnly });
     return new Editor(state);
   }
 
   nav: Nav;
+
+  /** True when FOCUS navigation works but editing and mutation are refused. */
+  get readOnly(): boolean {
+    return this.state.readOnly;
+  }
 
   /**
    * Broadcast events to non-jsed observers.

@@ -1,5 +1,5 @@
 import { JSED_SELECTION_CLASS } from '../core/taxonomy.js';
-import { isAnchor, isToken } from '../core/taxonomy.js';
+import { isAnchor, isLineSibling, isToken } from '../core/taxonomy.js';
 import { canWrapWith } from '../core/dom-rules.js';
 import { getNextLineSibling, getPreviousLineSibling } from '../core/line.js';
 import { createElementDeleteMarker } from './focusable/retention.js';
@@ -26,10 +26,11 @@ export function containsSelection(el: HTMLElement): boolean {
 }
 
 /**
- * True when a SELECTION_WRAPPER holds only ANCHORs, ie nothing authored.
+ * True when a SELECTION_WRAPPER holds only ANCHORs, ie nothing authored. Transient markers
+ * (eg `jsed-deleted-space`) are not LINE_SIBLINGs and are ignored.
  */
 export function isAnchorOnlyWrapper(wrapper: HTMLElement): boolean {
-  return Array.from(wrapper.children).every((c) => isAnchor(c));
+  return !Array.from(wrapper.children).some((c) => isLineSibling(c) && !isAnchor(c));
 }
 
 export function removeSelectionWrapper(wrapper: HTMLElement): void {

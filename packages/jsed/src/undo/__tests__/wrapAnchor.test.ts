@@ -2,6 +2,7 @@ import { Controller } from '@oneput/oneput';
 import { describe, expect, test } from 'vitest';
 import { Editor } from '../../editor/Editor.js';
 import { makeRoot } from '../../test/util.js';
+import { isAnchorOnlyWrapper } from '../../lib/ops/selection.js';
 
 function start(html: string) {
   const doc = makeRoot(html);
@@ -101,5 +102,26 @@ describe('wrapping a selection spanning an ANCHOR-only wrapper', () => {
     expect(redoneEmpty.querySelector('em')).toBeNull();
     expect(redoneFull.querySelector('em')?.textContent).toBe('hello');
     expectFocusAttached(doc, editor);
+  });
+});
+
+describe('isAnchorOnlyWrapper', () => {
+  function wrapper(inner: string) {
+    const el = document.createElement('span');
+    el.className = 'jsed-selection';
+    el.innerHTML = inner;
+    return el;
+  }
+
+  test('anchor plus deleted marker: anchor-only', () => {
+    const el = wrapper(
+      '<span class="jsed-anchor-token"></span><span class="jsed-deleted-space"></span>'
+    );
+    expect(isAnchorOnlyWrapper(el)).toBe(true);
+  });
+
+  test('anchor plus token: not anchor-only', () => {
+    const el = wrapper('<span class="jsed-anchor-token"></span><span class="jsed-token">hi</span>');
+    expect(isAnchorOnlyWrapper(el)).toBe(false);
   });
 });

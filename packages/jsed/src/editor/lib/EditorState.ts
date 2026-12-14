@@ -26,7 +26,7 @@ import { syntacticSplitter } from '../../lib/ops/syntacticSplit.js';
 import { addImplicitLines } from '../../lib/ops/implicitLine.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 
-export type EditorError = { type: 'no-token-under-focus' } | CursorError;
+export type EditorError = { type: 'no-token-under-focus' } | { type: 'read-only' } | CursorError;
 export type SerializeElementError =
   | { type: 'element-outside-document' }
   | { type: 'document-export-refused'; cause: Error };
@@ -73,10 +73,12 @@ export class EditorState {
   static create({
     document,
     userInput,
+    readOnly = false,
     splitter = syntacticSplitter
   }: {
     document: JsedDocument;
     userInput: UserInput;
+    readOnly?: boolean;
     splitter?: Splitter;
   }): EditorState {
     const nav = Nav.create(document);
@@ -87,6 +89,7 @@ export class EditorState {
       FocusIndicator.create(),
       Tokenizer.create(splitter),
       UndoRecorder.create(),
+      readOnly,
       splitter
     );
   }
@@ -94,10 +97,12 @@ export class EditorState {
   static createNull({
     document,
     userInput,
+    readOnly = false,
     splitter = syntacticSplitter
   }: {
     document: JsedDocument;
     userInput: UserInput;
+    readOnly?: boolean;
     splitter?: Splitter;
   }): EditorState {
     const nav = Nav.createNull(document);
@@ -108,6 +113,7 @@ export class EditorState {
       FocusIndicator.createNull(),
       Tokenizer.createNull(splitter),
       UndoRecorder.createNull(),
+      readOnly,
       splitter
     );
   }
@@ -122,6 +128,8 @@ export class EditorState {
     public focusIndicator: FocusIndicator,
     public tokenizer: Tokenizer,
     public undo: UndoRecorder,
+    /** A read-only EDITOR navigates FOCUS but never enters editing or mutates the document. */
+    public readonly readOnly: boolean = false,
     /**
      * SYNTACTIC_SPLIT rule, shared with `tokenizer` and handed to the CURSOR so
      * the read path and the type path agree.
@@ -182,6 +190,9 @@ export class EditorState {
    * a time), then the seat pick above decides where the CURSOR lands.
    */
   enterEditing(initial?: HTMLElement): Result<void, EditorError> {
+    if (this.readOnly) {
+      return err({ type: 'read-only' });
+    }
     this.nav.connect({
       onRequestFocus: (evt) => this.controller.onFocusRequest(evt),
       onFocusChange: (focus) => this.controller.onFocusChange(focus)

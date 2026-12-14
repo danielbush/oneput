@@ -56,7 +56,7 @@ export class EditorFocusOps {
   }
 
   canInsertAfter(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.readOnly || this.state.isEditing()) {
       return false;
     }
     const focus = this.state.nav.getFocus();
@@ -70,6 +70,7 @@ export class EditorFocusOps {
   }
 
   insertNewAfter(spec: ElementSpec): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(InsertAfter.run(this.state, spec));
   }
 
@@ -80,6 +81,7 @@ export class EditorFocusOps {
    * task item while FOCUS is on its title). Undo restores the prior FOCUS.
    */
   insertElementAfter(element: HTMLElement, after?: HTMLElement): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(InsertElementAfter.run(this.state, element, after));
   }
 
@@ -96,7 +98,7 @@ export class EditorFocusOps {
   }
 
   canInsertBefore(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.readOnly || this.state.isEditing()) {
       return false;
     }
     const focus = this.state.nav.getFocus();
@@ -110,6 +112,7 @@ export class EditorFocusOps {
   }
 
   insertNewBefore(spec: ElementSpec): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(InsertBefore.run(this.state, spec));
   }
 
@@ -126,7 +129,7 @@ export class EditorFocusOps {
   }
 
   canAppend(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.readOnly || this.state.isEditing()) {
       return false;
     }
     const focus = this.state.nav.getFocus();
@@ -137,6 +140,7 @@ export class EditorFocusOps {
   }
 
   appendNew(spec: ElementSpec): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(AppendNew.run(this.state, spec));
   }
 
@@ -147,6 +151,7 @@ export class EditorFocusOps {
    * `data-jsed-focus="off"` task item). Undo restores the prior FOCUS.
    */
   appendElement(element: HTMLElement, parent?: HTMLElement): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(AppendElement.run(this.state, element, parent));
   }
 
@@ -161,6 +166,7 @@ export class EditorFocusOps {
    * HTML content-model allow-lists — callers own validity.
    */
   moveElement(element: HTMLElement, placement: MovePlacement): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(MoveElement.run(this.state, element, placement));
   }
 
@@ -168,6 +174,7 @@ export class EditorFocusOps {
    * Remove an existing element from the document (undoable).
    */
   removeElement(element: HTMLElement): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(RemoveElement.run(this.state, element));
   }
 
@@ -175,6 +182,7 @@ export class EditorFocusOps {
    * Apply an undoable declarative patch to an existing element.
    */
   patchElement(element: HTMLElement, patch: ElementPatch): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(PatchElement.run(this.state, element, patch));
   }
 
@@ -183,7 +191,7 @@ export class EditorFocusOps {
   // #region delete
 
   canDelete(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.readOnly || this.state.isEditing()) {
       return false;
     }
     const focus = this.state.nav.getFocus();
@@ -191,6 +199,7 @@ export class EditorFocusOps {
   }
 
   delete(): boolean {
+    if (this.state.readOnly) return false;
     return !!this._undo(Delete.run(this.state));
   }
 
@@ -199,7 +208,7 @@ export class EditorFocusOps {
   // #region wrap
 
   canUnwrap(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.readOnly || this.state.isEditing()) {
       return false;
     }
     const focus = this.state.nav.getFocus();
@@ -207,6 +216,7 @@ export class EditorFocusOps {
   }
 
   unwrap(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (focus && isInlineFlow(focus)) {
       unwrap(focus);
@@ -225,13 +235,14 @@ export class EditorFocusOps {
   }
 
   canConvert(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.readOnly || this.state.isEditing()) {
       return false;
     }
     return !!this.state.nav.getFocus();
   }
 
   convert(tagName: string): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (focus && focus !== this.state.document.root) {
       const newEl = convert(focus, tagName);
@@ -262,12 +273,13 @@ export class EditorFocusOps {
   }
 
   canCopy = (): boolean => {
-    return !!this.state.nav.getFocus();
+    return !this.state.readOnly && !!this.state.nav.getFocus();
   };
-  canCut = this.canCopy;
-  canCopyEmpty = this.canCopy;
+  canCut = (): boolean => !this.state.readOnly && this.canCopy();
+  canCopyEmpty = (): boolean => !this.state.readOnly && this.canCopy();
 
   cut(): boolean {
+    if (this.state.readOnly) return false;
     this.isCopy = false;
     this.cutElement = this.state.nav.getFocus();
     this.cutElement?.classList.add(JSED_MARCHING_ANTS_CLASS);
@@ -275,6 +287,7 @@ export class EditorFocusOps {
   }
 
   copy(): boolean {
+    if (this.state.readOnly) return false;
     this.isCopy = true;
     this.cutElement = this.state.nav.getFocus();
     this.cutElement?.classList.add(JSED_MARCHING_ANTS_CLASS);
@@ -282,6 +295,7 @@ export class EditorFocusOps {
   }
 
   pasteBefore(): boolean {
+    if (this.state.readOnly) return false;
     const { cutElement, focus } = this.prePaste() ?? {};
     if (!cutElement || !focus) {
       return false;
@@ -290,6 +304,7 @@ export class EditorFocusOps {
   }
 
   pasteAfter(): boolean {
+    if (this.state.readOnly) return false;
     const { cutElement, focus } = this.prePaste() ?? {};
     if (!cutElement || !focus) {
       return false;
@@ -298,11 +313,16 @@ export class EditorFocusOps {
   }
 
   pasteAppend(): boolean {
+    if (this.state.readOnly) return false;
     const { cutElement, focus } = this.prePaste() ?? {};
     if (!cutElement || !focus) {
       return false;
     }
     return !!this._undo(PasteElement.run(this.state, cutElement, focus, 'within', this.isCopy));
+  }
+
+  canPaste(): boolean {
+    return !this.state.readOnly;
   }
 
   cancelPaste(): boolean {
@@ -311,6 +331,7 @@ export class EditorFocusOps {
   }
 
   copyEmptyNext(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;
@@ -323,6 +344,7 @@ export class EditorFocusOps {
   }
 
   copyEmptyPrevious(): boolean {
+    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;

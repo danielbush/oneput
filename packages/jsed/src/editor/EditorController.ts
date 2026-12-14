@@ -98,6 +98,7 @@ export class EditorController {
   };
 
   private onFocusRequestInViewMode = (evt: JsedFocusRequestEvent) => {
+    if (this.state.readOnly) return true;
     const currentFocus = this.state.nav.getFocus();
 
     if (evt.targetType === 'FOCUSABLE') {

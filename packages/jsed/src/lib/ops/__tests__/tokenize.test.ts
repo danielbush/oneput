@@ -26,6 +26,19 @@ describe('tokenizeLineAt', () => {
     expect(p1.childNodes[3]?.textContent).toBe(' ');
   });
 
+  test('preserves an existing SEPARATOR between inline elements', () => {
+    // arrange
+    const doc = makeRoot('<p id="p1"><em>foo</em> <em>bar</em></p>');
+    const p1 = byId(doc, 'p1');
+    const separator = p1.childNodes[1];
+
+    // act
+    tokenizeLineAt(p1);
+
+    // assert
+    expect(p1.childNodes[1]).toBe(separator);
+  });
+
   test('complex LINE: <p>foo <em>bar</em> baz</p>', () => {
     // arrange
     const doc = makeRoot(p({ id: 'p1' }, 'foo ', em(inlineStyleHack, 'bar'), ' baz'));

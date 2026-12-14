@@ -1,10 +1,11 @@
 import { JSED_SELECTION_CLASS } from '../core/taxonomy.js';
 import { isToken } from '../core/taxonomy.js';
 import { canWrapWith } from '../core/dom-rules.js';
-import { containsOnly } from './focusable/empty.js';
+import { getNextLineSibling, getPreviousLineSibling } from '../core/line.js';
 import { createElementDeleteMarker } from './focusable/retention.js';
 import {
-  deleteHighestEmpty,
+  deleteElement,
+  findHighestEmpty,
   redoDeleteElement,
   undoDeleteElement,
   type DeleteElement
@@ -84,9 +85,17 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
       return;
     }
     // Delete should still work if the only thing left is an anchor...
-    const deleted = containsOnly(parent, wrapper) && deleteHighestEmpty(parent, ceiling, wrapper);
-    if (deleted) {
-      deletedElements.push(deleted);
+    const highest = findHighestEmpty(parent, ceiling, wrapper);
+    // ...but never the last LINE_SIBLING seat, or the CURSOR has nowhere to be.
+    // Other selected parents will be given an ANCHOR when normalized, so they count.
+    const seatRemains =
+      highest &&
+      ceiling &&
+      (getPreviousLineSibling(highest, ceiling) ||
+        getNextLineSibling(highest, ceiling) ||
+        parents.some((other) => !highest.contains(other) && !isDeleted(other)));
+    if (highest && seatRemains) {
+      deletedElements.push(deleteElement(highest));
     }
   });
 

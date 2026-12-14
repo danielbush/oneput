@@ -2019,4 +2019,160 @@ describe('Editor', () => {
       editor.destroy();
     });
   });
+
+  describe('delete a SELECTION that covers the last LINE_SIBLINGs', () => {
+    function startEditor(html: string) {
+      const doc = makeRoot(html);
+      const editor = createNullEditor(doc);
+      editor.start();
+      return { doc, editor };
+    }
+    const alive = (doc: JsedDocument, editor: Editor) =>
+      doc.root.contains(editor.nav.getFocus()) && editor.getCursor()!.getPlace().isConnected;
+    // Delete, then undo / redo / undo; returns serializations after each step.
+    function deleteAndReplay(doc: JsedDocument, editor: Editor) {
+      editor.getCursor()!.delete();
+      expect(alive(doc, editor)).toBe(true);
+      const deleted = editor.serialize();
+      editor.undo();
+      expect(alive(doc, editor)).toBe(true);
+      const undone = editor.serialize();
+      editor.redo();
+      expect(alive(doc, editor)).toBe(true);
+      const redone = editor.serialize();
+      editor.undo();
+      expect(alive(doc, editor)).toBe(true);
+      return { deleted, undone, redone, undoneAgain: editor.serialize() };
+    }
+
+    test('only an ANCHOR: keeps the container, undo / redo / undo', () => {
+      // arrange
+      const { doc, editor } = startEditor('<p></p>');
+      const p1 = doc.root.querySelector('p')!;
+      editor.enterEditing();
+      editor.extendNext();
+
+      // act
+      const r = deleteAndReplay(doc, editor);
+
+      // assert
+      expect(p1.isConnected).toBe(true);
+      expect(alive(doc, editor)).toBe(true);
+      expect(r.redone).toBe(r.deleted);
+      expect(r.undoneAgain).toBe(r.undone);
+      editor.destroy();
+    });
+
+    test('<p></p><p>two</p>: backward over first ANCHOR lands on two', () => {
+      // arrange
+      const { doc, editor } = startEditor('<p></p><p>two</p>');
+      const [, p2] = Array.from(doc.root.querySelectorAll('p'));
+      editor.handleEnter();
+      editor.extendPrevious();
+
+      // act
+      const r = deleteAndReplay(doc, editor);
+
+      // assert
+      expect(r.deleted).toContain('two');
+      expect(r.redone).toBe(r.deleted);
+      expect(r.undoneAgain).toBe(r.undone);
+      expect(p2.isConnected).toBe(true);
+      expect(alive(doc, editor)).toBe(true);
+      editor.destroy();
+    });
+
+    test('<p>one</p><p>two</p>: both paragraphs backward leaves an ANCHOR seat', () => {
+      // arrange
+      const { doc, editor } = startEditor('<p>one</p><p>two</p>');
+      editor.enterEditing(doc.root.querySelectorAll('p')[1]);
+      editor.extendPrevious();
+      editor.extendPrevious();
+      editor.extendPrevious();
+      editor.extendPrevious();
+
+      // act
+      const r = deleteAndReplay(doc, editor);
+
+      // assert
+      expect(r.deleted).not.toContain('one');
+      expect(r.deleted).not.toContain('two');
+      expect(r.deleted).toContain('<p');
+      expect(r.redone).toBe(r.deleted);
+      expect(r.undoneAgain).toBe(r.undone);
+      expect(r.undone).toContain('one');
+      expect(r.undone).toContain('two');
+      editor.destroy();
+    });
+
+    test('<p>one</p><p>two</p><p>three</p>: last two forward lands on one', () => {
+      // arrange
+      const { doc, editor } = startEditor('<p>one</p><p>two</p><p>three</p>');
+      const [p1] = Array.from(doc.root.querySelectorAll('p'));
+      editor.enterEditing(doc.root.querySelectorAll('p')[1]);
+      editor.extendNext();
+      editor.extendNext();
+
+      // act
+      const r = deleteAndReplay(doc, editor);
+
+      // assert
+      expect(r.deleted).toContain('one');
+      expect(r.deleted).not.toContain('two');
+      expect(r.deleted).not.toContain('three');
+      expect(r.redone).toBe(r.deleted);
+      expect(r.undoneAgain).toBe(r.undone);
+      expect(r.undone).toContain('three');
+      expect(p1.isConnected).toBe(true);
+      editor.destroy();
+    });
+
+    test('<ul><li>one</li></ul>: all TOKENs keeps ancestors', () => {
+      // arrange
+      const { doc, editor } = startEditor('<ul><li>one</li></ul>');
+      const li1 = doc.root.querySelector('li')!;
+      editor.handleEnter();
+      editor.extendPrevious();
+
+      // act
+      const r = deleteAndReplay(doc, editor);
+
+      // assert
+      expect(li1.isConnected).toBe(true);
+      expect(r.deleted).not.toContain('one');
+      expect(r.deleted).toContain('<li');
+      expect(r.undone).toContain('one');
+      expect(r.undoneAgain).toBe(r.undone);
+      expect(r.redone).toBe(r.deleted);
+      expect(alive(doc, editor)).toBe(true);
+      editor.destroy();
+    });
+
+    test('<p>one</p><p>two</p>: selecting only one deletes its paragraph, two survives', () => {
+      // arrange
+      const { doc, editor } = startEditor('<p>one</p><p>two</p>');
+      const [p1, p2] = Array.from(doc.root.querySelectorAll('p'));
+      editor.enterEditing(p1);
+      editor.extendNext();
+      editor.extendPrevious();
+
+      // act
+      editor.getCursor()!.delete();
+
+      // assert
+      expect(editor.serialize()).not.toContain('one');
+      expect(editor.serialize()).toContain('two');
+      expect(p1.isConnected).toBe(false);
+      expect(p2.isConnected).toBe(true);
+      expect(alive(doc, editor)).toBe(true);
+
+      // act
+      editor.undo();
+
+      // assert
+      expect(editor.serialize()).toContain('one');
+      expect(p1.isConnected).toBe(true);
+      editor.destroy();
+    });
+  });
 });

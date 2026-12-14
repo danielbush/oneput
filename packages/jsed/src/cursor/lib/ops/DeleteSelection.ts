@@ -15,13 +15,12 @@ export class DeleteSelection implements UndoRecord {
     const isForward = selection.isForwardDirection();
     const wrappers = state.convertSelection();
     const result = removeWrappers(wrappers, state.document.root);
-    if (isForward && result.lastMarker) {
-      const seat = state.ops.getNextFrom(result.lastMarker);
-      if (seat) {
-        state.place(seat);
-      }
-    } else if (!isForward && result.firstMarker) {
-      const seat = state.ops.getPreviousFrom(result.firstMarker);
+    // Seat beyond the deletion, else back the other way, else what is left inside the container.
+    const marker = isForward ? result.lastMarker : result.firstMarker;
+    if (marker) {
+      const next = () => state.ops.getNextFrom(marker);
+      const previous = () => state.ops.getPreviousFrom(marker);
+      const seat = isForward ? (next() ?? previous()) : (previous() ?? next());
       if (seat) {
         state.place(seat);
       }

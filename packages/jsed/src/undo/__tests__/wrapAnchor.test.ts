@@ -75,3 +75,31 @@ describe('wrapping an empty ANCHOR', () => {
     expectFocusAttached(doc, editor);
   });
 });
+
+describe('wrapping a selection spanning an ANCHOR-only wrapper', () => {
+  test('<p></p><p>hello</p>: only hello is wrapped, undo/redo replay', () => {
+    // arrange
+    const { doc, editor } = start('<p></p><p>hello</p>');
+    editor.handleEnter();
+    editor.state.cursor?.extendNext();
+    editor.state.cursor?.extendNext();
+
+    // act
+    editor.state.cursor?.wrap('em');
+
+    // assert
+    const [empty, full] = Array.from(doc.root.querySelectorAll('p'));
+    expect(empty.querySelector('em')).toBeNull();
+    expect(full.querySelector('em')?.textContent).toBe('hello');
+    expect(doc.root.querySelectorAll('em')).toHaveLength(1);
+    expectFocusAttached(doc, editor);
+    editor.undo();
+    expect(doc.root.querySelector('em')).toBeNull();
+    expectFocusAttached(doc, editor);
+    editor.redo();
+    const [redoneEmpty, redoneFull] = Array.from(doc.root.querySelectorAll('p'));
+    expect(redoneEmpty.querySelector('em')).toBeNull();
+    expect(redoneFull.querySelector('em')?.textContent).toBe('hello');
+    expectFocusAttached(doc, editor);
+  });
+});

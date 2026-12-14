@@ -1,5 +1,6 @@
-import { isAnchor, JSED_SELECTION_CLASS } from '../../lib/core/taxonomy.js';
+import { JSED_SELECTION_CLASS } from '../../lib/core/taxonomy.js';
 import type { CursorState } from './CursorState.js';
+import { isAnchorOnlyWrapper } from '../../lib/ops/selection.js';
 import { getSeparatorAfter, getSeparatorBefore } from '../../lib/ops/space.js';
 
 /**
@@ -250,7 +251,7 @@ export class CursorSelection {
    * True when every selected element is an ANCHOR, ie nothing authored.
    */
   containsOnlyAnchors(): boolean {
-    return this.wrappers.every((w) => Array.from(w.children).every((c) => isAnchor(c)));
+    return this.wrappers.every(isAnchorOnlyWrapper);
   }
 
   /**

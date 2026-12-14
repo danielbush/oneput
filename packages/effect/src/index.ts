@@ -1,1 +1,1 @@
-export { fromEffect, type EffectRunner } from "./fromEffect.js";
+export { fromEffect } from "./fromEffect.js";

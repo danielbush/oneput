@@ -106,22 +106,26 @@ describe('wrapping a selection spanning an ANCHOR-only wrapper', () => {
 });
 
 describe('isAnchorOnlyWrapper', () => {
-  function wrapper(inner: string) {
+  function element(className: string, text = '') {
     const el = document.createElement('span');
-    el.className = 'jsed-selection';
-    el.innerHTML = inner;
+    el.className = className;
+    el.textContent = text;
+    return el;
+  }
+
+  function wrapper(...children: HTMLElement[]) {
+    const el = element('jsed-selection');
+    el.append(...children);
     return el;
   }
 
   test('anchor plus deleted marker: anchor-only', () => {
-    const el = wrapper(
-      '<span class="jsed-anchor-token"></span><span class="jsed-deleted-space"></span>'
-    );
+    const el = wrapper(element('jsed-anchor-token'), element('jsed-deleted-space'));
     expect(isAnchorOnlyWrapper(el)).toBe(true);
   });
 
   test('anchor plus token: not anchor-only', () => {
-    const el = wrapper('<span class="jsed-anchor-token"></span><span class="jsed-token">hi</span>');
+    const el = wrapper(element('jsed-anchor-token'), element('jsed-token', 'hi'));
     expect(isAnchorOnlyWrapper(el)).toBe(false);
   });
 });

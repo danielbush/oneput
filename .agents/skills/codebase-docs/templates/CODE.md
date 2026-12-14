@@ -6,9 +6,12 @@ How the code meets the requirements in NFR.md: the big principles for how it is 
 
 Serves: the system can be understood without reading every line.
 
-- Push details and low-level code down into subdirectories.
-- Surface the higher-level code, the code that glues everything together, towards the top.
-- An agent or a human can look at the top level of the `src` directory and see the outline of how the system works.
+- The file system should show the high-level structure and how the parts connect, without reading every line. Like lifting the hood of a car and seeing the main parts.
+- Surface the tangible parts and the high-level glue at the top. Push implementation details down into subdirectories to cut clutter.
+- When there is more than one of a tangible thing (for example, layouts), give each its own file under a unifying subdirectory (for example, `layout/`).
+- Use `README.md` as a brief map of the directory and its files. Add nested `README.md`s for complex subtrees. A reader surveys the system, then descends only where needed.
+- Test 1: does briefly describing the top directories and modules tell a human how the system works?
+- Test 2: can a human point at `foo/bar` in the tree and talk about it meaningfully with an agent, without opening the code?
 - Docstrings map classes to the terms in CONCEPTS.md, so a reader can go from the code to the ontology.
 
 ## Data over code

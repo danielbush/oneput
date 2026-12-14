@@ -1,6 +1,6 @@
 # Non-functional requirements
 
-How the system must be built, whatever it does.
+How the system must be built, whatever it does. Code-specific practices that meet these requirements live in CODE.md.
 
 - Solutions must admit to graphical and declarative representations.
   - So the human does not have to read lines of code, but understands how the system is structured (state machines, reactive signal graph, etc).

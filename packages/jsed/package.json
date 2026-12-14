@@ -14,6 +14,10 @@
       "import": "./src/ui/oneput/app/index.ts",
       "types": "./src/ui/oneput/app/index.ts"
     },
+    "./convert": {
+      "import": "./src/lib/convert/convert.ts",
+      "types": "./src/lib/convert/convert.ts"
+    },
     "./styles/jsed-defaults.css": "./src/styles/jsed-defaults.css"
   },
   "publishConfig": {
@@ -26,6 +30,10 @@
       "./ui/oneput/app": {
         "import": "./dist/ui/oneput/app/index.js",
         "types": "./dist/ui/oneput/app/index.d.ts"
+      },
+      "./convert": {
+        "import": "./dist/lib/convert/convert.js",
+        "types": "./dist/lib/convert/convert.d.ts"
       },
       "./styles/jsed-defaults.css": "./dist/styles/jsed-defaults.css"
     }

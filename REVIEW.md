@@ -39,3 +39,7 @@ Checkable rules: how to tell that work was done well. Work must also follow the 
 - A `description` on every state and transition, in plain words.
 - Forwarding an event to a child actor is an explicit action (`sendTo`), never implicit.
 - Never commit an `// @xstate-layout` comment.
+
+## jsed
+
+- Live DOM nodes contain transient retention markers (`jsed-deleted-*`) and temporary `.jsed-selection` wrappers alongside authored content; filter `.children` / `.childNodes` / raw sibling walks with taxonomy predicates (`isLineSibling`, `isToken`, `isAnchor`, `isFocusable`) instead of assuming every element is authored.

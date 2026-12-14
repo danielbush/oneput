@@ -78,16 +78,15 @@ export function redoDeleteElement(op: DeleteElement) {
 }
 
 /**
- * Delete el and anestors if they have no other content up to but excluding ceiling.
- *
- * Algorithm:
- * If isEmpty(el) delete it.
- * If el's parent is now empty, delete it.
- * ... etc
- * However... we only delete once at the very end to keep everything intact.
- * `highest` is a child of p, and we scan either side to see if the element would have been empty.
+ * Find the highest ancestor of `el` (up to but excluding `ceiling`) that holds
+ * nothing but `el`, so the whole chain can go in one step. Undefined unless `el`
+ * is empty, or holds only `ignore`.
  */
-export function deleteHighestEmpty(el: HTMLElement, ceiling?: Element, ignore?: HTMLElement) {
+export function findHighestEmpty(
+  el: HTMLElement,
+  ceiling?: Element,
+  ignore?: HTMLElement
+): HTMLElement | undefined {
   if (ignore ? !containsOnly(el, ignore) : !isEmpty(el)) {
     return;
   }
@@ -96,7 +95,6 @@ export function deleteHighestEmpty(el: HTMLElement, ceiling?: Element, ignore?: 
 
   for (let parent = el.parentElement; parent && parent !== ceiling; parent = parent.parentElement) {
     const wouldBeEmptyWithoutChild =
-      // highest.parentElement === parent &&
       !getPreviousNodeSibling(highest) && !getNextNodeSibling(highest);
 
     if (!wouldBeEmptyWithoutChild) {
@@ -105,5 +103,14 @@ export function deleteHighestEmpty(el: HTMLElement, ceiling?: Element, ignore?: 
     highest = parent;
   }
 
-  return deleteElement(highest);
+  return highest;
+}
+
+/**
+ * Delete el and ancestors if they have no other content up to but excluding
+ * ceiling, in one undoable step. See {@link findHighestEmpty}.
+ */
+export function deleteHighestEmpty(el: HTMLElement, ceiling?: Element, ignore?: HTMLElement) {
+  const highest = findHighestEmpty(el, ceiling, ignore);
+  return highest && deleteElement(highest);
 }

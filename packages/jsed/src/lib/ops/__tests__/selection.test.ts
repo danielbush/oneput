@@ -59,7 +59,9 @@ describe('removeWrappers', () => {
         em(
           inlineStyleHack,
           sel(t('a'), s(), t('b')) //
-        )
+        ),
+        s(),
+        t('c')
       )
     );
     const wrapper = getWrapper(root);
@@ -73,8 +75,9 @@ describe('removeWrappers', () => {
     expect(result.deletedElements).toHaveLength(1);
     expect(root.querySelector('em')).toBeNull();
     expect(identifyChildren(root.querySelector('p'))).toEqual([
-      '[anchor]', //
-      '[deleted-element]'
+      '[deleted-element]', //
+      '[nodeType=3:" "]',
+      'c'
     ]);
   });
 });
@@ -118,9 +121,9 @@ describe('undo / redo removeWrappers', () => {
     expectSameNodes(undoneAgain.nodes, undone.nodes);
   });
 
-  test('deleteHighestEmpty: element and anchor identity survive', () => {
+  test('emptied em is deleted: element and anchor identity survive', () => {
     // arrange
-    const root = makeRawRoot(p(em(inlineStyleHack, sel(t('a'), s(), t('b')))));
+    const root = makeRawRoot(p(em(inlineStyleHack, sel(t('a'), s(), t('b'))), s(), t('c')));
     const p1 = root.querySelector('p')!;
     const emEl = root.querySelector('em')!;
     const op = removeWrappers([getWrapper(root)], p1);

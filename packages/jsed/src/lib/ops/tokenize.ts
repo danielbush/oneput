@@ -3,6 +3,7 @@ import {
   isFocusable,
   isCursorTransparent,
   isToken,
+  isTokenizableTextNode,
   isLineSibling,
   isDeletedToken,
   isAnchor,
@@ -12,12 +13,8 @@ import { createToken } from './token.js';
 import { isSeparatorPart, nullSplitter, type Splitter } from './splitter.js';
 
 /**
- * Used by tokenizer to convert text nodes to TOKEN's.
- * Returns the first TOKEN created, or null if the child was not a text node.
- *
- * `splitter` decides how one text node becomes TOKEN's and SEPARATOR's. It is
- * the same rule the text ops use, so text that was read and text that was typed
- * tokenize identically.
+ * Replace a text node containing non-whitespace with TOKENs and SEPARATOR text nodes.
+ * Whitespace-only and empty text nodes are left as they are, and the result is [].
  */
 export function replaceTextNode(child: Node, splitter: Splitter = nullSplitter): HTMLElement[] {
   const el = child.parentNode;
@@ -26,7 +23,7 @@ export function replaceTextNode(child: Node, splitter: Splitter = nullSplitter):
       'replaceTextNode: called on existing token - this should not happen we should track what has been tokenized.'
     );
   }
-  if (child.nodeType === Node.TEXT_NODE) {
+  if (isTokenizableTextNode(child)) {
     const text = child.nodeValue!;
     const parts = splitter(text);
     const frag = document.createDocumentFragment();

@@ -28,7 +28,116 @@ function createNullEditor(doc: JsedDocument): Editor {
   });
 }
 
+function undoAll(editor: Editor): void {
+  while (editor.canUndo()) editor.undo();
+}
+
+function redoAll(editor: Editor): void {
+  while (editor.canRedo()) editor.redo();
+}
+
 describe('undo / redo integration', () => {
+  it('replays typing multiple words in an empty list item after leaving editing', async () => {
+    // arrange
+    const originalHTML = '<ul><li></li></ul>';
+    const doc = makeRoot(originalHTML);
+    const userInput = Controller.createNull().input;
+    const editor = Editor.createNull({ document: doc, userInput });
+    editor.start();
+    const item = doc.root.querySelector('li')!;
+
+    try {
+      expect(editor.handleEnter().isOk()).toBe(true);
+      const cursor = editor.getCursor()!;
+      const seat = cursor.getPlace()!;
+      const originalText = seat.firstChild;
+
+      // act
+      await userInput.selectRange(0, getValue(seat).length);
+      for (const letter of 'ab cd') await userInput.typeText(letter);
+      const separator = seat.nextSibling;
+      const second = findTokenByText(item, 'cd');
+      editor.exitEditing();
+
+      // assert
+      expect(editor.serialize()).toBe('<ul><li>ab cd</li></ul>');
+      expect(seat.nextSibling).toBe(separator);
+
+      // act & assert
+      undoAll(editor);
+      expect(editor.serialize()).toBe(originalHTML);
+      expect(doc.root.querySelector('li')).toBe(item);
+      expect(item.firstChild).toBe(seat);
+      expect(seat.firstChild).toBe(originalText);
+
+      redoAll(editor);
+      expect(editor.serialize()).toBe('<ul><li>ab cd</li></ul>');
+      expect(doc.root.querySelector('li')).toBe(item);
+      expect(findTokenByText(item, 'ab')).toBe(seat);
+      expect(seat.nextSibling).toBe(separator);
+      expect(separator!.nextSibling).toBe(second);
+
+      undoAll(editor);
+      expect(editor.serialize()).toBe(originalHTML);
+      expect(doc.root.querySelector('li')).toBe(item);
+      expect(item.firstChild).toBe(seat);
+      expect(seat.firstChild).toBe(originalText);
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it('replays replacing a word with multiple words in a list item after leaving editing', async () => {
+    // arrange
+    const originalHTML = '<ul><li>one</li></ul>';
+    const doc = makeRoot(originalHTML);
+    const userInput = Controller.createNull().input;
+    const editor = Editor.createNull({ document: doc, userInput });
+    editor.start();
+    const item = doc.root.querySelector('li')!;
+
+    try {
+      editor.enterEditing();
+      const cursor = editor.getCursor()!;
+      const seat = cursor.getPlace()!;
+      const originalText = seat.firstChild;
+
+      // act
+      await userInput.selectRange(0, getValue(seat).length);
+      for (const letter of 'ab cd') await userInput.typeText(letter);
+      const separator = seat.nextSibling;
+      const second = findTokenByText(item, 'cd');
+      cursor.cancelSelection();
+      editor.exitEditing();
+
+      // assert
+      expect(editor.serialize()).toBe('<ul><li>ab cd</li></ul>');
+      expect(seat.nextSibling).toBe(separator);
+
+      // act & assert
+      undoAll(editor);
+      expect(editor.serialize()).toBe(originalHTML);
+      expect(doc.root.querySelector('li')).toBe(item);
+      expect(item.firstChild).toBe(seat);
+      expect(seat.firstChild).toBe(originalText);
+
+      redoAll(editor);
+      expect(editor.serialize()).toBe('<ul><li>ab cd</li></ul>');
+      expect(doc.root.querySelector('li')).toBe(item);
+      expect(findTokenByText(item, 'ab')).toBe(seat);
+      expect(seat.nextSibling).toBe(separator);
+      expect(separator!.nextSibling).toBe(second);
+
+      undoAll(editor);
+      expect(editor.serialize()).toBe(originalHTML);
+      expect(doc.root.querySelector('li')).toBe(item);
+      expect(item.firstChild).toBe(seat);
+      expect(seat.firstChild).toBe(originalText);
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it('keeps focus attached when replaying a list item split after leaving editing', () => {
     // arrange
     const originalHTML = '<ul><li></li><li></li></ul>';

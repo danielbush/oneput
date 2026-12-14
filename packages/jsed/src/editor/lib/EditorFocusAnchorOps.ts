@@ -25,13 +25,11 @@ export class EditorFocusAnchorOps {
   constructor(private state: EditorState) {}
 
   canInsertBeforeFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && getAnchorBeforeTagInsertionPoint(focus));
   }
 
   insertBeforeFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;
@@ -52,13 +50,11 @@ export class EditorFocusAnchorOps {
   }
 
   canInsertAfterFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && getAnchorAfterTagInsertionPoint(focus));
   }
 
   insertAfterFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;
@@ -75,13 +71,11 @@ export class EditorFocusAnchorOps {
   }
 
   canRemoveAfterFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && getRemovableAnchorAfterTag(focus));
   }
 
   removeAfterFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;
@@ -97,13 +91,11 @@ export class EditorFocusAnchorOps {
   }
 
   canRemoveBeforeFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && getRemovableAnchorBeforeTag(focus));
   }
 
   removeBeforeFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus) {
       return false;
@@ -119,13 +111,11 @@ export class EditorFocusAnchorOps {
   }
 
   canInsertInFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     return !!(focus && canInsertAnchorInLine(focus));
   }
 
   insertInFocus(): boolean {
-    if (this.state.readOnly) return false;
     const focus = this.state.nav.getFocus();
     if (!focus || !canInsertAnchorInLine(focus)) {
       return false;

@@ -129,7 +129,7 @@ export class EditorState {
     public tokenizer: Tokenizer,
     public undo: UndoRecorder,
     /** A read-only EDITOR navigates FOCUS but never enters editing or mutates the document. */
-    public readonly readOnly: boolean = false,
+    public readOnly: boolean = false,
     /**
      * SYNTACTIC_SPLIT rule, shared with `tokenizer` and handed to the CURSOR so
      * the read path and the type path agree.
@@ -331,6 +331,19 @@ export class EditorState {
 
   isEditing(): boolean {
     return !!this.cursor;
+  }
+
+  /**
+   * Switch read-only on or off. Turning it on leaves editing (flag set first so subscribers cannot re-enter), then
+   * subscribers (menu, bindings) are told so they can refresh.
+   */
+  setReadOnly(readOnly: boolean) {
+    if (this.readOnly === readOnly) return;
+    this.readOnly = readOnly;
+    if (readOnly && this.isEditing()) {
+      this.exitEditing();
+    }
+    this.eventsEmitter.emitReadOnlyChange(readOnly);
   }
 
   enableLegacyElementIndicator(bool: boolean) {

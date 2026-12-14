@@ -83,7 +83,8 @@ export class JsedUI implements AppObject<unknown, JsedLayoutParams> {
     this.unsubscribeEditChanges?.();
     this.unsubscribeEditChanges = this.editor.eventsEmitter.subscribe({
       onError: (err) => this.handleEditError(err),
-      onReadOnlyChange: () => {
+      onReadOnlyChange: (readOnly) => {
+        if (readOnly && !this.ctl.app.isCurrent(this)) this.ctl.app.exit();
         this.ctl.app.invalidate();
         this.ctl.menu.invalidate();
       },

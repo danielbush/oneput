@@ -36,7 +36,9 @@ export const iconData = {
   MessagesCircle: lu.MessagesCircle,
   Palette: lu.Palette,
   KeyRound: lu.KeyRound,
-  ChevronRight: lu.ChevronRight
+  ChevronRight: lu.ChevronRight,
+  Folder: lu.Folder,
+  FileText: lu.FileText
 };
 
 export const icons = registerIcons(iconData);

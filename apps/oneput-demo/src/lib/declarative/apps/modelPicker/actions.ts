@@ -1,6 +1,6 @@
 import type { ViewFor } from '@oneput/oneput/shared/declarative/model/ViewDef.js';
 import type { OneputEvent } from '@oneput/oneput/shared/declarative/oneputEvents.js';
-import { Result, type ManagedRuntime } from 'effect';
+import { Effect, Result, type ManagedRuntime } from 'effect';
 import { assign, setup } from 'xstate';
 import { fromEffect } from '@oneput/effect';
 import { viewLayouts } from '../../../common/layout.js';
@@ -26,7 +26,11 @@ export function createActions(runtime: ManagedRuntime.ManagedRuntime<ModelServic
       meta: {} as { view?: ModelsView }
     },
     actors: {
-      listModels: fromEffect(runtime, ({ provider }: { provider: string }) => listModels(provider))
+      listModels: fromEffect(({ provider }: { provider: string }) =>
+        runtime.contextEffect.pipe(
+          Effect.flatMap((context) => listModels(provider).pipe(Effect.provideContext(context)))
+        )
+      )
     },
     guards: {
       modelsLoaded: (_, params: { result: LoadResult }) => Result.isSuccess(params.result),

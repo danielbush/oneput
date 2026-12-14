@@ -42,7 +42,11 @@ export class WrapLineSibling implements UndoRecord {
 
   undo(state: EditorState) {
     undoWrapLineSiblingWithTag(this.op);
-    state.cursor?.place(this.op.lineSibling);
+    if (state.cursor) {
+      state.cursor.place(this.op.lineSibling);
+    } else {
+      state.nav.repairFocus(this.op.lineSibling);
+    }
   }
 
   redo(state: EditorState) {
@@ -54,7 +58,7 @@ export class WrapLineSibling implements UndoRecord {
 export class WrapSelection implements UndoRecord {
   static run(state: CursorState, tagName: string) {
     const selection = state.getSelection();
-    if (!selection || !canWrapWith(tagName)) {
+    if (!selection || selection.containsOnlyAnchors() || !canWrapWith(tagName)) {
       return;
     }
 
@@ -87,7 +91,11 @@ export class WrapSelection implements UndoRecord {
     for (const c of this.converted) {
       undoConvertWrapper(c);
     }
-    state.cursor?.place(this.cursorTarget);
+    if (state.cursor) {
+      state.cursor.place(this.cursorTarget);
+    } else {
+      state.nav.repairFocus(this.cursorTarget);
+    }
   }
 
   redo(state: EditorState) {

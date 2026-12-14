@@ -61,7 +61,7 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
     normalizes once on the final shape and replays that `NormalizationReplay` on
     undo/redo. Undo/redo never calls `normalize` or `anchorize`.
     `WrapLineSibling` and `WrapSelection` create wrapper elements without
-    normalizing anchors; `WrapSelection` also creates a retention marker on undo.
+    normalizing anchors; Both refuse an ANCHOR (ephemeral, not authored content). `WrapSelection` also creates a retention marker on undo.
   - may expand or be generalised in future to support operation transform
 
 - `src/input`

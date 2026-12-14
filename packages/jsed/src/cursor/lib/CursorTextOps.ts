@@ -1,4 +1,4 @@
-import { isLineSibling, isTokenizableTextNode } from '../../lib/core/taxonomy.js';
+import { isAnchor, isLineSibling, isTokenizableTextNode } from '../../lib/core/taxonomy.js';
 import type { CursorState } from './CursorState.js';
 import { getNextLineSibling, getPreviousLineSibling } from '../../lib/core/line.js';
 import { getWrapCandidates } from '../../lib/core/dom-rules.js';
@@ -131,10 +131,12 @@ export class CursorTextOps {
    * they are. The tag is the Wrap op's business (isWrapTag).
    */
   canWrap(): boolean {
-    if (this.state.getSelection()) {
-      return true;
+    const selection = this.state.getSelection();
+    if (selection) {
+      return !selection.containsOnlyAnchors();
     }
-    return isLineSibling(this.state.getPlace());
+    const place = this.state.getPlace();
+    return isLineSibling(place) && !isAnchor(place);
   }
 
   getWrapCandidates(): string[] {

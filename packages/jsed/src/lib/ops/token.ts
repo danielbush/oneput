@@ -378,8 +378,12 @@ function redoRemoveToken(op: RemoveToken) {
 
 // #region Wrapping
 
+/**
+ * An ANCHOR is an ephemeral placeholder, not authored content, so wrapping one
+ * would only leave an empty wrapper.
+ */
 export function canWrapLineSibling(lineSibling: HTMLElement, tagName: string): boolean {
-  if (!isLineSibling(lineSibling) || !lineSibling.parentElement) {
+  if (!isLineSibling(lineSibling) || isAnchor(lineSibling) || !lineSibling.parentElement) {
     return false;
   }
   return canWrapWith(tagName);

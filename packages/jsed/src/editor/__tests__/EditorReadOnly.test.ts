@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { err } from 'neverthrow';
 import { Controller } from '@oneput/oneput';
 import { Editor } from '../Editor.js';
 import { byId, frag, makeRoot, p } from '../../test/util.js';
@@ -69,8 +70,8 @@ describe('Editor readOnly', () => {
     const enter = editor.handleEnter();
 
     // assert
-    expect(entered._unsafeUnwrapErr()).toEqual({ type: 'read-only' });
-    expect(enter._unsafeUnwrapErr()).toEqual({ type: 'read-only' });
+    expect(entered).toEqual(err({ type: 'read-only' }));
+    expect(enter).toEqual(err({ type: 'read-only' }));
     expect(editor.getCursor()).toBeUndefined();
     expect(doc.root.innerHTML).toBe(before);
     expect(documentChanges()).toBe(0);
@@ -108,7 +109,7 @@ describe('Editor readOnly', () => {
     // assert
     expect(editor.readOnly).toBe(true);
     expect(editor.isEditing()).toBe(false);
-    expect(editor.enterEditing()._unsafeUnwrapErr()).toEqual({ type: 'read-only' });
+    expect(editor.enterEditing()).toEqual(err({ type: 'read-only' }));
     expect(changes).toEqual([true]);
   });
 

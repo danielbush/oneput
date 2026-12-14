@@ -61,7 +61,7 @@
     --theme-control: rgb(124 98 0);
     --theme-accent: rgb(107 85 0);
     --theme-error: #ff9a92;
-    --theme-selection: #1d4ed8;
-    --theme-selection-foreground: #f8fafc;
+    --theme-selection: #60a5fa;
+    --theme-selection-foreground: #0f172a;
   }
 }

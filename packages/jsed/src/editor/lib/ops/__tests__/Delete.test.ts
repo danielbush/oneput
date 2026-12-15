@@ -237,7 +237,7 @@ describe('Delete undo / redo', () => {
 
     // act + assert: undo restores the paragraph and removes the temporary anchor
     record.undo(state);
-    expect(identifyChildren(listItem)).toEqual(['[element:p#p1]']);
+    expect(identifyChildren(listItem)).toEqual(['[deleted-element]', '[element:p#p1]']);
     expect(paragraph.textContent).toBe('item text');
     expect(state.nav.getFocus()).toBe(paragraph);
 

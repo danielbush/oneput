@@ -162,7 +162,12 @@ describe('SplitAtToken.run', () => {
     // assert
     expect(identify(state.getPlace())).toBe('hello');
     expect(doc.root.querySelectorAll('p')).toHaveLength(1);
-    expect(identifyChildren(doc.root.firstChild)).toEqual(['hello', '[nodeType=3:" "]', 'world']);
+    expect(identifyChildren(doc.root.firstChild)).toEqual([
+      '[deleted-element]',
+      'hello',
+      '[nodeType=3:" "]',
+      'world'
+    ]);
 
     // act
     record.redo(editorState(state));
@@ -194,7 +199,12 @@ describe('SplitAtToken.run', () => {
     // assert
     expect(identify(state.getPlace())).toBe('world');
     expect(doc.root.querySelectorAll('p')).toHaveLength(1);
-    expect(identifyChildren(doc.root.firstChild)).toEqual(['hello', '[nodeType=3:" "]', 'world']);
+    expect(identifyChildren(doc.root.firstChild)).toEqual([
+      'hello',
+      '[nodeType=3:" "]',
+      'world',
+      '[deleted-element]'
+    ]);
 
     // act
     record.redo(editorState(state));

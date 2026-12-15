@@ -5,6 +5,7 @@ import { isEmpty } from '../../../lib/ops/focusable/empty.js';
 import {
   type DeleteElement,
   deleteHighestEmpty,
+  findHighestEmpty,
   undoDeleteElement,
   redoDeleteElement
 } from '../../../lib/ops/focusable/remove.js';
@@ -15,23 +16,39 @@ import type { CursorDeleteOpts } from '../CursorTextOps.js';
 import { DeleteSelection } from './DeleteSelection.js';
 import { getNextLineSibling, getPreviousLineSibling } from '../../../lib/core/line.js';
 
-/** Only ANCHOR selected and no other LINE_SIBLING in the document, so deleting changes nothing. */
-function isLoneAnchorSelection(state: CursorState) {
+/** Deepest first/last descendant: walking from it steps past `el`, not into it. */
+function edge(el: Node, side: 'firstChild' | 'lastChild'): Node {
+  let node = el;
+  while (node[side]) node = node[side]!;
+  return node;
+}
+
+/**
+ * Only ANCHORs selected and deleting would remove no container that leaves a seat behind,
+ * so the delete would change nothing.
+ */
+function isNoopAnchorSelection(state: CursorState) {
   const selection = state.selection;
   if (!selection?.containsOnlyAnchors()) return false;
-  const wrapper = selection.getOnlyWrapper();
-  if (!wrapper) return false;
   const root = state.document.root;
-  // Walk from the wrapper's edges: the walk would otherwise find the wrapper's own ANCHOR.
-  const first = wrapper.firstChild ?? wrapper;
-  const last = wrapper.lastChild ?? wrapper;
-  return !getPreviousLineSibling(first, root) && !getNextLineSibling(last, root);
+  const wrappers = selection.getWrappers();
+  const parents = wrappers.map((w) => w.parentElement);
+  return !wrappers.some((wrapper) => {
+    const parent = wrapper.parentElement;
+    const highest = parent && findHighestEmpty(parent, root, wrapper);
+    return (
+      highest &&
+      (getPreviousLineSibling(edge(highest, 'firstChild'), root) ||
+        getNextLineSibling(edge(highest, 'lastChild'), root) ||
+        parents.some((other) => other && !highest.contains(other)))
+    );
+  });
 }
 
 export class DeleteAtCursor implements UndoRecord {
   static run(state: CursorState, { type }: CursorDeleteOpts = { type: 'tokenDeletion' }) {
     if (state.selection) {
-      if (isLoneAnchorSelection(state)) {
+      if (isNoopAnchorSelection(state)) {
         // Nothing to delete and no container can go: leave the DOM and history alone.
         state.cancelSelection();
         return;

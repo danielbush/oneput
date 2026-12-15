@@ -2083,6 +2083,28 @@ describe('Editor', () => {
       editor.destroy();
     });
 
+    test('<p><em>one</em></p>: leading ANCHOR delete is a no-op, nothing to undo', () => {
+      // arrange
+      const doc = makeRoot('<p><em style="display: inline">one</em></p>');
+      const editor = createNullEditor(doc);
+      editor.start();
+      const anchor = doc.root.querySelector('p')!.firstElementChild as HTMLElement;
+      editor.enterEditing(anchor);
+
+      // act
+      editor.extendPrevious();
+      editor.getCursor()!.delete();
+      editor.extendPrevious();
+      editor.handleDelete();
+
+      // assert
+      expect(editor.canUndo()).toBe(false);
+      expect(doc.root.querySelectorAll('.jsed-deleted')).toHaveLength(0);
+      expect(doc.root.querySelectorAll('.jsed-selection')).toHaveLength(0);
+      expect(doc.root.querySelector('p')!.firstElementChild).toBe(anchor);
+      editor.destroy();
+    });
+
     test('<p></p><p>two</p>: backward over first ANCHOR lands on two', () => {
       // arrange
       const { doc, editor } = startEditor('<p></p><p>two</p>');

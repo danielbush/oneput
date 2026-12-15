@@ -1,3 +1,4 @@
+import { createElementDeleteMarker } from './focusable/retention.js';
 import { canWrapWith } from '../core/dom-rules.js';
 import {
   isToken,
@@ -393,6 +394,8 @@ export type WrapLineSibling = {
   action: 'wrap-line-sibling';
   lineSibling: HTMLElement;
   wrapper: HTMLElement;
+  /** Holds the LINE_SIBLING's seat inside the wrapper while undone. */
+  marker?: HTMLElement;
 };
 
 /**
@@ -418,14 +421,27 @@ export function wrapLineSiblingWithTag(
   };
 }
 
+/**
+ * Unwrap, leaving a DELETE_MARKER in the wrapper where the LINE_SIBLING sat so
+ * redo restores its exact position among any retained tombstones.
+ */
 export function undoWrapLineSiblingWithTag(op: WrapLineSibling) {
+  const marker = createElementDeleteMarker(op.lineSibling.ownerDocument);
+  op.lineSibling.before(marker);
   op.wrapper.before(op.lineSibling);
   op.wrapper.remove();
+  op.marker = marker;
 }
 
 export function redoWrapLineSiblingWithTag(op: WrapLineSibling) {
+  const marker = op.marker;
+  if (!marker) {
+    throw new Error('redoWrapLineSiblingWithTag: no marker; undo has not run');
+  }
   op.lineSibling.after(op.wrapper);
-  op.wrapper.appendChild(op.lineSibling);
+  marker.before(op.lineSibling);
+  marker.remove();
+  op.marker = undefined;
 }
 
 // #endregion

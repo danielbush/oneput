@@ -12,7 +12,7 @@ import {
 } from '../../../lib/ops/token.js';
 import type { UndoRecord } from '../../../undo/index.js';
 import type { CursorState } from '../CursorState.js';
-import { DeleteSelection } from './DeleteSelection.js';
+import { DeleteSelection, seat } from './DeleteSelection.js';
 import { continuesTypingRun, ReplaceWithText } from './ReplaceWithText.js';
 import { tokenParts } from '../../../lib/ops/splitter.js';
 
@@ -80,7 +80,7 @@ export class ReplaceSelectionWithText implements UndoRecord {
     for (const i of [...this.insertBefores].reverse()) {
       undoInsertBefore(i);
     }
-    state.cursor?.place(this.cursorTarget.undo);
+    seat(state, this.cursorTarget.undo);
   }
 
   redo(state: EditorState) {
@@ -91,7 +91,7 @@ export class ReplaceSelectionWithText implements UndoRecord {
     for (const i of this.insertTokensAfter) {
       redoInsertAfter(i);
     }
-    state.cursor?.place(this.cursorTarget.redo);
+    seat(state, this.cursorTarget.redo);
   }
 
   /**

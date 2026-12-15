@@ -19,6 +19,7 @@ import {
   JSED_FOCUS_CLASS,
   JSED_FOCUS_SIBLING
 } from '../../lib/core/taxonomy.js';
+import { removeArtifacts } from '../../lib/ops/document.js';
 import { getValue } from '../../lib/ops/token.js';
 
 function createNullEditor(doc: JsedDocument): Editor {
@@ -490,7 +491,7 @@ describe('undo / redo integration', () => {
       // assert
       const restored = doc.root.cloneNode(true) as HTMLElement;
       const markers = [...restored.querySelectorAll('template')].filter(isDeletedElement);
-      expect(markers).toHaveLength(1);
+      expect(markers).toHaveLength(2);
       for (const marker of markers) marker.remove();
       expect(restored.innerHTML).toBe(originalDOM);
       expect(editor.nav.getFocus()).toBe(originalFocus);
@@ -568,6 +569,131 @@ describe('undo / redo integration', () => {
     expect(identify(doc.root.children[1]?.firstElementChild)).toBe('[element:li]');
     expect(identifyChildren(doc.root.children[2])).toEqual(['[nodeType=3:" "]', 'three']);
 
+    editor.destroy();
+  });
+});
+
+function serialize(doc: JsedDocument): string {
+  const clone = doc.root.cloneNode(true) as HTMLElement;
+  removeArtifacts(clone);
+  for (const el of clone.querySelectorAll('[class=""]')) el.removeAttribute('class');
+  return clone.innerHTML;
+}
+
+describe('replaceWithText multi-word replay', () => {
+  it('anchor on a split-off paragraph keeps word order across undo/redo/undo', () => {
+    // arrange
+    const doc = makeRoot('<p></p>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.handleEnter();
+    editor.handleEnter();
+    const cursor = editor.getCursor()!;
+    const anchor = cursor.getPlace();
+
+    // act
+    cursor.replaceWithText('x yy');
+    const typedFocus = editor.nav.getFocus();
+
+    // assert
+    expect(serialize(doc)).toBe('<p></p><p>x yy</p>');
+    expect(cursor.getPlace().textContent).toBe('yy');
+
+    // act
+    undoAll(editor);
+
+    // assert
+    expect(serialize(doc)).toBe('<p></p>');
+
+    // act
+    redoAll(editor);
+
+    // assert
+    expect(serialize(doc)).toBe('<p></p><p>x yy</p>');
+    expect(editor.getCursor()!.getPlace().textContent).toBe('yy');
+    expect(editor.nav.getFocus()).toBe(typedFocus);
+    expect(doc.root.contains(anchor)).toBe(true);
+    expect(anchor.textContent).toBe('x');
+
+    // act
+    undoAll(editor);
+
+    // assert
+    expect(serialize(doc)).toBe('<p></p>');
+    editor.destroy();
+  });
+
+  it('three words on an anchor', () => {
+    // arrange
+    const doc = makeRoot('<p></p>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.handleEnter();
+    editor.handleEnter();
+    editor.getCursor()!.replaceWithText('aa bb cc');
+
+    // act
+    undoAll(editor);
+    redoAll(editor);
+
+    // assert
+    expect(serialize(doc)).toBe('<p></p><p>aa bb cc</p>');
+    expect(editor.getCursor()!.getPlace().textContent).toBe('cc');
+    editor.destroy();
+  });
+
+  it('normal token in a split-off paragraph', () => {
+    // arrange
+    const doc = makeRoot('<p>one</p>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.handleEnter();
+    editor.handleEnter();
+    editor.getCursor()!.replaceWithText('aa bb');
+
+    // act
+    undoAll(editor);
+    redoAll(editor);
+
+    // assert
+    expect(serialize(doc)).toBe('<p>one</p><p>aa bb</p>');
+    undoAll(editor);
+    expect(serialize(doc)).toBe('<p>one</p>');
+    editor.destroy();
+  });
+
+  it('normal token rewritten with three words', () => {
+    // arrange
+    const doc = makeRoot('<p>one two</p>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.handleEnter();
+    const original = editor.getCursor()!.getPlace();
+    editor.getCursor()!.replaceWithText('aa bb cc');
+
+    // assert
+    expect(serialize(doc)).toBe('<p>aa bb cc two</p>');
+
+    // act
+    undoAll(editor);
+
+    // assert
+    expect(serialize(doc)).toBe('<p>one two</p>');
+    expect(editor.getCursor()?.getPlace()).toBe(original);
+
+    // act
+    redoAll(editor);
+
+    // assert
+    expect(serialize(doc)).toBe('<p>aa bb cc two</p>');
+    expect(editor.getCursor()!.getPlace().textContent).toBe('cc');
+
+    // act
+    undoAll(editor);
+
+    // assert
+    expect(serialize(doc)).toBe('<p>one two</p>');
+    expect(editor.getCursor()?.getPlace()).toBe(original);
     editor.destroy();
   });
 });

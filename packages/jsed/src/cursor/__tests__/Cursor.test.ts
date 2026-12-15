@@ -544,7 +544,8 @@ describe('splitAtToken', () => {
       '[nodeType=3:" "]',
       'two',
       '[nodeType=3:" "]',
-      'three'
+      'three',
+      '[deleted-element]'
     ]);
 
     // act

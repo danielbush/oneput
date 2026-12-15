@@ -1,4 +1,3 @@
-import { isAnchor, isToken } from '../core/taxonomy.js';
 import {
   createElementDeleteMarker,
   restoreRetainedElement,
@@ -17,18 +16,16 @@ export const emptyNormalization: NormalizationReplay = {
   redo() {}
 };
 
-function retainAnchorPosition(anchor: HTMLElement, { parent, before }: Position) {
-  // Tokenization can replace text, and detokenization can replace ordinary TOKENs.
-  if (before?.nodeType === Node.TEXT_NODE || (isToken(before) && !isAnchor(before))) {
-    const marker = createElementDeleteMarker(anchor.ownerDocument);
-    return {
-      remove: () => retainElementPosition(anchor, marker),
-      restore: () => restoreRetainedElement(anchor, marker)
-    };
-  }
+/**
+ * Retain an ANCHOR's seat with a DELETE_MARKER. A recorded `{ parent, before }`
+ * is not stable: later records leave retention markers beside the seat, and
+ * undoing folds or moves siblings, so replay would reinsert at the wrong spot.
+ */
+function retainAnchorPosition(anchor: HTMLElement) {
+  const marker = createElementDeleteMarker(anchor.ownerDocument);
   return {
-    remove: () => anchor.remove(),
-    restore: () => parent.insertBefore(anchor, before)
+    remove: () => retainElementPosition(anchor, marker),
+    restore: () => restoreRetainedElement(anchor, marker)
   };
 }
 
@@ -38,13 +35,12 @@ export class NormalizationChanges implements NormalizationReplay {
 
   insertAnchor(anchor: HTMLElement, position: Position): void {
     position.parent.insertBefore(anchor, position.before);
-    const { remove, restore } = retainAnchorPosition(anchor, position);
+    const { remove, restore } = retainAnchorPosition(anchor);
     this.changes.push({ undo: remove, redo: restore });
   }
 
   removeAnchor(anchor: HTMLElement): void {
-    const position = { parent: anchor.parentNode!, before: anchor.nextSibling };
-    const { remove, restore } = retainAnchorPosition(anchor, position);
+    const { remove, restore } = retainAnchorPosition(anchor);
     remove();
     this.changes.push({ undo: restore, redo: remove });
   }

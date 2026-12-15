@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { JSED_SELECTION_CLASS } from '../../core/taxonomy.js';
+import { isDeletedElement, JSED_SELECTION_CLASS } from '../../core/taxonomy.js';
 import {
   em,
   identifyChildren,
@@ -112,7 +112,9 @@ describe('undo / redo removeWrappers', () => {
     expect(undone.html).toContain('>a</span> <');
     expect(undone.html).toContain('>b</span>');
     expectSameNodes(
-      undone.nodes.filter((n) => !n.classList.contains(JSED_SELECTION_CLASS)),
+      undone.nodes.filter(
+        (n) => !n.classList.contains(JSED_SELECTION_CLASS) && !isDeletedElement(n)
+      ),
       before.nodes.filter((n) => !n.classList.contains(JSED_SELECTION_CLASS))
     );
     expect(redone.html).toBe(after.html);

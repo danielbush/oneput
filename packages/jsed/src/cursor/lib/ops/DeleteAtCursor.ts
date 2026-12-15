@@ -13,10 +13,29 @@ import type { UndoRecord } from '../../../undo/index.js';
 import type { CursorState } from '../CursorState.js';
 import type { CursorDeleteOpts } from '../CursorTextOps.js';
 import { DeleteSelection } from './DeleteSelection.js';
+import { getNextLineSibling, getPreviousLineSibling } from '../../../lib/core/line.js';
+
+/** Only ANCHOR selected and no other LINE_SIBLING in the document, so deleting changes nothing. */
+function isLoneAnchorSelection(state: CursorState) {
+  const selection = state.selection;
+  if (!selection?.containsOnlyAnchors()) return false;
+  const wrapper = selection.getOnlyWrapper();
+  if (!wrapper) return false;
+  const root = state.document.root;
+  // Walk from the wrapper's edges: the walk would otherwise find the wrapper's own ANCHOR.
+  const first = wrapper.firstChild ?? wrapper;
+  const last = wrapper.lastChild ?? wrapper;
+  return !getPreviousLineSibling(first, root) && !getNextLineSibling(last, root);
+}
 
 export class DeleteAtCursor implements UndoRecord {
   static run(state: CursorState, { type }: CursorDeleteOpts = { type: 'tokenDeletion' }) {
     if (state.selection) {
+      if (isLoneAnchorSelection(state)) {
+        // Nothing to delete and no container can go: leave the DOM and history alone.
+        state.cancelSelection();
+        return;
+      }
       return DeleteSelection.run(state.selection, state);
     }
 

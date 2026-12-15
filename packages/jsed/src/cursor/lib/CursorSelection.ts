@@ -254,6 +254,11 @@ export class CursorSelection {
     return this.wrappers.every(isAnchorOnlyWrapper);
   }
 
+  /** The wrapper when the selection is a single one, else undefined. */
+  getOnlyWrapper(): HTMLElement | undefined {
+    return this.wrappers.length === 1 ? this.wrappers[0] : undefined;
+  }
+
   /**
    * Cancels selection but the wrappers stay in the DOM and are returned.
    */

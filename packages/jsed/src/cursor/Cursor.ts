@@ -53,6 +53,12 @@ export class Cursor {
     return result;
   };
 
+  /** Run an op that does not consume the selection: cancel it first. */
+  private _unselected = <K extends UndoRecord>(run: () => K | undefined) => {
+    this.state.cancelSelection();
+    return this._undo(run());
+  };
+
   destroy = () => this.state.destroy();
   place = (el: HTMLElement, opts?: UserInputOpts) => this.state.place(el, opts);
   getPlace = () => this.state.getPlace();
@@ -86,10 +92,10 @@ export class Cursor {
   replaceWithText = (text: string, opts?: UserInputOpts) =>
     this._undo(ReplaceWithText.run(this.state, text, opts));
   insertTextAfter = (text: string, opts?: UserInputOpts) =>
-    this._undo(InsertTextAfter.run(this.state, text, opts));
+    this._unselected(() => InsertTextAfter.run(this.state, text, opts));
   insertTextBefore = (text: string, opts?: UserInputOpts) =>
-    this._undo(InsertTextBefore.run(this.state, text, opts));
-  splitAtToken = () => this._undo(SplitAtToken.run(this.state));
+    this._unselected(() => InsertTextBefore.run(this.state, text, opts));
+  splitAtToken = () => this._unselected(() => SplitAtToken.run(this.state));
   wrap = (tagName: string) => this._undo(Wrap.run(this.state, tagName));
 
   // selections

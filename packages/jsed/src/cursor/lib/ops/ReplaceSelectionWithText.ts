@@ -3,14 +3,17 @@ import type { UserInputOpts } from '../../../input/UserInput.js';
 import {
   createToken,
   insertBefore,
+  redoInsertAfter,
   redoInsertBefore,
+  undoInsertAfter,
   undoInsertBefore,
+  type InsertTokenAfter,
   type InsertTokenBefore
 } from '../../../lib/ops/token.js';
 import type { UndoRecord } from '../../../undo/index.js';
 import type { CursorState } from '../CursorState.js';
 import { DeleteSelection } from './DeleteSelection.js';
-import { ReplaceWithText } from './ReplaceWithText.js';
+import { continuesTypingRun, ReplaceWithText } from './ReplaceWithText.js';
 import { tokenParts } from '../../../lib/ops/splitter.js';
 
 export class ReplaceSelectionWithText implements UndoRecord {
@@ -61,14 +64,22 @@ export class ReplaceSelectionWithText implements UndoRecord {
       redo: HTMLElement;
     },
     public insertBefores: InsertTokenBefore[],
-    public deleteSelection: DeleteSelection
+    public deleteSelection: DeleteSelection,
+    /**
+     * TOKEN's that merged replacements inserted after the inserted word.
+     */
+    public insertTokensAfter: InsertTokenAfter[] = []
   ) {}
 
   undo(state: EditorState) {
-    for (const i of this.insertBefores) {
-      undoInsertBefore(i);
+    // Reverse of run: the delete may have taken a SEPARATOR the inserts made.
+    for (const i of [...this.insertTokensAfter].reverse()) {
+      undoInsertAfter(i);
     }
     this.deleteSelection.undo(state);
+    for (const i of [...this.insertBefores].reverse()) {
+      undoInsertBefore(i);
+    }
     state.cursor?.place(this.cursorTarget.undo);
   }
 
@@ -77,17 +88,23 @@ export class ReplaceSelectionWithText implements UndoRecord {
       redoInsertBefore(i);
     }
     this.deleteSelection.redo(state);
+    for (const i of this.insertTokensAfter) {
+      redoInsertAfter(i);
+    }
     state.cursor?.place(this.cursorTarget.redo);
   }
 
+  /**
+   * Collapse typing into the inserted word into this record: see
+   * {@link InsertTextBefore.merge}.
+   */
   merge(next: UndoRecord): UndoRecord | void {
-    if (this.insertBefores.length !== 1) {
+    if (!(next instanceof ReplaceWithText)) return;
+    if (!continuesTypingRun([...this.insertBefores, ...this.insertTokensAfter], next)) {
       return;
     }
-    const token = this.insertBefores[0].token;
-    if (next instanceof ReplaceWithText && next.replaceText.token === token) {
-      token.firstChild!.nodeValue = next.replaceText.after;
-      return this;
-    }
+    this.insertTokensAfter.push(...next.insertTokensAfter);
+    this.cursorTarget.redo = next.cursorTarget.redo;
+    return this;
   }
 }

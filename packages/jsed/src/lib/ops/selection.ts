@@ -62,12 +62,13 @@ export type RemoveWrappers = {
 /**
  * Perform remove on all LINE_SIBLING content in `wrappers` and unwrap them.
  *
- * Every temporary wrapper is gone before anything is normalized, so recorded
+ * Every temporary wrapper is gone before TOKEN's are removed or anything is
+ * normalized, so SEPARATOR cleanup sees both sides of the selection and recorded
  * ANCHOR positions never refer to a wrapper.
  */
 export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): RemoveWrappers {
   const parents: HTMLElement[] = [];
-  const removedTokens: RemoveTokenAll[] = [];
+  const selected: HTMLElement[] = [];
   for (const wrapper of wrappers) {
     const parent = wrapper.parentElement;
     if (!parent) {
@@ -76,14 +77,16 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
     parents.push(parent);
     for (const child of wrapper.childNodes) {
       if (isToken(child)) {
-        // Whitespace should be handled by token `remove`.
-        removedTokens.push(remove(child as HTMLElement, false));
+        selected.push(child as HTMLElement);
       }
     }
   }
+  // Unwrap first so token removal sees the SEPARATORs on both sides of the selection.
   for (const wrapper of wrappers) {
     removeSelectionWrapper(wrapper);
   }
+  // Whitespace should be handled by token `remove`.
+  const removedTokens = selected.map((token) => remove(token, false));
 
   const deletedElements: DeleteElement[] = [];
   const isDeleted = (el: HTMLElement) => deletedElements.some((d) => d.element.contains(el));

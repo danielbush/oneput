@@ -1876,7 +1876,7 @@ describe('Editor', () => {
       // assert
       expect(identifyChildren(p1)).toEqual([
         'x',
-        '[nodeType=3:" "]',
+        '[deleted-space]',
         'd("foo")',
         '[deleted-space]',
         'd("bar")',
@@ -2004,7 +2004,7 @@ describe('Editor', () => {
       ]);
       expect(identifyChildren(p1)).toEqual([
         'x', //
-        '[nodeType=3:" "]',
+        '[deleted-space]',
         'd("foo")',
         '[deleted-space]',
         'd("bar")'

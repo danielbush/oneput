@@ -1,0 +1,161 @@
+import { Controller } from '@oneput/oneput';
+import { describe, expect, test } from 'vitest';
+import { Editor } from '../../../../editor/Editor.js';
+import { EditorState } from '../../../../editor/lib/EditorState.js';
+import { removeArtifacts } from '../../../../lib/ops/document.js';
+import { getValue } from '../../../../lib/ops/token.js';
+import { makeRoot } from '../../../../test/util.js';
+
+/** An editor in edit mode on the first seat of the focused FOCUSABLE. */
+function startEditing(html: string) {
+  const doc = makeRoot(html);
+  const editor = new Editor(
+    EditorState.createNull({ document: doc, userInput: Controller.createNull().input })
+  );
+  editor.start();
+  editor.handleEnter();
+  const content = () => {
+    const clone = doc.root.cloneNode(true) as HTMLElement;
+    removeArtifacts(clone);
+    return clone.innerHTML;
+  };
+  const seatText = () => getValue(editor.getCursor()!.getPlace());
+  return { doc, editor, content, seatText };
+}
+
+/** Undo and redo everything, asserting the content each way and that the CURSOR stays seated. */
+function expectReplay(
+  { editor, content }: ReturnType<typeof startEditing>,
+  before: string,
+  after: string
+) {
+  const seated = () => {
+    expect(editor.getCursor()?.getPlace().isConnected ?? true).toBe(true);
+    expect(editor.nav.getFocus()?.isConnected).toBe(true);
+  };
+  while (editor.canUndo()) editor.undo();
+  expect(content()).toBe(before);
+  seated();
+  while (editor.canRedo()) editor.redo();
+  expect(content()).toBe(after);
+  seated();
+  while (editor.canUndo()) editor.undo();
+  expect(content()).toBe(before);
+  seated();
+}
+
+describe('over an ANCHOR-only selection', () => {
+  test.each([
+    ['aa', '<ul><li>aa</li></ul>'],
+    ['aa bb', '<ul><li>aa bb</li></ul>']
+  ])('replace with %s', (text, expected) => {
+    // arrange
+    const ctx = startEditing('<ul><li></li></ul>');
+    ctx.editor.extendPrevious();
+
+    // act
+    ctx.editor.getCursor()!.replaceWithText(text);
+
+    // assert
+    expect(ctx.content()).toBe(expected);
+    expectReplay(ctx, '<ul><li></li></ul>', expected);
+  });
+
+  test('typing on after the replacement is one undo step', () => {
+    // arrange
+    const ctx = startEditing('<ul><li></li></ul>');
+    ctx.editor.extendPrevious();
+    const cursor = ctx.editor.getCursor()!;
+    cursor.replaceWithText('aa');
+
+    // act
+    cursor.replaceWithText('aab');
+    cursor.replaceWithText('aab cc');
+
+    // assert
+    expect(ctx.content()).toBe('<ul><li>aab cc</li></ul>');
+    expectReplay(ctx, '<ul><li></li></ul>', '<ul><li>aab cc</li></ul>');
+  });
+
+  test('multi-word replacement then typing the last word', () => {
+    // arrange
+    const ctx = startEditing('<ul><li></li></ul>');
+    ctx.editor.extendPrevious();
+    const cursor = ctx.editor.getCursor()!;
+    cursor.replaceWithText('aa bb');
+
+    // act
+    cursor.replaceWithText('bbb');
+
+    // assert
+    expect(ctx.content()).toBe('<ul><li>aa bbb</li></ul>');
+    expectReplay(ctx, '<ul><li></li></ul>', '<ul><li>aa bbb</li></ul>');
+  });
+
+  test('then a new sibling before', () => {
+    // arrange
+    const ctx = startEditing('<ul><li></li></ul>');
+    ctx.editor.extendPrevious();
+    ctx.editor.getCursor()!.replaceWithText('aa bb');
+    ctx.editor.exitEditing();
+
+    // act
+    const inserted = ctx.editor.focusOps.insertNewBefore({ tagName: 'li' });
+
+    // assert
+    expect(inserted).toBe(true);
+    expect(ctx.content()).toBe('<ul><li></li><li>aa bb</li></ul>');
+    expectReplay(ctx, '<ul><li></li></ul>', '<ul><li></li><li>aa bb</li></ul>');
+  });
+});
+
+describe('over a TOKEN selection', () => {
+  test.each([
+    ['x', '<p>x three</p>'],
+    ['x y', '<p>x y three</p>']
+  ])('first two of three with %s', (text, expected) => {
+    // arrange
+    const ctx = startEditing('<p>one two three</p>');
+    ctx.editor.extendNext();
+
+    // act
+    ctx.editor.getCursor()!.replaceWithText(text);
+
+    // assert
+    expect(ctx.content()).toBe(expected);
+    expectReplay(ctx, '<p>one two three</p>', expected);
+  });
+
+  test.each([
+    ['x', '<p>one x</p>'],
+    ['x y', '<p>one x y</p>']
+  ])('last two of three with %s leaves no trailing space', (text, expected) => {
+    // arrange
+    const ctx = startEditing('<p>one two three</p>');
+    ctx.editor.getCursor()!.moveNext();
+    ctx.editor.extendNext();
+
+    // act
+    ctx.editor.getCursor()!.replaceWithText(text);
+
+    // assert
+    expect(ctx.content()).toBe(expected);
+    expectReplay(ctx, '<p>one two three</p>', expected);
+  });
+
+  test('whole line, then typing on', () => {
+    // arrange
+    const ctx = startEditing('<p>one two</p>');
+    const cursor = ctx.editor.getCursor()!;
+    ctx.editor.extendNext();
+
+    // act
+    cursor.replaceWithText('x');
+    cursor.replaceWithText('xy');
+    cursor.replaceWithText('xy z');
+
+    // assert
+    expect(ctx.content()).toBe('<p>xy z</p>');
+    expectReplay(ctx, '<p>one two</p>', '<p>xy z</p>');
+  });
+});

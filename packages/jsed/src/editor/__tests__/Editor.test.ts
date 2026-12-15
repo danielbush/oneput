@@ -2063,6 +2063,26 @@ describe('Editor', () => {
       editor.destroy();
     });
 
+    test('only an ANCHOR: repeated delete is a no-op, nothing to undo', () => {
+      // arrange
+      const { doc, editor } = startEditor('<p></p>');
+      const anchor = doc.root.querySelector('p')!.firstElementChild;
+      editor.enterEditing();
+
+      // act
+      editor.extendPrevious();
+      editor.handleDelete();
+      editor.extendPrevious();
+      editor.handleDelete();
+
+      // assert
+      expect(editor.canUndo()).toBe(false);
+      expect(doc.root.querySelectorAll('.jsed-deleted')).toHaveLength(0);
+      expect(doc.root.querySelectorAll('.jsed-selection')).toHaveLength(0);
+      expect(doc.root.querySelector('p')!.firstElementChild).toBe(anchor);
+      editor.destroy();
+    });
+
     test('<p></p><p>two</p>: backward over first ANCHOR lands on two', () => {
       // arrange
       const { doc, editor } = startEditor('<p></p><p>two</p>');

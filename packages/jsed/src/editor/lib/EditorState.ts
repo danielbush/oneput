@@ -241,10 +241,26 @@ export class EditorState {
   }
 
   /**
+   * Unwrap any active CursorSelection. Every op that does not consume the
+   * selection calls this before it mutates or replays the DOM.
+   */
+  cancelSelection(): boolean {
+    const cursor = this.cursor;
+    if (!cursor?.cancelSelection()) {
+      return false;
+    }
+    // Unwrapping may detach FOCUS (a .jsed-selection wrapper) and leave the
+    // input showing the old anchor.
+    this.nav.repairFocus(cursor.getPlace());
+    cursor.reload();
+    return true;
+  }
+
+  /**
    * Cancel any active selection and transition back to view mode.
    */
   exitEditing(params?: { softExit?: boolean; focusElement?: HTMLElement }) {
-    this.cursor?.cancelSelection();
+    this.cancelSelection();
 
     // Exit cursor insertion state if present.
     if (params?.softExit && this.cursor?.isInInsertState()) {

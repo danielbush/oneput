@@ -52,7 +52,7 @@ export class EditorEventHandler {
   handleExit({ softExit }: { softExit: boolean } = { softExit: true }) {
     // Cancel selection: collapse wrappers and land the CURSOR on the head
     // (wherever the selection was extended to). Keeps edit mode.
-    if (this.state.cursor?.cancelSelection()) {
+    if (this.state.cancelSelection()) {
       return true;
     }
     if (this.state.cursor) {
@@ -294,6 +294,10 @@ export class EditorEventHandler {
   };
 
   undo = () => {
+    if (!this.state.undo.canUndo()) {
+      return;
+    }
+    this.state.cancelSelection();
     const rec = this.state.undo.popUndo();
     if (!rec) {
       return;
@@ -307,6 +311,10 @@ export class EditorEventHandler {
   };
 
   redo = () => {
+    if (!this.state.undo.canRedo()) {
+      return;
+    }
+    this.state.cancelSelection();
     const rec = this.state.undo.popRedo();
     if (!rec) {
       return;

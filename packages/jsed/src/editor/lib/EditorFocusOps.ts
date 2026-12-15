@@ -40,7 +40,13 @@ export class EditorFocusOps {
     this.anchor = EditorFocusAnchorOps.create(state);
   }
 
-  private _undo = <K extends UndoRecord>(result?: K) => {
+  /**
+   * Run a FOCUS op and record it. FOCUS ops never consume a CursorSelection,
+   * so cancel it first rather than mutate around its wrappers.
+   */
+  private _run = <K extends UndoRecord>(run: () => K | undefined) => {
+    this.state.cancelSelection();
+    const result = run();
     this.state.undo.record(result);
     return result;
   };
@@ -70,7 +76,7 @@ export class EditorFocusOps {
   }
 
   insertNewAfter(spec: ElementSpec): boolean {
-    return !!this._undo(InsertAfter.run(this.state, spec));
+    return !!this._run(() => InsertAfter.run(this.state, spec));
   }
 
   /**
@@ -80,7 +86,7 @@ export class EditorFocusOps {
    * task item while FOCUS is on its title). Undo restores the prior FOCUS.
    */
   insertElementAfter(element: HTMLElement, after?: HTMLElement): boolean {
-    return !!this._undo(InsertElementAfter.run(this.state, element, after));
+    return !!this._run(() => InsertElementAfter.run(this.state, element, after));
   }
 
   // #endregion
@@ -110,7 +116,7 @@ export class EditorFocusOps {
   }
 
   insertNewBefore(spec: ElementSpec): boolean {
-    return !!this._undo(InsertBefore.run(this.state, spec));
+    return !!this._run(() => InsertBefore.run(this.state, spec));
   }
 
   // #endregion
@@ -137,7 +143,7 @@ export class EditorFocusOps {
   }
 
   appendNew(spec: ElementSpec): boolean {
-    return !!this._undo(AppendNew.run(this.state, spec));
+    return !!this._run(() => AppendNew.run(this.state, spec));
   }
 
   /**
@@ -147,7 +153,7 @@ export class EditorFocusOps {
    * `data-jsed-focus="off"` task item). Undo restores the prior FOCUS.
    */
   appendElement(element: HTMLElement, parent?: HTMLElement): boolean {
-    return !!this._undo(AppendElement.run(this.state, element, parent));
+    return !!this._run(() => AppendElement.run(this.state, element, parent));
   }
 
   // #endregion
@@ -161,21 +167,21 @@ export class EditorFocusOps {
    * HTML content-model allow-lists — callers own validity.
    */
   moveElement(element: HTMLElement, placement: MovePlacement): boolean {
-    return !!this._undo(MoveElement.run(this.state, element, placement));
+    return !!this._run(() => MoveElement.run(this.state, element, placement));
   }
 
   /**
    * Remove an existing element from the document (undoable).
    */
   removeElement(element: HTMLElement): boolean {
-    return !!this._undo(RemoveElement.run(this.state, element));
+    return !!this._run(() => RemoveElement.run(this.state, element));
   }
 
   /**
    * Apply an undoable declarative patch to an existing element.
    */
   patchElement(element: HTMLElement, patch: ElementPatch): boolean {
-    return !!this._undo(PatchElement.run(this.state, element, patch));
+    return !!this._run(() => PatchElement.run(this.state, element, patch));
   }
 
   // #endregion
@@ -191,7 +197,7 @@ export class EditorFocusOps {
   }
 
   delete(): boolean {
-    return !!this._undo(Delete.run(this.state));
+    return !!this._run(() => Delete.run(this.state));
   }
 
   // #endregion
@@ -207,6 +213,7 @@ export class EditorFocusOps {
   }
 
   unwrap(): boolean {
+    this.state.cancelSelection();
     const focus = this.state.nav.getFocus();
     if (focus && isInlineFlow(focus)) {
       unwrap(focus);
@@ -232,6 +239,7 @@ export class EditorFocusOps {
   }
 
   convert(tagName: string): boolean {
+    this.state.cancelSelection();
     const focus = this.state.nav.getFocus();
     if (focus && focus !== this.state.document.root) {
       const newEl = convert(focus, tagName);
@@ -286,7 +294,9 @@ export class EditorFocusOps {
     if (!cutElement || !focus) {
       return false;
     }
-    return !!this._undo(PasteElement.run(this.state, cutElement, focus, 'before', this.isCopy));
+    return !!this._run(() =>
+      PasteElement.run(this.state, cutElement, focus, 'before', this.isCopy)
+    );
   }
 
   pasteAfter(): boolean {
@@ -294,7 +304,7 @@ export class EditorFocusOps {
     if (!cutElement || !focus) {
       return false;
     }
-    return !!this._undo(PasteElement.run(this.state, cutElement, focus, 'after', this.isCopy));
+    return !!this._run(() => PasteElement.run(this.state, cutElement, focus, 'after', this.isCopy));
   }
 
   pasteAppend(): boolean {
@@ -302,7 +312,9 @@ export class EditorFocusOps {
     if (!cutElement || !focus) {
       return false;
     }
-    return !!this._undo(PasteElement.run(this.state, cutElement, focus, 'within', this.isCopy));
+    return !!this._run(() =>
+      PasteElement.run(this.state, cutElement, focus, 'within', this.isCopy)
+    );
   }
 
   cancelPaste(): boolean {

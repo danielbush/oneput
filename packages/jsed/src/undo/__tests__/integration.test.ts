@@ -697,3 +697,72 @@ describe('replaceWithText multi-word replay', () => {
     editor.destroy();
   });
 });
+
+describe('delete in edit mode then move, replay', () => {
+  function expectFocusAttached(doc: JsedDocument, editor: Editor, step: string): void {
+    const focus = editor.nav.getFocus();
+    expect(focus && doc.root.contains(focus) && focus.isConnected, step).toBe(true);
+  }
+
+  function replayAll(doc: JsedDocument, editor: Editor): void {
+    for (const direction of ['undo', 'redo', 'undo'] as const) {
+      while (direction === 'undo' ? editor.canUndo() : editor.canRedo()) {
+        editor[direction]();
+        expectFocusAttached(doc, editor, direction);
+      }
+    }
+  }
+
+  for (const move of ['moveDown', 'moveUp'] as const) {
+    it(`keeps focus attached: insertBefore, enterEditing, handleDelete, ${move}`, () => {
+      // arrange
+      const doc = makeRoot('<p></p><p></p>');
+      const editor = createNullEditor(doc);
+      editor.start();
+
+      try {
+        editor.focusOps.insertNewBefore({ tagName: 'p' });
+        editor.enterEditing();
+        editor.handleDelete();
+        editor[move]();
+        expectFocusAttached(doc, editor, move);
+
+        // act & assert
+        replayAll(doc, editor);
+      } finally {
+        editor.destroy();
+      }
+    });
+  }
+});
+
+describe('selection removing a paragraph, view-mode replay', () => {
+  for (const op of ['delete', 'replace'] as const) {
+    it(`keeps focus attached: ${op} selection across paragraphs, exit, undo, focus, redo`, () => {
+      // arrange
+      const doc = makeRoot('<p id="p1">a</p><p id="p2">b</p>');
+      const editor = createNullEditor(doc);
+      editor.start();
+
+      try {
+        editor.enterEditing(findTokenByText(doc.root, 'a'));
+        const cursor = editor.getCursor()!;
+        cursor.extendNext();
+        if (op === 'delete') cursor.delete();
+        else cursor.replaceWithText('x');
+        editor.exitEditing();
+        editor.undo();
+        editor.nav.FOCUS(byId(doc, 'p1'));
+
+        // act
+        editor.redo();
+
+        // assert
+        const focus = editor.nav.getFocus();
+        expect(focus && doc.root.contains(focus) && focus.isConnected).toBe(true);
+      } finally {
+        editor.destroy();
+      }
+    });
+  }
+});

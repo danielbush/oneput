@@ -884,6 +884,160 @@ describe('MenuController', () => {
     });
   });
 
+  describe('openMenu with focusId', () => {
+    test('focusId - focuses the matching item instead of the default first item', async () => {
+      // arrange
+      const ctl = Controller.createNull();
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('a', 'A'), item('b', 'B'), item('c', 'C')]
+        }),
+        onStart: () => {}
+      });
+      const opened = waitForMenuUpdate(ctl, 'open');
+
+      // act
+      ctl.menu.openMenu({ focusId: 'c' });
+      await opened;
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('c');
+    });
+
+    test('focusId missing - falls back to default focus without throwing', async () => {
+      // arrange
+      const ctl = Controller.createNull();
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('a', 'A'), item('b', 'B')]
+        }),
+        onStart: () => {}
+      });
+      const opened = waitForMenuUpdate(ctl, 'open');
+
+      // act
+      ctl.menu.openMenu({ focusId: 'missing' });
+      await opened;
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('a');
+    });
+
+    test('focusId when already open - moves focus to that item', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('a', 'A'), item('b', 'B'), item('c', 'C')]
+        }),
+        onStart: () => {}
+      });
+      await ctl.menu.invalidate();
+
+      // act
+      ctl.menu.openMenu({ focusId: 'b' });
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('b');
+    });
+
+    test('rapid openMenu then openMenu with focusId while pending - focusId wins', async () => {
+      // arrange
+      const ctl = Controller.createNull();
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('a', 'A'), item('b', 'B'), item('c', 'C')]
+        }),
+        onStart: () => {}
+      });
+      const opened = waitForMenuUpdate(ctl, 'open');
+
+      // act
+      ctl.menu.openMenu();
+      ctl.menu.openMenu({ focusId: 'c' });
+      await opened;
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('c');
+    });
+
+    test('set-menu-items carries requested focusId item on open', async () => {
+      // arrange
+      let openUpdate: { menuItem: MenuItem | undefined; cause: MenuUpdateCause } | undefined;
+      const ctl = Controller.createNull();
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('a', 'A'), item('b', 'B'), item('c', 'C')]
+        }),
+        onStart: () => {},
+        onMenuUpdate: ({ menuItem, cause }) => {
+          if (cause === 'open') openUpdate = { menuItem, cause };
+        }
+      });
+      const opened = waitForMenuUpdate(ctl, 'open');
+
+      // act
+      ctl.menu.openMenu({ focusId: 'c' });
+      await opened;
+
+      // assert
+      expect(openUpdate?.menuItem?.id).toBe('c');
+      expect(openUpdate?.cause).toBe('open');
+    });
+
+    test('focusId for ignored row - not focused, falls back to default', async () => {
+      // arrange
+      const ctl = Controller.createNull();
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [{ ...item('header', 'Header'), ignored: true }, item('a', 'A'), item('b', 'B')]
+        }),
+        onStart: () => {}
+      });
+      const opened = waitForMenuUpdate(ctl, 'open');
+
+      // act
+      ctl.menu.openMenu({ focusId: 'header' });
+      await opened;
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('a');
+    });
+
+    test('disableOpenClose - openMenu with focusId does not move focus', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: true });
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('a', 'A'), item('b', 'B')]
+        }),
+        onStart: () => {}
+      });
+      await ctl.menu.invalidate();
+      ctl.ui.update({ flags: { enableMenuOpenClose: false } });
+
+      // act
+      ctl.menu.openMenu({ focusId: 'b' });
+
+      // assert
+      expect(ctl.menu.focusedMenuItem?.id).toBe('a');
+    });
+  });
+
   describe('pointerenter after keyboard focus', () => {
     function menuWithThreeItems() {
       const ctl = Controller.createNull({ menuOpen: true });

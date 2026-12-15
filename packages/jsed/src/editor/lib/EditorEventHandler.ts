@@ -128,11 +128,13 @@ export class EditorEventHandler {
 
   moveDown() {
     if (this.state.isSuspended) return;
+    this.state.cancelSelection();
     this.state.nav.SIB_NEXT_OR_UP();
   }
 
   moveUp() {
     if (this.state.isSuspended) return;
+    this.state.cancelSelection();
     this.state.nav.SIB_PREV_OR_UP();
   }
 

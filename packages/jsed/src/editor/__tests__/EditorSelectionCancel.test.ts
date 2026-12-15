@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Controller } from '@oneput/oneput';
 import { Editor } from '../Editor.js';
-import { frag, li, makeRoot, p, ul } from '../../test/util.js';
+import { em, frag, li, makeRoot, p, ul } from '../../test/util.js';
 import type { JsedDocument } from '../../JsedDocument.js';
 
 function createNullEditor(doc: JsedDocument): Editor {
@@ -194,5 +194,48 @@ describe('history with a selection', () => {
     expectLiveFocusAndCursor(editor, doc);
     const paras = doc.root.querySelectorAll('p');
     expect(editor.state.cursor?.getPlace().closest('p')).toBe(paras[paras.length - 1]);
+  });
+});
+
+describe('view-level movement with a selection', () => {
+  const ops = ['moveUp', 'moveDown', 'moveNext', 'movePrevious'] as const;
+
+  test('em one: handleEnter, extendNext, moveUp, insertBefore + undo/redo', () => {
+    // arrange
+    const doc = makeRoot(frag(p(em('one'))));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.handleEnter();
+    editor.extendNext();
+
+    // act
+    editor.moveUp();
+    editor.focusOps.insertNewBefore({ tagName: 'p' });
+
+    // assert
+    expect(selectionWrappers(doc)).toBe(0);
+    expectLiveFocusAndCursor(editor, doc);
+    for (const step of ['undo', 'redo', 'undo'] as const) {
+      editor[step]();
+      expect(selectionWrappers(doc)).toBe(0);
+      expectLiveFocusAndCursor(editor, doc);
+    }
+  });
+
+  test.each(ops)('%s with active selection leaves live FOCUS', (op) => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'one two three')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.enterEditing();
+    editor.extendNext();
+    expect(selectionWrappers(doc)).toBeGreaterThan(0);
+
+    // act
+    editor[op]();
+
+    // assert
+    expect(selectionWrappers(doc)).toBe(0);
+    expectLiveFocusAndCursor(editor, doc);
   });
 });

@@ -18,10 +18,24 @@ import { loadingMenu, type MenuLoading } from '../shared/ui/menuItems/stdSkeleto
 import { tick } from 'svelte';
 
 type MenuInputMode = 'none' | 'filter' | 'generative';
+
+/** Options for {@link MenuController.openMenu}. */
+export type OpenMenuOptions = {
+  /** Move synthetic menu focus to this item id on open, or immediately if already open. */
+  focusId?: string;
+};
+
 type InvalidateOptions = { focusBehaviour?: FocusBehaviour };
-type RefreshMenuOptions = InvalidateOptions & { preserveGeneratedFocus?: boolean };
+type RefreshMenuOptions = InvalidateOptions & {
+  preserveGeneratedFocus?: boolean;
+  focusId?: string;
+};
 type InvalidateRequest = RefreshMenuOptions & { generation: number };
-type SetDisplayedOptions = InvalidateOptions & { cause: MenuUpdateCause; buildsMenu?: boolean };
+type SetDisplayedOptions = InvalidateOptions & {
+  cause: MenuUpdateCause;
+  buildsMenu?: boolean;
+  focusId?: string;
+};
 type FocusedMenuItemPayload = {
   index: number;
   menuItem: MenuItem | undefined;
@@ -184,6 +198,7 @@ export class MenuController {
   private pendingMenuUpdate?: MenuUpdatePayload;
   private pendingMenuItemFocus?: MenuItemFocusPayload;
   private lastBuiltGeneration?: number;
+  private pendingOpenFocusId?: string;
 
   /**
    * True from {@link closeMenu} until {@link completeMenuOutro}.
@@ -194,20 +209,42 @@ export class MenuController {
     return this.outroPending;
   }
 
-  openMenu = () => {
+  /**
+   * Opens the menu. When already open, focuses `options.focusId` immediately.
+   * When a pending open is in flight, updates the focus request for that open.
+   * Ignored when open/close is disabled.
+   */
+  openMenu = (options?: OpenMenuOptions) => {
     if (this.outroPending) {
       this.completeMenuOutro();
     }
-    if (this.disableOpenClose || this.isMenuOpenImmediate) {
+    if (this.disableOpenClose) {
+      return;
+    }
+    if (this.isMenuOpen) {
+      // Already fully open: focus immediately.
+      if (options?.focusId !== undefined) {
+        this.focusMenuItemById(options.focusId);
+      }
+      return;
+    }
+    if (this.isMenuOpenImmediate) {
+      // Pending open: update the focus request so the scheduled open picks it up.
+      if (options?.focusId !== undefined) {
+        this.pendingOpenFocusId = options.focusId;
+      }
       return;
     }
     this.isMenuOpenImmediate = true;
+    this.pendingOpenFocusId = options?.focusId;
     // MENU_OPEN_CLOSE_RACE
     setTimeout(() => {
+      const focusId = this.pendingOpenFocusId;
+      this.pendingOpenFocusId = undefined;
       this.batchMenuNotifications(() => {
         this.ctl.currentProps.menuOpen = true;
         // Resolve the rows and focus before callbacks can observe the open menu.
-        this.refreshMenu({}, 'open');
+        this.refreshMenu({ focusId }, 'open');
         this.ctl.events.emit({ type: 'menu-open-change', payload: true });
       });
     });
@@ -218,6 +255,7 @@ export class MenuController {
       return;
     }
     this.isMenuOpenImmediate = false;
+    this.pendingOpenFocusId = undefined;
     this.outroPending = true;
     // MENU_OPEN_CLOSE_RACE
     setTimeout(() => {
@@ -302,7 +340,7 @@ export class MenuController {
 
   /** Pull the declarative menu if present, then run the filter and focus rules. */
   private refreshMenu(
-    { focusBehaviour, preserveGeneratedFocus }: RefreshMenuOptions,
+    { focusBehaviour, preserveGeneratedFocus, focusId }: RefreshMenuOptions,
     cause: MenuUpdateCause
   ): boolean {
     if (!this.isMenuOpenImmediate || !this.ctl.menu.isMenuOpen) {
@@ -319,7 +357,8 @@ export class MenuController {
       this.setDisplayed({
         cause,
         focusBehaviour: keepFocus ? 'none' : focusBehaviour,
-        buildsMenu: true
+        buildsMenu: true,
+        focusId
       });
     }
     return true;
@@ -397,7 +436,7 @@ export class MenuController {
    *
    * If the menu is closed you won't see the changes until it's opened.
    */
-  private setDisplayed({ cause, focusBehaviour, buildsMenu }: SetDisplayedOptions) {
+  private setDisplayed({ cause, focusBehaviour, buildsMenu, focusId }: SetDisplayedOptions) {
     if (!this.isMenuOpenImmediate) {
       return;
     }
@@ -433,6 +472,11 @@ export class MenuController {
           this.publishMenuUpdate(cause);
           return;
         }
+      }
+      // Try the requested focusId before the menu's default focus rule.
+      if (focusId !== undefined && this.focusMenuItemById(focusId, focusCause)) {
+        this.publishMenuUpdate(cause);
+        return;
       }
       // Otherwise, use the requested or menu focus rule.
       this.runFocusBehaviour(focusBehaviour ?? this.currentMenu.focusBehaviour, focusCause);
@@ -805,6 +849,7 @@ export class MenuController {
     if (!this.enableMenuItemFocus) return false;
     const index = this.currentMenu.getIndexFromId(id);
     if (index !== null) {
+      if (!this.currentMenu.getFocusable(index)) return false;
       this.focusMenuItemByIndex(index, true, cause);
       return true;
     }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Controller } from '@oneput/oneput';
-import { Editor } from '../Editor.js';
-import { JsedDocument } from '../../JsedDocument.js';
+import { Editor } from '../../Editor.js';
+import { JsedDocument } from '../../../JsedDocument.js';
 
 /** Build a document with one `p#id` line, alongside any other roots in the body. */
 function makeLineDoc(id: string, content: string): { doc: JsedDocument; line: HTMLElement } {

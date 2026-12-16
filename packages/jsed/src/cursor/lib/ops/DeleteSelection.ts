@@ -44,17 +44,11 @@ export class DeleteSelection implements UndoRecord {
 
   undo(state: EditorState) {
     undoRemoveWrappers(this.removedWrappers);
-    seat(state, this.cursorTarget.undo);
+    state.seat(this.cursorTarget.undo);
   }
 
   redo(state: EditorState) {
     redoRemoveWrappers(this.removedWrappers);
-    seat(state, this.cursorTarget.redo);
+    state.seat(this.cursorTarget.redo);
   }
-}
-
-/** Seat the CURSOR, or in view mode repair FOCUS if the change removed it. */
-export function seat(state: EditorState, target: HTMLElement) {
-  if (state.cursor) state.cursor.place(target);
-  else state.nav.repairFocus(target);
 }

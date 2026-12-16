@@ -512,7 +512,10 @@ describe('splitAtToken', () => {
     const doc = makeRoot(p({ id: 'p1' }, t('one'), s(), t('two'), s(), t('three')));
     const undo = UndoRecorder.createNull();
     const { cursor } = createCursor(doc, findTokenByText(doc.root, 'two'), undo);
-    const state = { cursor } as unknown as EditorState;
+    const state = {
+      cursor,
+      seat: (target: HTMLElement) => cursor.place(target)
+    } as unknown as EditorState;
 
     // act
     cursor.splitAtToken();
@@ -574,7 +577,10 @@ describe('replaceWithText', () => {
     const doc = makeRoot(p({ id: 'p1' }, t('one'), s(), t('two'), s(), t('three')));
     const undo = UndoRecorder.createNull();
     const { cursor } = createCursor(doc, findTokenByText(doc.root, 'one'), undo);
-    const state = { cursor } as unknown as EditorState;
+    const state = {
+      cursor,
+      seat: (target: HTMLElement) => cursor.place(target)
+    } as unknown as EditorState;
 
     // act
     cursor.replaceWithText('alpha');
@@ -677,7 +683,10 @@ describe('delete', () => {
     const doc = makeRoot(p({ id: 'p1' }, t('one'), s(), t('two'), s(), t('three')));
     const undo = UndoRecorder.createNull();
     const { cursor } = createCursor(doc, findTokenByText(doc.root, 'one'), undo);
-    const state = { cursor } as unknown as EditorState;
+    const state = {
+      cursor,
+      seat: (target: HTMLElement) => cursor.place(target)
+    } as unknown as EditorState;
 
     // act
     cursor.delete();

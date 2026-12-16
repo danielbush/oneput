@@ -44,11 +44,7 @@ export class WrapLineSibling implements UndoRecord {
 
   undo(state: EditorState) {
     undoWrapLineSiblingWithTag(this.op);
-    if (state.cursor) {
-      state.cursor.place(this.op.lineSibling);
-    } else {
-      state.nav.repairFocus(this.op.lineSibling);
-    }
+    state.seat(this.op.lineSibling);
   }
 
   redo(state: EditorState) {
@@ -97,11 +93,7 @@ export class WrapSelection implements UndoRecord {
     for (const c of this.converted) {
       undoConvertWrapper(c);
     }
-    if (state.cursor) {
-      state.cursor.place(this.cursorTarget);
-    } else {
-      state.nav.repairFocus(this.cursorTarget);
-    }
+    state.seat(this.cursorTarget);
   }
 
   redo(state: EditorState) {

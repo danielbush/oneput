@@ -150,7 +150,7 @@ export class DeleteAtCursor implements UndoRecord {
     if (this.removeToken) {
       token.undoRemove(this.removeToken);
     }
-    this.seat(state, this.cursorTarget.undo);
+    state.seat(this.cursorTarget.undo);
   }
 
   redo(state: EditorState) {
@@ -163,12 +163,6 @@ export class DeleteAtCursor implements UndoRecord {
     if (this.removeToken) {
       token.redoRemove(this.removeToken);
     }
-    this.seat(state, this.cursorTarget.redo);
-  }
-
-  /** Seat the CURSOR, or in view mode repair FOCUS if the delete removed it. */
-  private seat(state: EditorState, target: HTMLElement) {
-    if (state.cursor) state.cursor.place(target);
-    else state.nav.repairFocus(target);
+    state.seat(this.cursorTarget.redo);
   }
 }

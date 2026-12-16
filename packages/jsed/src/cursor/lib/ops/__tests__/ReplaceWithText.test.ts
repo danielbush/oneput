@@ -25,7 +25,7 @@ function createState(doc: JsedDocument, seat: HTMLElement) {
 }
 
 function editorState(cursor: CursorState): EditorState {
-  return { cursor } as unknown as EditorState;
+  return { cursor, seat: (target: HTMLElement) => cursor.place(target) } as unknown as EditorState;
 }
 
 function tokens(doc: JsedDocument): HTMLElement[] {

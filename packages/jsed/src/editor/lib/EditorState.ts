@@ -431,6 +431,12 @@ export class EditorState {
     return !!this.cursor;
   }
 
+  /** Seat the CURSOR on `target` when editing, otherwise repair FOCUS to it. */
+  seat(target: HTMLElement): void {
+    if (this.cursor) this.cursor.place(target);
+    else this.nav.repairFocus(target);
+  }
+
   /**
    * Switch read-only on or off. Turning it on leaves editing (flag set first so subscribers cannot re-enter), then
    * subscribers (menu, bindings) are told so they can refresh.

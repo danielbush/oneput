@@ -35,7 +35,7 @@ function createState(doc: JsedDocument, on: string) {
 }
 
 function editorState(cursor: CursorState): EditorState {
-  return { cursor } as unknown as EditorState;
+  return { cursor, seat: (target: HTMLElement) => cursor.place(target) } as unknown as EditorState;
 }
 
 describe('KeepInsertSpace.run', () => {

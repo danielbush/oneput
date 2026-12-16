@@ -19,7 +19,8 @@ import {
   getLine
 } from '../../lib/core/line.js';
 import { err, ok, type Result } from 'neverthrow';
-import { isCursorTransparent, isLineSibling } from '../../lib/core/taxonomy.js';
+import { isCursorTransparent, isLineSibling, isToken } from '../../lib/core/taxonomy.js';
+import * as token from '../../lib/ops/token.js';
 import { anchorize } from '../../lib/ops/anchor.js';
 import type { Splitter } from '../../lib/ops/splitter.js';
 import { syntacticSplitter } from '../../lib/ops/syntacticSplit.js';
@@ -119,6 +120,12 @@ export class EditorState {
   }
 
   public isSuspended: boolean = false;
+  /** True while the editor is unsubscribed from, and never writes to, the shared input. */
+  public isInputDetached: boolean = false;
+  public isDestroyed: boolean = false;
+  /** Bumped to cancel pending async writes to the shared input. */
+  public inputSyncGen: number = 0;
+  private savedRange: [number | null, number | null] | null = null;
   public cursor?: Cursor;
 
   constructor(
@@ -157,6 +164,8 @@ export class EditorState {
 
   suspend(bool: boolean) {
     this.isSuspended = bool;
+    this.inputSyncGen++;
+    if (this.isInputDetached) return;
     if (this.isSuspended) {
       this.userInput.setInputValue('');
       return;
@@ -165,6 +174,57 @@ export class EditorState {
       this.enterEditing(this.cursor?.getPlace());
       this.focusIndicator.showIndicator(true);
     }
+  }
+
+  /** Stop listening to, and writing to, the shared input. Keeps DOM, undo, CURSOR and FOCUS. */
+  detachInput() {
+    if (this.isInputDetached) return;
+    if (this.cursor && !this.isSuspended) {
+      this.savedRange = this.userInput.getRange();
+    }
+    this.inputSyncGen++;
+    this.isInputDetached = true;
+    this.controller.unsubscribeAll();
+  }
+
+  /**
+   * Resume listening to the shared input, keeping the caret. A suspended editor stays
+   * inactive until `suspend(false)`.
+   */
+  attachInput() {
+    if (!this.isInputDetached || this.isDestroyed) return;
+    this.isInputDetached = false;
+    if (this.isSuspended) return;
+    if (!this.cursor) {
+      void this.userInput.setInputValue('');
+      return;
+    }
+    const seat = this.cursor.getPlace();
+    const range = this.savedRange;
+    this.savedRange = null;
+    this.controller.unsubscribeAll();
+    this.controller.subscribeAll();
+    if (!isToken(seat)) {
+      this.ops.syncInput(seat);
+      return;
+    }
+    const gen = ++this.inputSyncGen;
+    this.userInput.focus();
+    void this.userInput.setInputValue(token.getValue(seat)).then(() => {
+      if (!this.isInputActive(gen)) return;
+      if (range && range[0] !== null && range[1] !== null) {
+        void this.userInput.selectRange(range[0], range[1]);
+      } else {
+        void this.userInput.selectAll();
+      }
+    });
+  }
+
+  /** True while an async write begun at generation `gen` may still touch the shared input. */
+  isInputActive(gen: number): boolean {
+    return (
+      !this.isDestroyed && !this.isInputDetached && !this.isSuspended && gen === this.inputSyncGen
+    );
   }
 
   /**
@@ -221,7 +281,7 @@ export class EditorState {
     if (targetLineSibling) {
       const line = getLine(targetLineSibling);
       this.nav.FOCUS(line);
-      this.userInput.focus();
+      if (!this.isInputDetached) this.userInput.focus();
       if (!this.cursor) {
         this.cursor = Cursor.create(targetLineSibling, {
           document: this.document,
@@ -274,7 +334,7 @@ export class EditorState {
     this.cursor?.destroy();
     this.cursor = undefined;
     this.tokenizer.setCursorElement(null);
-    this.userInput.setInputValue('');
+    if (!this.isInputDetached) this.userInput.setInputValue('');
 
     if (focusElement) {
       this.nav.FOCUS(focusElement);
@@ -299,6 +359,7 @@ export class EditorState {
   }
 
   destroy() {
+    this.isDestroyed = true;
     removeArtifacts(this.document.root);
     this.cursor?.destroy();
     this.tokenizer.setCursorElement(null);

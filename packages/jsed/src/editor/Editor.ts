@@ -63,6 +63,10 @@ export class Editor {
   // Lifecycle
   start = () => this.state.start(); // initialize
   suspend = (bool: boolean) => this.state.suspend(bool);
+  /** Stop receiving shared input while staying alive; independent of `suspend`. */
+  detachInput = () => this.state.detachInput();
+  /** Resume receiving shared input; stays inactive while suspended. No-op after `destroy`. */
+  attachInput = () => this.state.attachInput();
   destroy = () => this.state.destroy();
   /**
    * Returns html ready to be persisted.

@@ -32,6 +32,7 @@ export class EditorController {
   };
 
   subscribeAll = () => {
+    if (this.state.isInputDetached) return;
     this.unsubscribeInputChange = this.state.userInput.subscribeInputChange(this.onInputChange);
     this.unsubscribeInputSelectionChange = this.state.userInput.subscribeSelectionChange(
       this.onInputSelectionChange
@@ -80,7 +81,7 @@ export class EditorController {
       });
       this.state.tokenizer.setCursorElement(seat);
       this.state.nav?.FOCUS(seat);
-      if (!this.state.isSuspended && opts?.syncInput !== false) {
+      if (!this.state.isSuspended && !this.state.isInputDetached && opts?.syncInput !== false) {
         this.state.ops.syncInput(seat, opts?.inputCursorPosition);
       }
     }

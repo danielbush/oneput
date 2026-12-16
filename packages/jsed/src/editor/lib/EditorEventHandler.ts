@@ -267,9 +267,11 @@ export class EditorEventHandler {
   syncInput = (cursorElement: HTMLElement, inputCursorPosition?: InputCursorPosition) => {
     this.state.userInput.resetPlaceholder();
     this.state.userInput.enable(true);
+    const gen = ++this.state.inputSyncGen;
     if (isToken(cursorElement)) {
       this.state.userInput.focus();
       this.state.userInput.setInputValue(token.getValue(cursorElement)).then(() => {
+        if (!this.state.isInputActive(gen)) return;
         switch (inputCursorPosition) {
           case 'noChange':
             break;

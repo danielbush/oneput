@@ -1,5 +1,5 @@
 import { describe, expect, it, test, vi } from 'vitest';
-import { Editor } from '../Editor.js';
+import { Editor } from '../../Editor.js';
 import {
   byId,
   div,
@@ -13,11 +13,11 @@ import {
   p,
   s,
   t
-} from '../../test/util.js';
-import { getValue } from '../../lib/ops/token.js';
-import { Tokenizer } from '../../lib/ops/Tokenizer.js';
-import { isOpaque, isToken, JSED_IGNORE_CLASS } from '../../lib/core/taxonomy.js';
-import type { JsedDocument } from '../../JsedDocument.js';
+} from '../../../test/util.js';
+import { getValue } from '../../../lib/ops/token.js';
+import { Tokenizer } from '../../../lib/ops/Tokenizer.js';
+import { isOpaque, isToken, JSED_IGNORE_CLASS } from '../../../lib/core/taxonomy.js';
+import type { JsedDocument } from '../../../JsedDocument.js';
 import { Controller } from '@oneput/oneput';
 
 function createNullEditor(doc: JsedDocument): Editor {

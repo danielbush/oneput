@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { Controller } from '@oneput/oneput';
-import { Editor } from '../Editor.js';
-import { em, frag, li, makeRoot, p, ul } from '../../test/util.js';
-import type { JsedDocument } from '../../JsedDocument.js';
+import { Editor } from '../../Editor.js';
+import { em, frag, li, makeRoot, p, ul } from '../../../test/util.js';
+import type { JsedDocument } from '../../../JsedDocument.js';
 
 function createNullEditor(doc: JsedDocument): Editor {
   return Editor.createNull({ document: doc, userInput: Controller.createNull().input });

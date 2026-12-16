@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { err } from 'neverthrow';
 import { Controller } from '@oneput/oneput';
-import { Editor } from '../Editor.js';
-import { byId, frag, makeRoot, p } from '../../test/util.js';
+import { Editor } from '../../Editor.js';
+import { byId, frag, makeRoot, p } from '../../../test/util.js';
 
 function createEditor({ readOnly = true }: { readOnly?: boolean } = {}) {
   const doc = makeRoot(

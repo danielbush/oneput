@@ -32,6 +32,7 @@ How the code meets [NFR.md](./NFR.md): how it is structured, tested and document
 
 ## Tests
 
+- Test heavily at the top level with sociable unit tests, and at the lowest level with pure or single-action operations. Avoid heavily testing intermediate code: it locks in design choices and duplicates top-level tests. Stop and ask before adding intermediate tests.
 - Use vitest with the AAA pattern (`// arrange`, `// act`, `// assert` with blank lines between).
   - `// act` should actually perform the action under test, not just await a timer.
   - Use `// act & assert` when they cannot be separated (for example `expect(() => f()).toThrow()`), and omit `// arrange` when there is nothing to arrange.

@@ -364,6 +364,21 @@ export class EditorState {
     }
   }
 
+  /**
+   * Pop and replay one undo or redo record, then repair the CURSOR and announce it.
+   */
+  applyHistory(direction: 'undo' | 'redo') {
+    const canApply = direction === 'undo' ? this.undo.canUndo() : this.undo.canRedo();
+    if (!canApply) return;
+    this.cancelSelection();
+    const rec = direction === 'undo' ? this.undo.popUndo() : this.undo.popRedo();
+    if (!rec) return;
+    if (direction === 'undo') rec.undo(this);
+    else rec.redo(this);
+    this.repairCursor();
+    this.eventsEmitter.emitElementChange({ type: 'history-applied', direction });
+  }
+
   destroy() {
     this.isDestroyed = true;
     removeArtifacts(this.document.root);

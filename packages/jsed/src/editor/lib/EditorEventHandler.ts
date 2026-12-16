@@ -4,6 +4,7 @@ import * as token from '../../lib/ops/token.js';
 import type { EditorError, EditorState } from './EditorState.js';
 import type { InputCursorPosition, UserInputChange } from '../../input/UserInput.js';
 import { decideInputIntent } from '../../input/decideInputIntent.js';
+import { applyInputIntent } from './applyInputIntent.js';
 
 /**
  * Handle certain important editor events: keys, undo/redo, input + motiona and selection.
@@ -28,10 +29,6 @@ export class EditorEventHandler {
    */
   handleEnter(): Result<void, EditorError> {
     // This allows us to edit via the "Edit..." menu .
-    if (!this.state.cursor) {
-      return this.state.enterEditing();
-    }
-
     if (!this.state.cursor) {
       return this.state.enterEditing();
     }
@@ -82,12 +79,7 @@ export class EditorEventHandler {
   }
 
   /**
-   * Extend the SELECTION one LINE_SIBLING forward from the current CURSOR.
-   *
-   * Stub for the selections feature (work/active/20260414.feat.selections.md).
-   * When implemented, this will seed a CursorSelection from the current TOKEN
-   * on first call and grow (or shrink) its head via LINE_SIBLING traversal on
-   * subsequent calls. Noop outside edit mode.
+   * Extend the SELECTION one LINE_SIBLING forward; noop outside edit mode.
    */
   extendNext() {
     if (this.state.isSuspended) return;
@@ -96,9 +88,7 @@ export class EditorEventHandler {
   }
 
   /**
-   * Extend the SELECTION one LINE_SIBLING backward from the current CURSOR.
-   *
-   * See `extendNext` for the full design sketch.
+   * Extend the SELECTION one LINE_SIBLING backward; noop outside edit mode.
    */
   extendPrevious() {
     if (this.state.isSuspended) return;
@@ -173,88 +163,7 @@ export class EditorEventHandler {
       return;
     }
 
-    // console.log('decided intent', JSON.stringify(intent, null, 2));
-
-    switch (intent.type) {
-      case 'start-append-current':
-        void this.state.userInput.setInputValue(currentTokenValue);
-        this.state.userInput.moveCursorToEnd();
-        cursor.setStateFromSelection('CURSOR_AT_END');
-        cursor.setStateFromInput(currentTokenValue);
-        return;
-
-      case 'move-next-on-space':
-        cursor.moveNext();
-        return;
-
-      case 'delete-current': {
-        cursor.delete({ type: intent.deletionType });
-        this.state.eventsEmitter.emitTextChange({
-          type: 'token-text-change',
-          token: cursor.getPlace()
-        });
-        cursor.setStateFromInput(intent.inputValue);
-        return;
-      }
-
-      case 'start-insert-after-current': {
-        cursor.setStateFromSelection('CURSOR_AT_END');
-        // No SEPARATOR yet: the insert makes it with the first character, so
-        // a cancelled insert changes nothing. The marker draws the gap.
-        cursor.setStateFromInput(intent.inputValue);
-        return;
-      }
-
-      case 'insert-after-current': {
-        const lastToken = cursor.insertTextAfter(intent.insertedText, {
-          inputCursorPosition: 'end'
-        });
-        cursor.setStateFromInput(intent.inputValue);
-        if (lastToken) {
-          this.state.eventsEmitter.emitTextChange({
-            type: 'token-text-change',
-            token: cursor.getPlace()
-          });
-        }
-        return;
-      }
-
-      case 'start-insert-before-current': {
-        this.state.userInput.moveCursorToBeginning();
-        cursor.setStateFromSelection('CURSOR_AT_BEGINNING');
-        // See start-insert-after-current.
-        cursor.setStateFromInput(intent.inputValue);
-        return;
-      }
-
-      case 'insert-before-current': {
-        const lastToken = cursor.insertTextBefore(intent.insertedText, {
-          inputCursorPosition: 'end'
-        });
-        cursor.setStateFromInput(intent.inputValue);
-        if (lastToken) {
-          this.state.eventsEmitter.emitTextChange({
-            type: 'token-text-change',
-            token: cursor.getPlace()
-          });
-        }
-        return;
-      }
-
-      case 'rewrite-current': {
-        const result = cursor.replaceWithText(intent.inputValue, {
-          inputCursorPosition: intent.userTypedInteriorSpace ? 'beginning' : 'noChange'
-        });
-        cursor.setStateFromInput(intent.inputValue);
-        if (result) {
-          this.state.eventsEmitter.emitTextChange({
-            type: 'token-text-change',
-            token: cursor.getPlace()
-          });
-        }
-        return;
-      }
-    }
+    applyInputIntent(this.state, cursor, currentTokenValue, intent);
   };
 
   /**
@@ -295,37 +204,7 @@ export class EditorEventHandler {
     }
   };
 
-  undo = () => {
-    if (!this.state.undo.canUndo()) {
-      return;
-    }
-    this.state.cancelSelection();
-    const rec = this.state.undo.popUndo();
-    if (!rec) {
-      return;
-    }
-    rec.undo(this.state);
-    this.state.repairCursor();
-    this.state.eventsEmitter.emitElementChange({
-      type: 'history-applied',
-      direction: 'undo'
-    });
-  };
+  undo = () => this.state.applyHistory('undo');
 
-  redo = () => {
-    if (!this.state.undo.canRedo()) {
-      return;
-    }
-    this.state.cancelSelection();
-    const rec = this.state.undo.popRedo();
-    if (!rec) {
-      return;
-    }
-    rec.redo(this.state);
-    this.state.repairCursor();
-    this.state.eventsEmitter.emitElementChange({
-      type: 'history-applied',
-      direction: 'redo'
-    });
-  };
+  redo = () => this.state.applyHistory('redo');
 }

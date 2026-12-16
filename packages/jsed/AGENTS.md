@@ -24,8 +24,6 @@ See `docs/architecture.md` and `THREAT_MODEL.md` for boundaries and accepted ris
 - use `identify` and `identifyChildren` to assert the state of the DOM
 - use `findTokenByText` when finding tokens
 
-We can do this because we inject infrastructure code (code that talks to the outside world) and we encourage sociable unit tests that test through the code. So we can test happy and sad paths and edge cases deterministically and instantly at the highest level. Avoid heavily testing intermediate code because (1) it locks in our design choices and (2) it often duplicates a test we can write at the highest level; there are times where it makes sense if (2) isn't the case and it's easier, but always stop and ask me.
-
 ## Deep modules structure
 
 Top level modules
@@ -51,7 +49,7 @@ The lowest levels
   - src/lib/ops/focusable — element-level ops (create, insert, move, remove, split, paste, convert) plus FOCUSABLE lookup in `find.ts`
   - src/lib/ops/token.ts, space.ts, anchor.ts — the TOKEN/text layer
 
-The top-level modules are the tip of the iceberg — they have simple interfaces and tell you _what_ the system does. The lower level operations should be more heavily tested and perform one specific type of action. A human or agent should be able to understand the whole system by reading the architecture narrative and browsing the top-level source files, without descending unless they need to change how something works internally.
+The top-level modules are the tip of the iceberg — they have simple interfaces and tell you _what_ the system does. A human or agent should be able to understand the whole system by reading the architecture narrative and browsing the top-level source files, without descending unless they need to change how something works internally.
 
 ## Shared vocabulary
 

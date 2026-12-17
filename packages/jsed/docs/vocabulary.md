@@ -227,6 +227,10 @@ Tokens and Text and whitespace
   - All anchors are removed when saving.
   - token.remove checks if it is removing the last TOKEN in the LINE_SEGMENT; if so, then it places an ANCHOR instead and doesn't flip any separators.
   - `anchorize(el)` - re-anchorizes an element
+- **NORMALIZE_JOURNAL**
+  - a forward structural edit calls `normalize()` once and keeps the returned `NormalizationReplay` on its undo record.
+  - undo/redo replay that journal and never re-run `normalize()` or `anchorize()`.
+  - Source of truth: `NormalizationChanges.ts`.
 - **LEADING_SPACE**
   - (1) a text node consisting purely of whitespace "^\s$" characters whose previous sibling is a closing tag
   - (2) a text node consisting purely of whitespace "^\s$" characters at the beginning of an INLINE_FLOW, IMPLICIT_LINE

@@ -42,7 +42,7 @@ export class ReplaceSelectionWithText implements UndoRecord {
     if (!lastToken) {
       return;
     }
-    const deleteSelection = DeleteSelection.run(state.selection, state);
+    const deleteSelection = DeleteSelection.force(state.selection, state);
     if (parts.length === 1) {
       state.place(lastToken, { inputCursorPosition: 'end' });
     } else {

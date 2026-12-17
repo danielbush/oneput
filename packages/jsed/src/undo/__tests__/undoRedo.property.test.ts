@@ -63,6 +63,14 @@ const actionsArb = fc.array(
     'enterEditing',
     'exitEditing',
     'typeLetter',
+    'typeWords',
+    'extendNext',
+    'extendPrevious',
+    'cancelSelection',
+    'deleteSelection',
+    'typeOverSelection',
+    'wrapEm',
+    'wrapStrong',
     'handleEnter',
     'handleDelete',
     'undo',
@@ -77,7 +85,10 @@ interface Snapshot {
   elements: HTMLElement[];
 }
 
-type Edit = { kind: 'insert' | 'delete' | 'cursor' } | { kind: 'typing'; token: HTMLElement };
+// `consumesSelection`: undo re-seats the cursor on the selection front, not its head.
+type Edit =
+  | { kind: 'insert' | 'delete' | 'cursor'; consumesSelection?: boolean }
+  | { kind: 'typing'; token: HTMLElement };
 
 type HistoryEntry = Edit & { before: Snapshot; after: Snapshot };
 
@@ -159,7 +170,10 @@ test('undo and redo restore document content and focus through mixed edits', tes
               entry.kind === 'cursor' || entry.kind === 'typing'
                 ? editing
                 : entry.kind === 'insert' || direction === 'undo' || repairsFocus;
-            if (detachedByCursorUndo) {
+            if (entry.kind !== 'typing' && entry.consumesSelection && direction === 'undo') {
+              // snapshot() already proved focus is live and connected; head identity is not required.
+              expect(doc.root.contains(actual.focus), direction).toBe(true);
+            } else if (detachedByCursorUndo) {
               expect(actual.focus, direction).not.toBe(before.focus);
             } else if (
               (entry.kind === 'insert' || entry.kind === 'delete') &&
@@ -213,9 +227,37 @@ test('undo and redo restore document content and focus through mixed edits', tes
               if (cursor) editor.exitEditing();
               break;
             case 'typeLetter':
-              if (cursor && seat && isToken(seat)) {
+              if (cursor && seat && isToken(seat) && !cursor.getSelection()) {
                 cursor.replaceWithText(getValue(seat) + 'x');
                 edit = { kind: 'typing', token: seat };
+              }
+              break;
+            case 'typeWords':
+              if (cursor && seat && isToken(seat) && !cursor.getSelection()) {
+                cursor.replaceWithText(getValue(seat) + 'x yy');
+                edit = { kind: 'typing', token: seat };
+              }
+              break;
+            case 'extendNext':
+            case 'extendPrevious':
+            case 'cancelSelection':
+              editor[action === 'cancelSelection' ? 'handleExit' : action]();
+              break;
+            case 'deleteSelection':
+              if (cursor?.getSelection() && cursor.delete()) edit = { kind: 'cursor' };
+              break;
+            case 'typeOverSelection':
+              if (cursor?.getSelection() && cursor.replaceWithText('aa bb')) {
+                edit = { kind: 'cursor' };
+              }
+              break;
+            case 'wrapEm':
+            case 'wrapStrong':
+              {
+                const hadSelection = !!cursor?.getSelection();
+                if (cursor && cursor.wrap(action === 'wrapEm' ? 'em' : 'strong')) {
+                  edit = { kind: 'cursor', consumesSelection: hadSelection };
+                }
               }
               break;
             case 'handleEnter':
@@ -223,6 +265,14 @@ test('undo and redo restore document content and focus through mixed edits', tes
               editor.handleEnter();
               break;
             case 'handleDelete':
+              if (cursor?.getSelection()) {
+                // With a selection, seat.parentElement is the .jsed-selection wrapper, so the
+                // empty-line oracle below does not apply. Observe whether the delete changed content.
+                const beforeHtml = snapshot().html;
+                editor.handleDelete();
+                if (snapshot().html !== beforeHtml) edit = { kind: 'cursor' };
+                break;
+              }
               if (
                 seat?.parentElement &&
                 isAnchor(seat) &&

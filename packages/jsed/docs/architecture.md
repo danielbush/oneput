@@ -59,7 +59,8 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
     nodes during replay so history can refer to the same nodes. `DeleteSelection`
     (`removeWrappers` in `lib/ops/selection.ts`) unwraps and empties first, then
     normalizes once on the final shape and replays that `NormalizationReplay` on
-    undo/redo. Undo/redo never calls `normalize` or `anchorize`.
+    undo/redo. Undo/redo never calls `normalize` or `anchorize`. This journal
+    convention is **NORMALIZE_JOURNAL** (see `vocabulary.md`).
     `WrapLineSibling` and `WrapSelection` create wrapper elements without
     normalizing anchors; Both refuse an ANCHOR (ephemeral, not authored content). `WrapSelection` also creates a retention marker on undo.
   - may expand or be generalised in future to support operation transform

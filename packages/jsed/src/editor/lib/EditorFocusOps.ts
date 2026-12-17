@@ -47,7 +47,7 @@ export class EditorFocusOps {
   private _run = <K extends UndoRecord>(run: () => K | undefined) => {
     this.state.cancelSelection();
     const result = run();
-    this.state.undo.record(result);
+    this.state.history.record(result);
     return result;
   };
 

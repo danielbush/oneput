@@ -134,7 +134,7 @@ export class EditorState {
     public nav: Nav,
     public focusIndicator: FocusIndicator,
     public tokenizer: Tokenizer,
-    public undo: UndoRecorder,
+    public history: UndoRecorder,
     /** A read-only EDITOR navigates FOCUS but never enters editing or mutates the document. */
     public readOnly: boolean = false,
     /**
@@ -292,7 +292,7 @@ export class EditorState {
         this.cursor = Cursor.create(targetLineSibling, {
           document: this.document,
           tokenizer: this.tokenizer,
-          undo: this.undo,
+          undo: this.history,
           onCursorChange: this.controller.onCursorChange,
           onCursorError: this.controller.onCursorError,
           eventsEmitter: this.eventsEmitter,
@@ -364,14 +364,24 @@ export class EditorState {
     }
   }
 
+  /** Replay the latest undo record. */
+  undo(): void {
+    this.applyHistory('undo');
+  }
+
+  /** Replay the latest redo record. */
+  redo(): void {
+    this.applyHistory('redo');
+  }
+
   /**
    * Pop and replay one undo or redo record, then repair the CURSOR and announce it.
    */
-  applyHistory(direction: 'undo' | 'redo') {
-    const canApply = direction === 'undo' ? this.undo.canUndo() : this.undo.canRedo();
+  private applyHistory(direction: 'undo' | 'redo') {
+    const canApply = direction === 'undo' ? this.history.canUndo() : this.history.canRedo();
     if (!canApply) return;
     this.cancelSelection();
-    const rec = direction === 'undo' ? this.undo.popUndo() : this.undo.popRedo();
+    const rec = direction === 'undo' ? this.history.popUndo() : this.history.popRedo();
     if (!rec) return;
     if (direction === 'undo') rec.undo(this);
     else rec.redo(this);

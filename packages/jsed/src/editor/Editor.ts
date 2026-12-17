@@ -122,8 +122,8 @@ export class Editor {
   transaction = (options: TransactionOptions, run: () => boolean): boolean =>
     transaction(this.state, options, run);
 
-  canUndo = () => this.state.undo.canUndo();
-  canRedo = () => this.state.undo.canRedo();
+  canUndo = () => this.state.history.canUndo();
+  canRedo = () => this.state.history.canRedo();
   undo = () => this.state.ops.undo();
   redo = () => this.state.ops.redo();
   scrollActiveTargetIntoView = () => this.state.ops.scrollActiveTargetIntoView();

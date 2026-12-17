@@ -18,11 +18,11 @@ export function transaction(
   options: TransactionOptions,
   run: () => boolean
 ): boolean {
-  state.undo.beginGroup();
+  state.history.beginGroup();
   try {
     const succeeded = run();
     if (succeeded) {
-      state.undo.commitGroup(options);
+      state.history.commitGroup(options);
       return true;
     }
     rollbackTransaction(state);
@@ -37,7 +37,7 @@ export function transaction(
  * Roll an active transaction back in reverse operation order.
  */
 function rollbackTransaction(state: EditorState): void {
-  const records = state.undo.cancelGroup();
+  const records = state.history.cancelGroup();
   for (let index = records.length - 1; index >= 0; index -= 1) {
     records[index]?.undo(state);
   }

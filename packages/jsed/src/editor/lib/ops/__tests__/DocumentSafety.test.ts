@@ -234,14 +234,14 @@ describe('document boundaries', () => {
     // act
     expect(state.focusOps.pasteAfter()).toBe(true);
     const pasted = after.nextElementSibling as HTMLElement;
-    state.undo.popUndo()!.undo(state);
+    state.history.popUndo()!.undo(state);
 
     // assert
     expect(state.serialize().replace(/ class=""/g, '')).toBe(ordinary + '<p id="after">After</p>');
     expect(state.nav.getFocus()).toBe(after);
 
     // act
-    state.undo.popRedo()!.redo(state);
+    state.history.popRedo()!.redo(state);
     const children = document.createElement('template');
     children.innerHTML = ordinary;
     const record = PatchElement.run(state, after, { children: children.content });
@@ -304,7 +304,7 @@ describe('document boundaries', () => {
     expect(state.nav.getFocus()).toBe(copy);
 
     // act
-    state.undo.popUndo()!.undo(state);
+    state.history.popUndo()!.undo(state);
 
     // assert
     expect(doc.root.firstElementChild).toBe(one);
@@ -312,7 +312,7 @@ describe('document boundaries', () => {
     expect(state.nav.getFocus()).toBe(one);
 
     // act
-    state.undo.popRedo()!.redo(state);
+    state.history.popRedo()!.redo(state);
 
     // assert
     expect(one.nextElementSibling).toBe(copy);
@@ -342,7 +342,7 @@ describe('document boundaries', () => {
     );
 
     // act
-    state.undo.popUndo()!.undo(state);
+    state.history.popUndo()!.undo(state);
 
     // assert
     expect(state.serialize().replace(/ class=""/g, '')).toBe(
@@ -351,7 +351,7 @@ describe('document boundaries', () => {
     expect(doc.root.firstElementChild).toBe(one);
 
     // act
-    state.undo.popRedo()!.redo(state);
+    state.history.popRedo()!.redo(state);
 
     // assert
     expect(doc.root.lastElementChild).toBe(one);

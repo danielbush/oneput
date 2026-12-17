@@ -204,7 +204,7 @@ export class EditorEventHandler {
     }
   };
 
-  undo = () => this.state.applyHistory('undo');
+  undo = () => this.state.undo();
 
-  redo = () => this.state.applyHistory('redo');
+  redo = () => this.state.redo();
 }

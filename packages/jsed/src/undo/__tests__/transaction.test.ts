@@ -23,7 +23,7 @@ describe('transaction', () => {
 
     // assert
     expect(succeeded).toBe(true);
-    expect(state.undo.getRecords()).toHaveLength(1);
+    expect(state.history.getRecords()).toHaveLength(1);
     expect(identifyChildren(doc.root)).toEqual([
       '[element:p#p1]',
       '[element:p]',
@@ -32,7 +32,7 @@ describe('transaction', () => {
     ]);
 
     // act
-    const undoRecord = state.undo.popUndo();
+    const undoRecord = state.history.popUndo();
     undoRecord?.undo(state);
 
     // assert
@@ -43,11 +43,11 @@ describe('transaction', () => {
       '[deleted-element]',
       '[element:p#p2]'
     ]);
-    expect(state.undo.canUndo()).toBe(false);
-    expect(state.undo.canRedo()).toBe(true);
+    expect(state.history.canUndo()).toBe(false);
+    expect(state.history.canRedo()).toBe(true);
 
     // act
-    const redoRecord = state.undo.popRedo();
+    const redoRecord = state.history.popRedo();
     redoRecord?.redo(state);
 
     // assert
@@ -84,7 +84,7 @@ describe('transaction', () => {
       '[deleted-element]',
       '[element:p#p2]'
     ]);
-    expect(state.undo.canUndo()).toBe(false);
+    expect(state.history.canUndo()).toBe(false);
 
     state.destroy();
   });
@@ -110,7 +110,7 @@ describe('transaction', () => {
       '[deleted-element]',
       '[element:p#p2]'
     ]);
-    expect(state.undo.canUndo()).toBe(false);
+    expect(state.history.canUndo()).toBe(false);
 
     state.destroy();
   });
@@ -137,7 +137,7 @@ describe('transaction', () => {
       '[deleted-element]',
       '[element:p#p2]'
     ]);
-    expect(state.undo.canUndo()).toBe(false);
+    expect(state.history.canUndo()).toBe(false);
 
     state.destroy();
   });
@@ -159,7 +159,7 @@ describe('transaction', () => {
     // assert
     expect(succeeded).toBe(true);
     expect(identifyChildren(doc.root)).toEqual(['[element:p#p1]', '[element:p]', '[element:p#p2]']);
-    expect(state.undo.canUndo()).toBe(false);
+    expect(state.history.canUndo()).toBe(false);
 
     state.destroy();
   });
@@ -184,9 +184,9 @@ describe('transaction', () => {
 
     // assert
     expect(succeeded).toBe(true);
-    expect(state.undo.getRecords()).toHaveLength(1);
+    expect(state.history.getRecords()).toHaveLength(1);
 
-    const undoRecord = state.undo.popUndo();
+    const undoRecord = state.history.popUndo();
     undoRecord?.undo(state);
     expect(identifyChildren(doc.root)).toEqual([
       '[element:p#p1]',
@@ -228,7 +228,7 @@ describe('transaction', () => {
       '[element:p]',
       '[element:p#p2]'
     ]);
-    expect(state.undo.canUndo()).toBe(false);
+    expect(state.history.canUndo()).toBe(false);
 
     state.destroy();
   });
@@ -265,9 +265,9 @@ describe('transaction', () => {
       '[deleted-element]',
       '[element:p#p2]'
     ]);
-    expect(state.undo.getRecords()).toHaveLength(1);
+    expect(state.history.getRecords()).toHaveLength(1);
 
-    const undoRecord = state.undo.popUndo();
+    const undoRecord = state.history.popUndo();
     undoRecord?.undo(state);
     expect(identifyChildren(doc.root)).toEqual([
       '[element:p#p1]',
@@ -311,7 +311,7 @@ describe('transaction', () => {
     expect(succeeded).toBe(false);
     expect(target.hasAttribute('aria-label')).toBe(false);
     expect(target.classList.contains('complete')).toBe(false);
-    expect(state.undo.canUndo()).toBe(false);
+    expect(state.history.canUndo()).toBe(false);
     expect(elementChanges).toEqual([{ type: 'focusable-patched', element: target }]);
     expect(documentChanges).toBe(1);
 

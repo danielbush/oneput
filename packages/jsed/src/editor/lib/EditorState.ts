@@ -124,7 +124,7 @@ export class EditorState {
   public isInputDetached: boolean = false;
   public isDestroyed: boolean = false;
   /** Bumped to cancel pending async writes to the shared input. */
-  public inputSyncGen: number = 0;
+  private inputSyncGen: number = 0;
   private savedRange: [number | null, number | null] | null = null;
   public cursor?: Cursor;
 
@@ -208,10 +208,8 @@ export class EditorState {
       this.ops.syncInput(seat);
       return;
     }
-    const gen = ++this.inputSyncGen;
     this.userInput.focus();
-    void this.userInput.setInputValue(token.getValue(seat)).then(() => {
-      if (!this.isInputActive(gen)) return;
+    this.syncInputValue(token.getValue(seat), () => {
       if (range && range[0] !== null && range[1] !== null) {
         void this.userInput.selectRange(range[0], range[1]);
       } else {
@@ -220,8 +218,16 @@ export class EditorState {
     });
   }
 
-  /** True while an async write begun at generation `gen` may still touch the shared input. */
-  isInputActive(gen: number): boolean {
+  /** Write `value` to the shared input, then run `after` unless the write was superseded or the editor went inactive. */
+  syncInputValue(value: string, after: () => void): void {
+    const gen = ++this.inputSyncGen;
+    void this.userInput.setInputValue(value).then(() => {
+      if (!this.isInputActive(gen)) return;
+      after();
+    });
+  }
+
+  private isInputActive(gen: number): boolean {
     return (
       !this.isDestroyed && !this.isInputDetached && !this.isSuspended && gen === this.inputSyncGen
     );

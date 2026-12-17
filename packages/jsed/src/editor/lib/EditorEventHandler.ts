@@ -267,11 +267,9 @@ export class EditorEventHandler {
   syncInput = (cursorElement: HTMLElement, inputCursorPosition?: InputCursorPosition) => {
     this.state.userInput.resetPlaceholder();
     this.state.userInput.enable(true);
-    const gen = ++this.state.inputSyncGen;
     if (isToken(cursorElement)) {
       this.state.userInput.focus();
-      this.state.userInput.setInputValue(token.getValue(cursorElement)).then(() => {
-        if (!this.state.isInputActive(gen)) return;
+      this.state.syncInputValue(token.getValue(cursorElement), () => {
         switch (inputCursorPosition) {
           case 'noChange':
             break;
@@ -287,7 +285,7 @@ export class EditorEventHandler {
       });
     } else {
       this.state.userInput.enable(false);
-      this.state.userInput.setInputValue('');
+      this.state.syncInputValue('', () => {});
       if (isOpaque(cursorElement) || isLine(cursorElement)) {
         // TODO: Handle 'Enter' which may be a different key binding.
         this.state.userInput.setPlaceholder('Hit Enter to edit this element');

@@ -5,7 +5,7 @@
  * DELETE_MARKERs — one retaining the origin, one the destination — and undo/redo
  * swap which of the two the element currently occupies.
  */
-import { getNextElementSibling } from '../../core/sibling.js';
+import { isIgnorable, isSpaceNode } from '../../core/taxonomy.js';
 import {
   createElementDeleteMarker,
   restoreRetainedElement,
@@ -49,17 +49,7 @@ export function moveElement(element: HTMLElement, placement: MovePlacement): Mov
     return null;
   }
 
-  if (placement.type === 'before' && getNextElementSibling(element) === placement.ref) {
-    return null;
-  }
-  if (placement.type === 'after' && getNextElementSibling(placement.ref) === element) {
-    return null;
-  }
-  if (
-    placement.type === 'append' &&
-    element.parentElement === placement.parent &&
-    !getNextElementSibling(element)
-  ) {
+  if (isMoveInPlace(element, placement)) {
     return null;
   }
 
@@ -76,6 +66,27 @@ export function moveElement(element: HTMLElement, placement: MovePlacement): Mov
     toMarker,
     placement
   };
+}
+
+/**
+ * True when `element` already sits where `placement` would put it.
+ */
+export function isMoveInPlace(element: HTMLElement, placement: MovePlacement): boolean {
+  if (placement.type === 'before') return getNextAuthoredNode(element) === placement.ref;
+  if (placement.type === 'after') return getNextAuthoredNode(placement.ref) === element;
+  return element.parentElement === placement.parent && !getNextAuthoredNode(element);
+}
+
+/**
+ * Next sibling that is authored content: authored text between elements counts,
+ * while IGNORABLE nodes (delete markers) and whitespace-only text do not.
+ */
+function getNextAuthoredNode(node: Node): Node | null {
+  let next = node.nextSibling;
+  while (next && (isIgnorable(next) || isSpaceNode(next))) {
+    next = next.nextSibling;
+  }
+  return next;
 }
 
 /**

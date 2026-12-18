@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { byId, em, frag, identifyChildren, makeRoot, p, strong } from '../../../test/util.js';
+import {
+  byId,
+  em,
+  frag,
+  identifyChildren,
+  inlineStyleHack,
+  makeRoot,
+  p,
+  strong
+} from '../../../test/util.js';
 import { Editor } from '../../Editor.js';
 import type { JsedDocument } from '../../../JsedDocument.js';
 import { Controller } from '@oneput/oneput';
@@ -237,6 +246,58 @@ describe('convert (orchestration)', () => {
 
     // assert
     expect(editor.nav.getFocus()?.tagName).toBe('H2');
+
+    editor.destroy();
+  });
+});
+
+describe('unwrap (orchestration)', () => {
+  it('records on the UndoRecorder so undo/redo work through the facade', () => {
+    // arrange
+    const doc = makeRoot(
+      frag(p({ id: 'p1' }, 'a ', em({ id: 'e', ...inlineStyleHack }, 'b'), ' c'))
+    );
+    const editor = createNullEditor(doc);
+    editor.start();
+    const wrapper = byId(doc, 'e');
+    editor.nav.REQUEST_FOCUS(wrapper);
+
+    // act
+    const unwrapped = editor.focusOps.unwrap();
+
+    // assert
+    expect(unwrapped).toBe(true);
+    expect(wrapper.isConnected).toBe(false);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(wrapper.isConnected).toBe(true);
+    expect(editor.nav.getFocus()).toBe(wrapper);
+
+    // act
+    editor.redo();
+
+    // assert
+    expect(wrapper.isConnected).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('records nothing on a no-op', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'a')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.REQUEST_FOCUS(byId(doc, 'p1'));
+
+    // act
+    const unwrapped = editor.focusOps.unwrap();
+
+    // assert
+    expect(unwrapped).toBe(false);
+    expect(editor.canUndo()).toBe(false);
 
     editor.destroy();
   });

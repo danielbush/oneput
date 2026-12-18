@@ -104,7 +104,7 @@ Coverage as of the current slice:
 | `appendNew`         | ✅         | ✅ `AppendNew.test`                      | ✅                          | ✅                                    |
 | `delete`            | ✅         | ✅ `Delete.test`                         | ✅                          | ✅                                    |
 | `convert`           | ❌ not yet | ❌ none                                  | —                           | —                                     |
-| `unwrap`            | ❌ not yet | ❌ none                                  | —                           | —                                     |
+| `unwrap`            | ✅         | ✅ `UnwrapElement.test`                  | ✅                          | ✅                                    |
 | `pasteBefore`       | ❌ not yet | ❌ none                                  | —                           | —                                     |
 | `pasteAfter`        | ❌ not yet | ❌ none                                  | —                           | —                                     |
 | `pasteAppend`       | ❌ not yet | ❌ none                                  | —                           | —                                     |

@@ -208,6 +208,40 @@ describe('patchElement (orchestration)', () => {
   });
 });
 
+describe('convert (orchestration)', () => {
+  it('records on the UndoRecorder so undo/redo work through the facade', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const original = byId(doc, 'p2');
+    editor.nav.REQUEST_FOCUS(original);
+
+    // act
+    const converted = editor.focusOps.convert('h2');
+
+    // assert
+    expect(converted).toBe(true);
+    expect(original.isConnected).toBe(false);
+    expect(editor.nav.getFocus()?.tagName).toBe('H2');
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(original.isConnected).toBe(true);
+    expect(editor.nav.getFocus()).toBe(original);
+
+    // act
+    editor.redo();
+
+    // assert
+    expect(editor.nav.getFocus()?.tagName).toBe('H2');
+
+    editor.destroy();
+  });
+});
+
 describe('cut/paste in place (orchestration)', () => {
   const setup = () => {
     const doc = makeRoot(frag(p({ id: 'p1' }, 'a'), p({ id: 'p2' }, 'b'), p({ id: 'p3' }, 'c')));

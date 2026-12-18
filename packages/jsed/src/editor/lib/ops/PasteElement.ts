@@ -1,5 +1,6 @@
 import type { EditorState } from '../EditorState.js';
 import type { UndoRecord } from '../../../undo/index.js';
+import { isMoveInPlace } from '../../../lib/ops/focusable/move.js';
 import * as paste from '../../../lib/ops/focusable/paste.js';
 import {
   createElementDeleteMarker,
@@ -20,6 +21,15 @@ export class PasteElement implements UndoRecord {
     if (state.isEditing()) return;
     if (!copy && (source === target || source.contains(target))) return;
     if (position !== 'within' && target === state.document.root) return;
+    if (
+      !copy &&
+      isMoveInPlace(
+        source,
+        position === 'within' ? { type: 'append', parent: target } : { type: position, ref: target }
+      )
+    ) {
+      return;
+    }
     const element = copy ? (source.cloneNode(true) as HTMLElement) : source;
     if (!sanitiseDocumentNodes(element)) return;
     const origin =

@@ -3,7 +3,7 @@ import * as insert from '../../lib/ops/focusable/insert.js';
 import * as paste from '../../lib/ops/focusable/paste.js';
 import { PasteElement } from './ops/PasteElement.js';
 import { canDelete } from '../../lib/core/dom-rules.js';
-import { convert, getConversionCandidates, unwrap } from '../../lib/ops/focusable/convert.js';
+import { getConversionCandidates, unwrap } from '../../lib/ops/focusable/convert.js';
 import { isInlineFlow } from '../../lib/core/taxonomy.js';
 import { EditorFocusSpaceOps } from './EditorFocusSpaceOps.js';
 import { InsertAfter } from './ops/InsertAfter.js';
@@ -14,6 +14,7 @@ import { InsertBefore } from './ops/InsertBefore.js';
 import { MoveElement } from './ops/MoveElement.js';
 import { RemoveElement } from './ops/RemoveElement.js';
 import { Delete } from './ops/Delete.js';
+import { ConvertElement } from './ops/ConvertElement.js';
 import type { UndoRecord } from '../../undo/index.js';
 import { EditorFocusAnchorOps } from './EditorFocusAnchorOps.js';
 import type { ElementInsertOption, ElementSpec } from '../../lib/core/dom-rules.js';
@@ -239,14 +240,7 @@ export class EditorFocusOps {
   }
 
   convert(tagName: string): boolean {
-    this.state.cancelSelection();
-    const focus = this.state.nav.getFocus();
-    if (focus && focus !== this.state.document.root) {
-      const newEl = convert(focus, tagName);
-      this.state.nav.FOCUS(newEl);
-      return true;
-    }
-    return false;
+    return !!this._run(() => ConvertElement.run(this.state, tagName));
   }
 
   // #endregion

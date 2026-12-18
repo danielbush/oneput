@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byId, frag, identifyChildren, makeRoot, p } from '../../../test/util.js';
+import { byId, em, frag, identifyChildren, makeRoot, p, strong } from '../../../test/util.js';
 import { Editor } from '../../Editor.js';
 import type { JsedDocument } from '../../../JsedDocument.js';
 import { Controller } from '@oneput/oneput';
@@ -203,6 +203,152 @@ describe('patchElement (orchestration)', () => {
 
     // assert
     expect(target.getAttribute('aria-label')).toBe('Complete');
+
+    editor.destroy();
+  });
+});
+
+describe('cut/paste in place (orchestration)', () => {
+  const setup = () => {
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'a'), p({ id: 'p2' }, 'b'), p({ id: 'p3' }, 'c')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    return { doc, editor };
+  };
+
+  it('pasteAfter records nothing when cut is already next sibling', () => {
+    // arrange
+    const { doc, editor } = setup();
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    editor.focusOps.cut();
+    editor.state.nav.FOCUS(byId(doc, 'p1'));
+
+    // act
+    const pasted = editor.focusOps.pasteAfter();
+
+    // assert
+    expect(pasted).toBe(false);
+    expect(editor.canUndo()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('pasteBefore records nothing when cut is already previous sibling', () => {
+    // arrange
+    const { doc, editor } = setup();
+    editor.state.nav.FOCUS(byId(doc, 'p1'));
+    editor.focusOps.cut();
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+
+    // act
+    const pasted = editor.focusOps.pasteBefore();
+
+    // assert
+    expect(pasted).toBe(false);
+    expect(editor.canUndo()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('pasteAppend records nothing when cut is already last child', () => {
+    // arrange
+    const { doc, editor } = setup();
+    editor.state.nav.FOCUS(byId(doc, 'p3'));
+    editor.focusOps.cut();
+    editor.state.nav.FOCUS(doc.root);
+
+    // act
+    const pasted = editor.focusOps.pasteAppend();
+
+    // assert
+    expect(pasted).toBe(false);
+    expect(editor.canUndo()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('clears the cut state on a no-op paste', () => {
+    // arrange
+    const { doc, editor } = setup();
+    editor.state.nav.FOCUS(byId(doc, 'p1'));
+    editor.focusOps.cut();
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    editor.focusOps.pasteBefore();
+
+    // act
+    const pastedAgain = editor.focusOps.pasteAfter();
+
+    // assert
+    expect(pastedAgain).toBe(false);
+    expect(byId(doc, 'p1').className).not.toContain('marching');
+
+    editor.destroy();
+  });
+
+  it('undo after insertBefore, no-op pasteAfter undoes the insert', () => {
+    // arrange
+    const { doc, editor } = setup();
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    editor.focusOps.cut();
+    editor.state.nav.FOCUS(byId(doc, 'p1'));
+    editor.focusOps.insertNewBefore({ tagName: 'p' });
+    editor.state.nav.FOCUS(byId(doc, 'p1'));
+
+    // act
+    editor.focusOps.pasteAfter();
+    editor.undo();
+
+    // assert
+    expect(identifyChildren(doc.root)).toEqual([
+      '[deleted-element]',
+      '[element:p#p1]',
+      '[element:p#p2]',
+      '[element:p#p3]'
+    ]);
+
+    editor.destroy();
+  });
+
+  it('pasteAfter moves over authored text between elements', () => {
+    // arrange
+    const doc = makeRoot(
+      frag(p({ id: 'p1' }, em({ id: 'em1' }, 'a'), 'hello', strong({ id: 's1' }, 'b')))
+    );
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.state.nav.FOCUS(byId(doc, 's1'));
+    editor.focusOps.cut();
+    editor.state.nav.FOCUS(byId(doc, 'em1'));
+
+    // act
+    const pasted = editor.focusOps.pasteAfter();
+
+    // assert
+    expect(pasted).toBe(true);
+    expect(editor.canUndo()).toBe(true);
+    expect(identifyChildren(byId(doc, 'p1'))).toEqual([
+      '[element:em#em1]',
+      '[element:strong#s1]',
+      '[implicit-line]',
+      '[deleted-element]'
+    ]);
+
+    editor.destroy();
+  });
+
+  it('copy still pastes in place', () => {
+    // arrange
+    const { doc, editor } = setup();
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    editor.focusOps.copy();
+    editor.state.nav.FOCUS(byId(doc, 'p1'));
+
+    // act
+    const pasted = editor.focusOps.pasteAfter();
+
+    // assert
+    expect(pasted).toBe(true);
+    expect(editor.canUndo()).toBe(true);
 
     editor.destroy();
   });

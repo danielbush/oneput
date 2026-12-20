@@ -4,7 +4,7 @@ import {
   undoUnwrapElement,
   unwrapElement,
   type UnwrapElement as UnwrapOperation
-} from '../../../lib/ops/focusable/convert.js';
+} from '../../../lib/ops/focusable/unwrap.js';
 import { isInlineFlow, isNavigableFocusable } from '../../../lib/core/taxonomy.js';
 import { findClosestFocusableAncestor } from '../../../lib/ops/focusable/find.js';
 import { normalize } from '../../../lib/ops/normalize.js';

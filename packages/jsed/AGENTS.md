@@ -44,10 +44,12 @@ Everything else is either intermediate or lower level operations.
 
 The lowest levels
 
-- src/lib/core — taxonomy, DOM rules, node walking, siblings
+- [src/lib/core](./src/lib/core/README.md) — taxonomy, DOM rules, node walking, siblings
 - src/lib/ops — one module per kind of operation on a document
-  - src/lib/ops/focusable — element-level ops (create, insert, move, remove, split, paste, convert) plus FOCUSABLE lookup in `find.ts`
+  - src/lib/ops/focusable — element-level ops (create, insert, move, remove, split, paste, convert, unwrap) plus FOCUSABLE lookup in `find.ts`
   - src/lib/ops/token.ts, space.ts, anchor.ts — the TOKEN/text layer
+
+Before writing an ad-hoc helper inside a higher-level op (for example, a raw DOM walk loop using `nextSibling`/`previousSibling`/`childNodes`), check `src/lib/core/README.md` and `src/lib/ops/`. Reuse an existing primitive, or promote a genuinely reusable one into `lib/core` or `lib/ops` instead of duplicating it locally.
 
 The top-level modules are the tip of the iceberg — they have simple interfaces and tell you _what_ the system does. A human or agent should be able to understand the whole system by reading the architecture narrative and browsing the top-level source files, without descending unless they need to change how something works internally.
 

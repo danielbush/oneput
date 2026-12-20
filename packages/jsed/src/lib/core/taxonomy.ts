@@ -15,6 +15,10 @@ export const JSED_FOCUS_SIBLING = 'jsed-focus-sibling';
  * The focus CSS class for FOCUSABLE's (not TOKEN's).
  */
 export const JSED_FOCUS_CLASS = 'jsed-focus';
+/**
+ * CSS class for an element marked for cut/copy (marching ants border).
+ */
+export const JSED_MARCHING_ANTS_CLASS = 'jsed-marching-ants';
 
 /**
  * Elements with this class will not respond to FOCUS .

@@ -448,3 +448,29 @@ describe('cut/paste in place (orchestration)', () => {
     editor.destroy();
   });
 });
+
+describe('cut/paste detached source (orchestration)', () => {
+  it('pasteBefore returns false and leaves DOM and history unchanged after convert detaches cut element', () => {
+    // arrange
+    const doc = makeRoot('<blockquote id="bq"><p id="p1"></p></blockquote>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    const cutTarget = byId(doc, 'p1');
+    editor.state.nav.FOCUS(cutTarget);
+    editor.focusOps.cut();
+    editor.focusOps.convert('h2');
+    const htmlBeforePaste = doc.root.innerHTML;
+    const recordsBeforePaste = editor.state.history.getRecords().length;
+
+    // act
+    const pasted = editor.focusOps.pasteBefore();
+
+    // assert
+    expect(pasted).toBe(false);
+    expect(doc.root.innerHTML).toBe(htmlBeforePaste);
+    expect(cutTarget.isConnected).toBe(false);
+    expect(editor.state.history.getRecords()).toHaveLength(recordsBeforePaste);
+
+    editor.destroy();
+  });
+});

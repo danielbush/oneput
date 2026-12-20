@@ -4,7 +4,8 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { Editor } from '../../editor/Editor.js';
 import { EditorState } from '../../editor/lib/EditorState.js';
 import { getNextLineSibling, getPreviousLineSibling } from '../../lib/core/line.js';
-import { isAnchor, isToken } from '../../lib/core/taxonomy.js';
+import { getNextElementSibling } from '../../lib/core/sibling.js';
+import { isAnchor, isToken, JSED_IMPLICIT_CLASS } from '../../lib/core/taxonomy.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 import { isEmpty } from '../../lib/ops/focusable/empty.js';
 import { getValue } from '../../lib/ops/token.js';
@@ -37,7 +38,7 @@ const textArb = fc.constantFrom('one', 'two', 'one two', 'three four five');
 const inlineArb = fc.oneof(
   textArb,
   fc
-    .tuple(fc.constantFrom('em', 'strong'), textArb)
+    .tuple(fc.constantFrom('em', 'strong', 'code'), textArb)
     .map(([tag, text]) => `<${tag}>${text}</${tag}>`)
 );
 const lineArb = fc.array(inlineArb, { maxLength: 2 }).map((parts) => parts.join(' '));
@@ -47,8 +48,14 @@ const blockArb = fc
 const listArb = fc
   .array(lineArb, { minLength: 1, maxLength: 2 })
   .map((items) => `<ul>${items.map((line) => `<li>${line}</li>`).join('')}</ul>`);
+const nestedListArb = fc
+  .tuple(lineArb, lineArb, lineArb)
+  .map(([a, b, c]) => `<ul><li>${a}<ul><li>${b}</li></ul></li><li>${c}</li></ul>`);
+const blockquoteArb = fc
+  .array(blockArb, { minLength: 1, maxLength: 2 })
+  .map((blocks) => `<blockquote>${blocks.join('')}</blockquote>`);
 const htmlDocArb = fc
-  .array(fc.oneof(blockArb, listArb), { minLength: 1, maxLength: 3 })
+  .array(fc.oneof(blockArb, listArb, nestedListArb, blockquoteArb), { minLength: 1, maxLength: 3 })
   .map((blocks) => blocks.join(''));
 
 const actionsArb = fc.array(
@@ -73,6 +80,14 @@ const actionsArb = fc.array(
     'wrapStrong',
     'handleEnter',
     'handleDelete',
+    'unwrap',
+    'convert',
+    'cut',
+    'pasteBefore',
+    'pasteAfter',
+    'pasteAppend',
+    'moveElementAfterNext',
+    'appendInside',
     'undo',
     'redo'
   ),
@@ -83,11 +98,18 @@ interface Snapshot {
   html: string;
   focus: HTMLElement;
   elements: HTMLElement[];
+  implicitLines: number;
 }
 
+// Focus contract per kind (undo and redo):
+// - insert: explicit FOCUS on both.
+// - paste: cut-paste undo moves the element back (repairFocus keeps connected focus); redo focuses it.
+// - delete: undo always restores the prior focus; redo only repairs it when the removed node held focus.
+// - keep: focus is left where it is (undo/redo only repair if detached, and focus is connected here).
+// - cursor / typing: depend on edit mode.
 // `consumesSelection`: undo re-seats the cursor on the selection front, not its head.
 type Edit =
-  | { kind: 'insert' | 'delete' | 'cursor'; consumesSelection?: boolean }
+  | { kind: 'insert' | 'paste' | 'delete' | 'keep' | 'cursor'; consumesSelection?: boolean }
   | { kind: 'typing'; token: HTMLElement };
 
 type HistoryEntry = Edit & { before: Snapshot; after: Snapshot };
@@ -127,12 +149,18 @@ test('undo and redo restore document content and focus through mixed edits', tes
           return {
             html: content.innerHTML,
             focus,
-            elements: [...doc.root.querySelectorAll<HTMLElement>('p, h2, ul, li, em, strong')]
+            elements: [
+              ...doc.root.querySelectorAll<HTMLElement>(
+                'p, h2, ul, li, em, strong, code, blockquote'
+              )
+            ],
+            implicitLines: doc.root.querySelectorAll(`.${JSED_IMPLICIT_CLASS}`).length
           };
         };
 
         const expectContent = (actual: Snapshot, expected: Snapshot, operation: string) => {
           expect(actual.html, operation).toBe(expected.html);
+          expect(actual.implicitLines, operation).toBe(expected.implicitLines);
           expect(actual.elements, operation).toHaveLength(expected.elements.length);
           for (const [index, element] of expected.elements.entries()) {
             expect(actual.elements[index], operation).toBe(element);
@@ -161,19 +189,20 @@ test('undo and redo restore document content and focus through mixed edits', tes
             position += direction === 'undo' ? -1 : 1;
             const expected = direction === 'undo' ? entry.before : entry.after;
             expectContent(actual, expected, direction);
-            const detachedByCursorUndo =
-              entry.kind === 'cursor' &&
-              direction === 'undo' &&
-              !editing &&
-              !doc.root.contains(before.focus);
+            const detachedByCursorReplay =
+              entry.kind === 'cursor' && !editing && !doc.root.contains(before.focus);
             const restoresFocus =
               entry.kind === 'cursor' || entry.kind === 'typing'
                 ? editing
-                : entry.kind === 'insert' || direction === 'undo' || repairsFocus;
+                : entry.kind === 'keep'
+                  ? false
+                  : entry.kind === 'paste'
+                    ? direction === 'redo'
+                    : entry.kind === 'insert' || direction === 'undo' || repairsFocus;
             if (entry.kind !== 'typing' && entry.consumesSelection && direction === 'undo') {
               // snapshot() already proved focus is live and connected; head identity is not required.
               expect(doc.root.contains(actual.focus), direction).toBe(true);
-            } else if (detachedByCursorUndo) {
+            } else if (detachedByCursorReplay) {
               expect(actual.focus, direction).not.toBe(before.focus);
             } else if (
               (entry.kind === 'insert' || entry.kind === 'delete') &&
@@ -283,13 +312,61 @@ test('undo and redo restore document content and focus through mixed edits', tes
               }
               editor.handleDelete();
               break;
+            case 'unwrap':
+              // Explicit FOCUS on undo (wrapper) and redo (unwrapped child).
+              if (!cursor && editor.focusOps.unwrap()) edit = { kind: 'insert' };
+              break;
+            case 'convert':
+              if (!cursor) {
+                const focusTag = editor.nav.getFocus()?.localName;
+                const tagName = editor.focusOps
+                  .getConversionCandidates()
+                  .find((candidate) => candidate !== focusTag);
+                // Explicit FOCUS on undo (original) and redo (converted).
+                if (tagName && editor.focusOps.convert(tagName)) edit = { kind: 'insert' };
+              }
+              break;
+            case 'cut':
+              if (!cursor) editor.focusOps.cut();
+              break;
+            case 'pasteBefore':
+            case 'pasteAfter':
+            case 'pasteAppend':
+              // Cut-paste undo moves the element back (repairFocus keeps connected focus); redo focuses it.
+              if (!cursor && editor.focusOps[action]()) edit = { kind: 'paste' };
+              break;
+            case 'moveElementAfterNext':
+              {
+                const focus = editor.nav.getFocus();
+                const next = focus ? getNextElementSibling(focus) : null;
+                if (
+                  !cursor &&
+                  focus &&
+                  next &&
+                  editor.focusOps.moveElement(focus, { type: 'after', ref: next })
+                ) {
+                  // Undo repairs focus only if it was detached; otherwise focus stays put.
+                  edit = { kind: 'keep' };
+                }
+              }
+              break;
+            case 'appendInside':
+              if (!cursor && editor.focusOps.appendNew({ tagName: 'p' })) edit = { kind: 'insert' };
+              break;
             default:
               action satisfies 'undo' | 'redo';
           }
 
           const after = snapshot();
           if (edit) {
-            expect(after.html, action).not.toBe(current.html);
+            // A move can swap identical elements, and splitting an IMPLICIT_LINE adds a peer span
+            // that removeArtifacts strips when empty, so count both as live changes.
+            const changed =
+              after.html !== current.html ||
+              after.elements.length !== current.elements.length ||
+              after.elements.some((element, index) => element !== current.elements[index]) ||
+              after.implicitLines !== current.implicitLines;
+            expect(changed, action).toBe(true);
             totalEdits++;
             const previous = history[position - 1];
             history.splice(position);

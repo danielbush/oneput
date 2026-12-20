@@ -4,7 +4,7 @@ import * as paste from '../../lib/ops/focusable/paste.js';
 import { PasteElement } from './ops/PasteElement.js';
 import { canDelete } from '../../lib/core/dom-rules.js';
 import { getConversionCandidates } from '../../lib/ops/focusable/convert.js';
-import { isInlineFlow } from '../../lib/core/taxonomy.js';
+import { isInlineFlow, JSED_MARCHING_ANTS_CLASS } from '../../lib/core/taxonomy.js';
 import { EditorFocusSpaceOps } from './EditorFocusSpaceOps.js';
 import { InsertAfter } from './ops/InsertAfter.js';
 import { InsertElementAfter } from './ops/InsertElementAfter.js';
@@ -22,7 +22,6 @@ import type { ElementInsertOption, ElementSpec } from '../../lib/core/dom-rules.
 import type { MovePlacement } from '../../lib/ops/focusable/move.js';
 import { PatchElement } from './ops/PatchElement.js';
 import type { ElementPatch } from '../../lib/ops/focusable/elementPatch.js';
-export const JSED_MARCHING_ANTS_CLASS = 'jsed-marching-ants';
 
 /**
  * High-level FOCUS operations for Editor.

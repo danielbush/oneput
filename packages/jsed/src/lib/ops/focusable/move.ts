@@ -5,6 +5,7 @@
  * DELETE_MARKERs — one retaining the origin, one the destination — and undo/redo
  * swap which of the two the element currently occupies.
  */
+import { getNextSibling } from '../../core/sibling.js';
 import { isIgnorable, isSpaceNode } from '../../core/taxonomy.js';
 import {
   createElementDeleteMarker,
@@ -82,11 +83,7 @@ export function isMoveInPlace(element: HTMLElement, placement: MovePlacement): b
  * while IGNORABLE nodes (delete markers) and whitespace-only text do not.
  */
 function getNextAuthoredNode(node: Node): Node | null {
-  let next = node.nextSibling;
-  while (next && (isIgnorable(next) || isSpaceNode(next))) {
-    next = next.nextSibling;
-  }
-  return next;
+  return getNextSibling(node, (n) => !isIgnorable(n) && !isSpaceNode(n));
 }
 
 /**

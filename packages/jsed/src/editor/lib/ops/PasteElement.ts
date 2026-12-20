@@ -19,6 +19,7 @@ export class PasteElement implements UndoRecord {
     copy: boolean
   ): PasteElement | undefined {
     if (state.isEditing()) return;
+    if (!copy && (!state.document.root.contains(source) || source === state.document.root)) return;
     if (!copy && (source === target || source.contains(target))) return;
     if (position !== 'within' && target === state.document.root) return;
     if (

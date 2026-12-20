@@ -80,12 +80,14 @@ export class WrapSelection implements UndoRecord {
       element: converted[0].container
     });
     state.reload();
+    const head = state.getPlace();
 
-    return new WrapSelection(front, converted);
+    return new WrapSelection(front, head, converted);
   }
 
   constructor(
-    public cursorTarget: HTMLElement,
+    public undoTarget: HTMLElement,
+    public redoTarget: HTMLElement,
     public converted: ConvertWrapper[]
   ) {}
 
@@ -93,13 +95,13 @@ export class WrapSelection implements UndoRecord {
     for (const c of this.converted) {
       undoConvertWrapper(c);
     }
-    state.seat(this.cursorTarget);
+    state.seat(this.undoTarget);
   }
 
   redo(state: EditorState) {
     for (const c of this.converted) {
       redoConvertWrapper(c);
     }
-    state.cursor?.place(this.cursorTarget);
+    state.seat(this.redoTarget);
   }
 }

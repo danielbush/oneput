@@ -84,4 +84,24 @@ describe('WrapSelection replay', () => {
     expect(after).toContain('<strong>');
     expectReplay(ctx, '<p>aa bb</p>', after);
   });
+
+  test('multi-line forward selection wrap undo/redo restores head seat and focus', () => {
+    // arrange
+    const ctx = startEditing('<p>aa</p><p>bb</p>');
+    ctx.editor.extendNext();
+    ctx.editor.getCursor()!.wrap('em');
+    const expectedSeat = ctx.editor.getCursor()!.getPlace();
+    const expectedFocus = ctx.editor.nav.getFocus();
+    ctx.editor.undo();
+
+    // act
+    ctx.editor.redo();
+
+    // assert
+    expect(ctx.editor.getCursor()?.getPlace()).toBe(expectedSeat);
+    expect(ctx.editor.nav.getFocus()).toBe(expectedFocus);
+    expect(expectedFocus?.tagName.toLowerCase()).toBe('em');
+    expect(ctx.content()).toBe('<p><em>aa</em></p><p><em>bb</em></p>');
+    expectReplay(ctx, '<p>aa</p><p>bb</p>', '<p><em>aa</em></p><p><em>bb</em></p>');
+  });
 });

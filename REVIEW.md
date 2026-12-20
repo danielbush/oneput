@@ -23,6 +23,7 @@ Checkable rules: how to tell that work was done well. Work must also follow the 
 ## Tests
 
 - Unit tests stay fast: a unit test over 100ms needs a stated reason. Each unit-test project sets `testTimeout: 1000`.
+- New or changed low-level ops below the deep-module line have short, case-based edge-case tests in their own `__tests__/`; higher-level tests stay small and integration-focused (see `CODE.md`).
 
 ## Before you report work as done
 
@@ -43,3 +44,4 @@ Checkable rules: how to tell that work was done well. Work must also follow the 
 ## jsed
 
 - Live DOM nodes contain transient retention markers (`jsed-deleted-*`) and temporary `.jsed-selection` wrappers alongside authored content; filter `.children` / `.childNodes` / raw sibling walks with taxonomy predicates (`isLineSibling`, `isToken`, `isAnchor`, `isFocusable`) instead of assuming every element is authored.
+- Match the directory's one-op-per-file layout (e.g. `packages/jsed/src/lib/ops/focusable/<op>.ts`) rather than piggybacking a new op onto an adjacent file.

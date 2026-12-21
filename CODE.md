@@ -13,6 +13,7 @@ How the code meets [NFR.md](./NFR.md): how it is structured, tested and document
 - Name files after their primary construct: use nouns for major classes, types, and value objects; below the deep module line, a file with one main function can use that verb as its filename (for example, `lib/parseToken.ts`). Avoid generic filenames like `utils.ts` or `types.ts`.
 - Work with the structure a package already has: apply this layout to new code, and to existing code only when refactoring.
 - Use a standard folder layout for declarative AppObjects (screens): `actions.ts` (`createActions`; `setup({ types, actors, guards, actions })`), `machine.ts` (`createMachine`; only `.createMachine({ ... })`), `content.ts` (`content`; `ViewSources`), `appObject.ts` (`createApp`, pairing machine and content), and `__tests__/`. Keep single-route screens inside that route's `apps/` folder; put a screen in `shared/` only when more than one route uses it.
+- Style Oneput UI (`stdMenuItem`, flex rows, badges) with semantic `classes` and CSS stylesheets (targeting `.oneput__std-menu-item-*` slots), not inline `style` objects.
 - Apply the **class-vs-function test**: use classes when a construct has state, injected dependencies, a lifecycle, or polymorphism (a credible second implementation). Keep pure algorithmic, formatting, or conversion logic as functions — do not wrap a single stateless operation in a class.
 
 ## State & Data

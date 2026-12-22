@@ -4,15 +4,27 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { Editor } from '../../editor/Editor.js';
 import { EditorState } from '../../editor/lib/EditorState.js';
 import { getNextLineSibling, getPreviousLineSibling } from '../../lib/core/line.js';
-import { getNextElementSibling } from '../../lib/core/sibling.js';
-import { isAnchor, isToken, JSED_IMPLICIT_CLASS } from '../../lib/core/taxonomy.js';
+import {
+  getNextElementSibling,
+  getNextNodeSibling,
+  getPreviousNodeSibling,
+  getPreviousTokenSibling
+} from '../../lib/core/sibling.js';
+import {
+  isAnchor,
+  isSelectionWrapper,
+  isToken,
+  JSED_IMPLICIT_CLASS
+} from '../../lib/core/taxonomy.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 import { isEmpty } from '../../lib/ops/focusable/empty.js';
+import { getSeparatorAfter, getSeparatorBefore } from '../../lib/ops/space.js';
 import { getValue } from '../../lib/ops/token.js';
 import { makeRoot } from '../../test/util.js';
 
 const { FUZZ_RUNS, FUZZ_SEED } = process.env;
-// The PR tier uses the suite's 1000 ms timeout. Deep fuzzing relies on the CI job timeout.
+// The PR tier can exceed 100 ms because each run builds an editor and replays a whole edit history.
+// It keeps the suite's 1000 ms timeout. Deep fuzzing relies on the CI job timeout.
 const testOptions = FUZZ_RUNS === undefined ? undefined : { timeout: 0 };
 
 function fuzzParameters(): fc.Parameters<unknown> {
@@ -34,7 +46,7 @@ function fuzzParameters(): fc.Parameters<unknown> {
   return { numRuns, seed };
 }
 
-const textArb = fc.constantFrom('one', 'two', 'one two', 'three four five');
+const textArb = fc.constantFrom('one', 'two', 'one two', 'three four five', 'foo.bar', 'a-b');
 const inlineArb = fc.oneof(
   textArb,
   fc
@@ -70,7 +82,16 @@ const actionsArb = fc.array(
     'enterEditing',
     'exitEditing',
     'typeLetter',
+    'typePunctuation',
     'typeWords',
+    'startInsertAfter',
+    'startInsertBefore',
+    'insertAfterLetter',
+    'insertAfterWords',
+    'insertBeforeLetter',
+    'insertBeforeWords',
+    'keepSpaceAfter',
+    'keepSpaceBefore',
     'extendNext',
     'extendPrevious',
     'cancelSelection',
@@ -106,11 +127,32 @@ interface Snapshot {
 // - paste: cut-paste undo moves the element back (repairFocus keeps connected focus); redo focuses it.
 // - delete: undo always restores the prior focus; redo only repairs it when the removed node held focus.
 // - keep: focus is left where it is (undo/redo only repair if detached, and focus is connected here).
+// - keepSpace: undo and redo both place the cursor back on the token that held the kept space.
 // - cursor / typing: depend on edit mode.
 // `consumesSelection`: undo re-seats the cursor on the selection front, not its head.
 type Edit =
-  | { kind: 'insert' | 'paste' | 'delete' | 'keep' | 'cursor'; consumesSelection?: boolean }
-  | { kind: 'typing'; token: HTMLElement };
+  | {
+      kind: 'insert' | 'paste' | 'delete' | 'keep' | 'keepSpace' | 'cursor';
+      consumesSelection?: boolean;
+    }
+  | {
+      kind: 'typing';
+      source: 'replace' | 'insert';
+      rootToken?: HTMLElement;
+      splitTokens: Set<HTMLElement>;
+      wordCount: number;
+    };
+
+/** TOKENs a replacement created after `seat` that continue its word, so typing there continues the run. */
+function getSplitTokens(seat: HTMLElement, lastToken: HTMLElement): Set<HTMLElement> {
+  const splitTokens = new Set<HTMLElement>();
+  let token: HTMLElement | null = lastToken;
+  while (token && token !== seat) {
+    if (!getSeparatorBefore(token)) splitTokens.add(token);
+    token = getPreviousTokenSibling(token);
+  }
+  return splitTokens;
+}
 
 type HistoryEntry = Edit & { before: Snapshot; after: Snapshot };
 
@@ -178,6 +220,10 @@ test('undo and redo restore document content and focus through mixed edits', tes
           const entry = history[direction === 'undo' ? position - 1 : position];
           const editing = editor.isEditing();
           const seat = editor.getCursor()?.getPlace();
+          // Replay unwraps the selection first, so FOCUS on its wrapper moves to the wrapper's parent.
+          const unwrappedFocus = isSelectionWrapper(before.focus)
+            ? before.focus.parentElement
+            : before.focus;
           // Redo of a view-mode delete only repairs focus if it removes the current focus.
           const repairsFocus = entry?.before.focus.contains(before.focus);
           editor[direction]();
@@ -192,14 +238,19 @@ test('undo and redo restore document content and focus through mixed edits', tes
             const detachedByCursorReplay =
               entry.kind === 'cursor' && !editing && !doc.root.contains(before.focus);
             const restoresFocus =
-              entry.kind === 'cursor' || entry.kind === 'typing'
+              entry.kind === 'cursor' || entry.kind === 'typing' || entry.kind === 'keepSpace'
                 ? editing
                 : entry.kind === 'keep'
                   ? false
                   : entry.kind === 'paste'
                     ? direction === 'redo'
                     : entry.kind === 'insert' || direction === 'undo' || repairsFocus;
-            if (entry.kind !== 'typing' && entry.consumesSelection && direction === 'undo') {
+            if (entry.kind === 'keepSpace') {
+              // KeepInsertSpace places the cursor back on the token that owned the space on both undo and redo.
+              expect(actual.focus, direction).toBe(
+                restoresFocus ? entry.before.focus : unwrappedFocus
+              );
+            } else if (entry.kind !== 'typing' && entry.consumesSelection && direction === 'undo') {
               // snapshot() already proved focus is live and connected; head identity is not required.
               expect(doc.root.contains(actual.focus), direction).toBe(true);
             } else if (detachedByCursorReplay) {
@@ -212,12 +263,26 @@ test('undo and redo restore document content and focus through mixed edits', tes
               // Reseating via enterEditing() can focus the container's first editable child.
               expect(expected.focus.contains(actual.focus), direction).toBe(true);
             } else {
-              expect(actual.focus, direction).toBe(restoresFocus ? expected.focus : before.focus);
+              expect(actual.focus, direction).toBe(restoresFocus ? expected.focus : unwrappedFocus);
             }
           }
           expectAvailability();
           return actual;
         };
+
+        const typeInput = (
+          beforeValue: string,
+          value: string,
+          beforeCaret = beforeValue.length,
+          caret = value.length
+        ) =>
+          editor.state.ops.processUserInput({
+            value,
+            beforeValue,
+            range: [caret, caret],
+            beforeRange: [beforeCaret, beforeCaret],
+            cause: 'user'
+          });
 
         const initial = snapshot();
         let current = initial;
@@ -232,6 +297,8 @@ test('undo and redo restore document content and focus through mixed edits', tes
 
           const cursor = editor.getCursor();
           const seat = cursor?.getPlace();
+          const typingSeat = isToken(seat) && !cursor?.getSelection() ? seat : undefined;
+          const insertSeat = typingSeat && !isAnchor(typingSeat) ? typingSeat : undefined;
           let edit: Edit | undefined;
           switch (action) {
             case 'insertBefore':
@@ -244,7 +311,29 @@ test('undo and redo restore document content and focus through mixed edits', tes
               if (editor.focusOps.delete()) edit = { kind: 'delete' };
               break;
             case 'moveNext':
+              if (
+                cursor &&
+                seat &&
+                cursor.isInsertingAfter() &&
+                !getSeparatorAfter(seat) &&
+                !!getNextNodeSibling(seat)
+              ) {
+                edit = { kind: 'keepSpace' };
+              }
+              editor.moveNext();
+              break;
             case 'movePrevious':
+              if (
+                cursor &&
+                seat &&
+                cursor.isInsertingBefore() &&
+                !getSeparatorBefore(seat) &&
+                !!getPreviousNodeSibling(seat)
+              ) {
+                edit = { kind: 'keepSpace' };
+              }
+              editor.movePrevious();
+              break;
             case 'moveUp':
             case 'moveDown':
               editor[action]();
@@ -256,15 +345,72 @@ test('undo and redo restore document content and focus through mixed edits', tes
               if (cursor) editor.exitEditing();
               break;
             case 'typeLetter':
-              if (cursor && seat && isToken(seat) && !cursor.getSelection()) {
-                cursor.replaceWithText(getValue(seat) + 'x');
-                edit = { kind: 'typing', token: seat };
+            case 'typePunctuation':
+            case 'typeWords':
+              if (cursor && typingSeat) {
+                const typed = { typeLetter: 'x', typePunctuation: '.', typeWords: 'x yy' }[action];
+                const value = getValue(typingSeat);
+                typeInput(value, value + typed);
+                edit = {
+                  kind: 'typing',
+                  source: 'replace',
+                  rootToken: typingSeat,
+                  splitTokens: getSplitTokens(typingSeat, cursor.getPlace()),
+                  wordCount: action === 'typeWords' ? 2 : 1
+                };
               }
               break;
-            case 'typeWords':
-              if (cursor && seat && isToken(seat) && !cursor.getSelection()) {
-                cursor.replaceWithText(getValue(seat) + 'x yy');
-                edit = { kind: 'typing', token: seat };
+            case 'startInsertAfter':
+              if (insertSeat) {
+                const value = getValue(insertSeat);
+                typeInput(value, `${value} `);
+              }
+              break;
+            case 'startInsertBefore':
+              if (insertSeat) {
+                const value = getValue(insertSeat);
+                typeInput(value, ` ${value}`, 0, 1);
+              }
+              break;
+            case 'insertAfterLetter':
+            case 'insertAfterWords':
+            case 'insertBeforeLetter':
+            case 'insertBeforeWords':
+              if (cursor && insertSeat) {
+                const value = getValue(insertSeat);
+                const isLetter = action === 'insertAfterLetter' || action === 'insertBeforeLetter';
+                const inserted = isLetter ? 'a' : 'aa bb';
+                if (action === 'insertAfterLetter' || action === 'insertAfterWords') {
+                  typeInput(`${value} `, `${value} ${inserted}`);
+                } else {
+                  typeInput(` ${value}`, `${inserted} ${value}`, 0, inserted.length);
+                }
+                edit = {
+                  kind: 'typing',
+                  source: 'insert',
+                  splitTokens: new Set([cursor.getPlace()]),
+                  wordCount: isLetter ? 1 : 2
+                };
+              }
+              break;
+            case 'keepSpaceAfter':
+              if (insertSeat) {
+                const value = getValue(insertSeat);
+                typeInput(value, `${value} `);
+                if (!getSeparatorAfter(insertSeat) && !!getNextNodeSibling(insertSeat)) {
+                  edit = { kind: 'keepSpace' };
+                }
+                typeInput(`${value} `, `${value}  `);
+              }
+              break;
+            case 'keepSpaceBefore':
+              if (insertSeat) {
+                const value = getValue(insertSeat);
+                typeInput(value, ` ${value}`, 0, 1);
+                if (!getSeparatorBefore(insertSeat) && !!getPreviousNodeSibling(insertSeat)) {
+                  edit = { kind: 'keepSpace' };
+                }
+                editor.movePrevious();
               }
               break;
             case 'extendNext':
@@ -370,12 +516,21 @@ test('undo and redo restore document content and focus through mixed edits', tes
             totalEdits++;
             const previous = history[position - 1];
             history.splice(position);
-            if (
+            const mergesWithPrevious =
               edit.kind === 'typing' &&
+              edit.source === 'replace' &&
               previous?.kind === 'typing' &&
-              previous.token === edit.token
-            ) {
+              ((previous.source === 'replace' &&
+                (previous.rootToken === edit.rootToken ||
+                  (edit.rootToken !== undefined && previous.splitTokens.has(edit.rootToken)))) ||
+                (previous.source === 'insert' &&
+                  previous.wordCount === 1 &&
+                  edit.rootToken !== undefined &&
+                  previous.splitTokens.has(edit.rootToken)));
+            if (mergesWithPrevious && edit.kind === 'typing' && previous?.kind === 'typing') {
               previous.after = after;
+              for (const tok of edit.splitTokens) previous.splitTokens.add(tok);
+              if (edit.wordCount > 1) previous.wordCount += edit.wordCount - 1;
             } else {
               history.push({ ...edit, before: current, after });
               position++;

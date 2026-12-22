@@ -21,7 +21,7 @@ function createState(doc: JsedDocument, seat: HTMLElement) {
   return new CursorState(
     seat,
     doc,
-    Tokenizer.createNull(fullStopSplitter),
+    Tokenizer.createNull(doc.root, fullStopSplitter),
     UndoRecorder.createNull(),
     () => {},
     () => {},

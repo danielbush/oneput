@@ -25,7 +25,7 @@ function createState(doc: JsedDocument, on: string) {
   const state = new CursorState(
     findTokenByText(doc.root, on),
     doc,
-    Tokenizer.createNull(),
+    Tokenizer.createNull(doc.root),
     UndoRecorder.createNull(),
     () => {},
     () => {},

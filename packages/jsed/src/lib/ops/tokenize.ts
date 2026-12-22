@@ -5,7 +5,6 @@ import {
   isToken,
   isTokenizableTextNode,
   isLineSibling,
-  isDeletedToken,
   isAnchor,
   JSED_TOKEN_CLASS
 } from '../core/taxonomy.js';
@@ -83,47 +82,45 @@ function tokenizeLineRec(line: Node, splitter: Splitter): HTMLElement | null {
   return first;
 }
 
-function detoken(token: HTMLElement): void {
-  if (isDeletedToken(token)) {
-    return;
-  }
-  if (!isToken(token)) {
-    throw new Error('replaceTokenElement: called on non-token');
-  }
-  if (isAnchor(token)) {
-    // Allow anchor tokens to stay and become part of the document.  Otherwise
-    // they will disappear because of SHALLOW_TOKENIZATION and the user will be
-    // forced to add them back before editing.
-    return;
-  }
+/** A run of live TOKENs and their SEPARATORs, and the plain Text node that stands in for it. */
+export type ParkedRun = {
+  text: Text;
+  nodes: readonly ChildNode[];
+  /** What `text` held when parked; any other value means something else edited it. */
+  expectedText: string;
+};
 
-  const text = token.textContent ?? '';
-  const textNode = document.createTextNode(text);
-  token.parentNode?.insertBefore(textNode, token);
-  token.parentNode?.removeChild(token);
+/** ANCHORs stay in the document, or the user would have to add them back before editing. */
+function isParkable(node: Node): boolean {
+  return isToken(node) && !isAnchor(node);
 }
 
 /**
- * Recursively detokenize a LINE.
+ * Swap each run of TOKENs and Text nodes directly inside `parent` for one Text node.
  *
- * Mirrors tokenizeLineRec by descending only through CURSOR_TRANSPARENT
- * structure.
- * TOKEN wrappers are replaced with plain text nodes; OPAQUE's are left
- * untouched.
+ * Any other node ends a run. A run with no TOKEN is left alone, so a SEPARATOR
+ * beside a tombstone keeps its identity.
  */
-function detokenizeLineRec(line: Node): void {
-  const childNodes = Array.from(line.childNodes);
-
-  for (const child of childNodes) {
-    if (isToken(child)) {
-      detoken(child as HTMLElement);
-      continue;
+function parkRuns(parent: Node): ParkedRun[] {
+  const parked: ParkedRun[] = [];
+  let nodes: ChildNode[] = [];
+  const endRun = () => {
+    const [first] = nodes;
+    if (first && nodes.some(isParkable)) {
+      const expectedText = nodes.map((node) => node.textContent).join('');
+      const text = document.createTextNode(expectedText);
+      first.before(text);
+      for (const node of nodes) node.remove();
+      parked.push({ text, nodes, expectedText });
     }
-
-    if (isCursorTransparent(child)) {
-      detokenizeLineRec(child);
-    }
+    nodes = [];
+  };
+  for (const child of Array.from(parent.childNodes)) {
+    if (isParkable(child) || child.nodeType === Node.TEXT_NODE) nodes.push(child);
+    else endRun();
   }
+  endRun();
+  return parked;
 }
 
 /**
@@ -162,27 +159,26 @@ export function tokenizeLineAtTextNode(
 }
 
 /**
- * Reverse tokenizeLine for a LINE.
+ * Replace the TOKENs of a LINE with plain text, descending only through
+ * CURSOR_TRANSPARENT structure as tokenization does.
  *
- * Removes TOKEN wrappers from the LINE and from any CURSOR-transparent
- * descendants that were tokenized as part of the same shallow tokenization
- * pass, then normalizes text nodes back together.
+ * Returns the runs it replaced, so a caller can put the same nodes back.
  */
-export function detokenizeLine(el: HTMLElement): void {
+export function detokenizeLine(el: HTMLElement): ParkedRun[] {
   if (!isFocusable(el)) {
     throw new Error('Can only detokenize a FOCUSABLE');
   }
-
-  detokenizeLineRec(el);
-  el.normalize();
+  const nested = Array.from(el.childNodes).filter((child): child is HTMLElement =>
+    isCursorTransparent(child)
+  );
+  return [...parkRuns(el), ...nested.flatMap(detokenizeLine)];
 }
 
 /**
- * Remove all tokenization from el.
+ * Replace every TOKEN anywhere inside `el` with plain text, and return the runs replaced.
  */
-export function detokenize(el: HTMLElement) {
-  const tokens = el.querySelectorAll(`.${JSED_TOKEN_CLASS}`);
-  for (const token of tokens) {
-    detoken(token as HTMLElement);
-  }
+export function detokenize(el: HTMLElement): ParkedRun[] {
+  const tokens = Array.from(el.querySelectorAll(`.${JSED_TOKEN_CLASS}`)).filter(isParkable);
+  const parents = new Set(tokens.map((token) => token.parentNode!));
+  return [...parents].flatMap(parkRuns);
 }

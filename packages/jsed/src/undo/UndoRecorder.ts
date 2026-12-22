@@ -4,6 +4,8 @@ import { CompositeUndoRecord } from './CompositeUndoRecord.js';
 export interface UndoRecord {
   undo(state: EditorState): void;
   redo(state: EditorState): void;
+  /** TOKENs that undo or redo uses, which must be in the document before replay. */
+  tokens?(): readonly HTMLElement[];
   merge?(next: UndoRecord): UndoRecord | void;
 }
 
@@ -115,6 +117,10 @@ export class UndoRecorder {
 
   getLastUndo(): UndoRecord | void {
     return this.records[this.records.length - 1];
+  }
+
+  getLastRedo(): UndoRecord | void {
+    return this.redoRecords[this.redoRecords.length - 1];
   }
 
   updateLastUndo(rec: UndoRecord) {

@@ -1376,7 +1376,7 @@ describe('Editor', () => {
     async function createEditorFixture(params?: { html?: string }) {
       const doc = makeRoot(params?.html ?? p({ id: 'p1' }, 'foo'));
       const line = byId(doc, 'p1');
-      const firstToken = Tokenizer.createNull().tokenizeLineAt(line);
+      const firstToken = Tokenizer.createNull(doc.root).tokenizeLineAt(line);
       if (!firstToken) {
         throw new Error('expected first token');
       }

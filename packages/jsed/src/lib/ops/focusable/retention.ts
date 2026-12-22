@@ -16,6 +16,23 @@
  */
 import { JSED_DELETED_CLASS, JSED_IGNORE_CLASS } from '../../core/taxonomy.js';
 
+/** Roots of the detached trees jsed holds, so they can be told from ones something else detached. */
+const retainedRoots = new WeakSet<Node>();
+
+/** Record that jsed holds a detached root. */
+export function retainRoot(root: Node) {
+  retainedRoots.add(root);
+}
+
+/** Forget a root that jsed has put back in a tree. */
+export function releaseRoot(root: Node) {
+  retainedRoots.delete(root);
+}
+
+export function isRetainedRoot(root: Node): boolean {
+  return retainedRoots.has(root);
+}
+
 /**
  * Create the DELETE_MARKER used for DOM_RETENTION.
  */
@@ -32,6 +49,7 @@ export function createElementDeleteMarker(ownerDocument: Document = document) {
 export function retainElementPosition(element: HTMLElement, marker: HTMLElement) {
   element.before(marker);
   element.remove();
+  retainRoot(element);
 }
 
 /**
@@ -40,4 +58,5 @@ export function retainElementPosition(element: HTMLElement, marker: HTMLElement)
 export function restoreRetainedElement(element: HTMLElement, marker: HTMLElement) {
   marker.before(element);
   marker.remove();
+  releaseRoot(element);
 }

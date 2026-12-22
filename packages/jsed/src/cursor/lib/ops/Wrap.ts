@@ -1,5 +1,6 @@
 import type { EditorState } from '../../../editor/index.js';
 import { canWrapWith } from '../../../lib/core/dom-rules.js';
+import { isToken } from '../../../lib/core/taxonomy.js';
 import {
   convertWrapper,
   isAnchorOnlyWrapper,
@@ -50,6 +51,10 @@ export class WrapLineSibling implements UndoRecord {
   redo(state: EditorState) {
     redoWrapLineSiblingWithTag(this.op);
     state.cursor?.place(this.op.lineSibling);
+  }
+
+  tokens(): readonly HTMLElement[] {
+    return [this.op.lineSibling];
   }
 }
 
@@ -103,5 +108,15 @@ export class WrapSelection implements UndoRecord {
       redoConvertWrapper(c);
     }
     state.seat(this.redoTarget);
+  }
+
+  tokens(): readonly HTMLElement[] {
+    return [
+      this.undoTarget,
+      this.redoTarget,
+      ...this.converted.flatMap((op) =>
+        op.childNodes.filter((node): node is HTMLElement => isToken(node))
+      )
+    ];
   }
 }

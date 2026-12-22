@@ -1,5 +1,6 @@
 import { err, ok, type Result } from 'neverthrow';
 import { checkPatchContent, checkPatchAttributes } from './lib/patchSafety.js';
+import { retainRoot } from './retention.js';
 
 /**
  * A declarative update to one existing element.
@@ -56,7 +57,10 @@ export function patchElement(
   const alternateChildren =
     input.children && element.ownerDocument.importNode(input.children, true);
   applyElementPatch(element, patch);
-  if (alternateChildren) swapChildren(element, alternateChildren);
+  if (alternateChildren) {
+    swapChildren(element, alternateChildren);
+    retainRoot(alternateChildren);
+  }
   return {
     action: 'patch-element',
     element,

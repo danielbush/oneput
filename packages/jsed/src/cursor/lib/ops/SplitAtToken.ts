@@ -46,12 +46,14 @@ export class SplitAtToken implements UndoRecord {
       state.place(sib);
     }
 
-    return new SplitAtToken(result, child, changes);
+    return new SplitAtToken(result, child, sib, changes);
   }
 
   constructor(
     private readonly result: SplitResult,
     private readonly undoTarget: HTMLElement,
+    /** First seat in the new peer, so replay can restore both sides of the split. */
+    private readonly peerSeat: HTMLElement | null,
     private readonly changes: NormalizationReplay
   ) {}
 
@@ -70,5 +72,9 @@ export class SplitAtToken implements UndoRecord {
     this.changes.redo();
     const sib = getFirstLineSibling(this.result.topSplit.peer);
     state.cursor?.place(sib ?? this.undoTarget);
+  }
+
+  tokens(): readonly HTMLElement[] {
+    return this.peerSeat ? [this.undoTarget, this.peerSeat] : [this.undoTarget];
   }
 }

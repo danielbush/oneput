@@ -106,6 +106,15 @@ export class InsertTextBefore implements UndoRecord {
     state.cursor?.place(this.cursorTarget.redo, this.opts);
   }
 
+  tokens(): readonly HTMLElement[] {
+    return [
+      this.cursorTarget.undo,
+      this.cursorTarget.redo,
+      ...this.insertTokensBefore.map((insert) => insert.token),
+      ...this.insertTokensAfter.map((insert) => insert.token)
+    ];
+  }
+
   /**
    * Collapse typing into the inserted word into this record: see
    * {@link InsertTextAfter.merge}.

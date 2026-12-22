@@ -135,6 +135,10 @@ We can define the traversal rules:
   — tokenization scoped to a single LINE, without recursing into NESTED_LINE's. In a large document, tokenizing everything would insert many DOM nodes, which degrades browser performance (layout, paint, memory). Instead we tokenize one LINE at a time, on demand.
   - in practice this means is that although the utilities that tokenize may fully tokenize whatever element they're given, we walk the DOM until we find a text node or other valid LINE_SIBLING and then only tokenize that immediate LINE. The cursor uses a similar logic once it has exhausted the current LINE to find the next or previous LINE.
   - Source of truth: search docstrings for SHALLOW_TOKENIZATION.
+- **PARK**
+  — what detokenization does to a run of TOKEN's and SEPARATOR's: one plain text node takes their place, and jsed keeps the nodes so it can put the same ones back.
+  - a run is stale once something other than jsed changes its text node, removes it, or moves it outside the document root; a stale run is never put back.
+  - Source of truth: `Detokenizer.ts`.
 - **SYNTACTIC_SPLIT**
   — a TOKEN breaks at punctuation as well as at whitespace, so `foo-bar.` is `[foo][-][bar][.]`. This lets the user edit part of a compound word and gives parens TOKEN's of their own.
   - the resulting TOKEN's carry **no SEPARATOR** between them, so `foo-bar` still renders as one word. What changes is CURSOR granularity: four stops where there was one. The document text, rendering and save output are unaffected.

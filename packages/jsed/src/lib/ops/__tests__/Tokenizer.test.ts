@@ -19,7 +19,7 @@ describe('Tokenizer', () => {
           p({ id: 'p2' }, 'bbb')
         )
       );
-      const detokenizer = Detokenizer.createNull();
+      const detokenizer = Detokenizer.createNull(doc.root);
       const tokenizer = new Tokenizer(detokenizer);
       const p1 = byId(doc, 'p1');
       const p2 = byId(doc, 'p2');
@@ -41,7 +41,7 @@ describe('Tokenizer', () => {
           p({ id: 'p2' }, 'bbb')
         )
       );
-      const detokenizer = Detokenizer.createNull();
+      const detokenizer = Detokenizer.createNull(doc.root);
       const tokenizer = new Tokenizer(detokenizer);
       const p1 = byId(doc, 'p1');
       const p2 = byId(doc, 'p2');
@@ -67,7 +67,7 @@ describe('Tokenizer', () => {
           p({ id: 'p4' }, 'ddd')
         )
       );
-      const detokenizer = new Detokenizer(3);
+      const detokenizer = new Detokenizer(doc.root, 3);
       const tokenizer = new Tokenizer(detokenizer);
       const p1 = byId(doc, 'p1');
       const p2 = byId(doc, 'p2');
@@ -101,7 +101,7 @@ describe('Tokenizer', () => {
           p({ id: 'p4' }, 'ddd')
         )
       );
-      const detokenizer = new Detokenizer(3);
+      const detokenizer = new Detokenizer(doc.root, 3);
       const tokenizer = new Tokenizer(detokenizer);
       const p1 = byId(doc, 'p1');
       const p2 = byId(doc, 'p2');
@@ -133,7 +133,7 @@ describe('Tokenizer', () => {
           p({ id: 'p2' }, 'two')
         )
       );
-      const detokenizer = new Detokenizer(10);
+      const detokenizer = new Detokenizer(doc.root, 10);
       const tokenizer = new Tokenizer(detokenizer);
       const div1 = byId(doc, 'div1');
       const p1 = byId(doc, 'p1');
@@ -151,7 +151,7 @@ describe('Tokenizer', () => {
       // arrange
       const doc = makeRoot(p({ id: 'p1' }, 'foo bar baz'));
       const p1 = byId(doc, 'p1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(p1);
@@ -171,7 +171,7 @@ describe('Tokenizer', () => {
         )
       );
       const div1 = byId(doc, 'div1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(div1);
@@ -196,7 +196,7 @@ describe('Tokenizer', () => {
         )
       );
       const div1 = byId(doc, 'div1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(div1);
@@ -216,7 +216,7 @@ describe('Tokenizer', () => {
         )
       );
       const p1 = byId(doc, 'p1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(p1);
@@ -237,7 +237,7 @@ describe('Tokenizer', () => {
         )
       );
       const p1 = byId(doc, 'p1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(p1);
@@ -258,7 +258,7 @@ describe('Tokenizer', () => {
         )
       );
       const em1 = byId(doc, 'em1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(em1);
@@ -274,7 +274,7 @@ describe('Tokenizer', () => {
         p({ id: 'p1' }, '<span class="katex" style="display:inline;">x²</span>', ' aaa')
       );
       const p1 = byId(doc, 'p1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(p1);
@@ -299,7 +299,7 @@ describe('Tokenizer', () => {
         )
       );
       const div1 = byId(doc, 'div1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(div1);
@@ -321,7 +321,7 @@ describe('Tokenizer', () => {
         )
       );
       const div1 = byId(doc, 'div1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const target = tokenizer.tokenizeLineAt(div1);
@@ -336,7 +336,7 @@ describe('Tokenizer', () => {
       // arrange
       const doc = makeRoot(p({ id: 'p1' }, 'foo bar'));
       const p1 = byId(doc, 'p1');
-      const tokenizer = Tokenizer.createNull();
+      const tokenizer = Tokenizer.createNull(doc.root);
 
       // act
       const first = tokenizer.tokenizeLineAt(p1);
@@ -361,7 +361,7 @@ describe('setCursorElement', () => {
         p({ id: 'p2' }, 'bbb')
       )
     );
-    const detokenizer = Detokenizer.createNull();
+    const detokenizer = Detokenizer.createNull(doc.root);
     const tokenizer = new Tokenizer(detokenizer);
     const p1 = byId(doc, 'p1');
     const p2 = byId(doc, 'p2');
@@ -387,7 +387,7 @@ describe('cleanup', () => {
         div({ id: 'div1' }, p({ id: 'p1' }, 'one'), p({ id: 'p2' }, 'two'))
       )
     );
-    const detokenizer = new Detokenizer(10);
+    const detokenizer = new Detokenizer(doc.root, 10);
     const tokenizer = new Tokenizer(detokenizer);
     const div1 = byId(doc, 'div1');
     const p1 = byId(doc, 'p1');
@@ -401,5 +401,24 @@ describe('cleanup', () => {
     expect(div1.querySelectorAll(':scope > .jsed-token')).toHaveLength(0);
     expect(p1.querySelector('.jsed-token')).toBeNull();
     expect(detokenizer.getTokenizedLines()).toEqual([]);
+  });
+
+  test('tokenizeLineAtTextNode: parked text returns its own TOKENs', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'foo bar'));
+    const p1 = byId(doc, 'p1');
+    const tokenizer = Tokenizer.createNull(doc.root);
+    tokenizer.tokenizeLineAt(p1);
+    const before = Array.from(p1.querySelectorAll<HTMLElement>('.jsed-token'));
+    tokenizer.detokenize(p1);
+
+    // act
+    const { tokens, first } = tokenizer.tokenizeLineAtTextNode(p1.firstChild!);
+
+    // assert
+    expect(before).toHaveLength(2);
+    expect(tokens).toHaveLength(2);
+    expect(tokens.every((token, i) => token === before[i])).toBe(true);
+    expect(first).toBe(before[0]);
   });
 });

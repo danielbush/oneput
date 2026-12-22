@@ -47,6 +47,8 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
   - Both CURSOR text operations (`src/cursor`) and editor-level FOCUS operations
     (`src/editor/lib`) produce `UndoRecord`s recorded on the shared `UndoRecorder`.
     A `UndoRecord` knows how to `undo`/`redo` itself against `EditorState`.
+    A record that uses TOKEN's lists them in `tokens()`, so they can be restored
+    before replay (see PARK in `vocabulary.md`).
   - The records replay the tripartite (do / undo / redo op-record) shape of the
     low-level `lib/ops` mutations (e.g. `focusable.deleteElement` and its
     `undo*`/`redo*` counterparts).
@@ -120,7 +122,9 @@ Tokenizing the whole document upfront would be expensive, so instead we tokenize
 
 The tokenizer is an orchestration boundary above the low-level DOM mutation rules. It is the place that knows how candidate LINE resolution, TOKEN creation, first-seat selection, and background cleanup compose.
 
-Detokenization removes TOKEN wrappers from a LINE and its CURSOR-transparent descendants and normalizes text nodes back together. The tokenizer uses it opportunistically: once the number of recorded tokenized LINE's passes a small limit, it schedules a background cleanup pass that detokenizes one old LINE at a time while skipping any LINE that currently contains the active CURSOR.
+Detokenization swaps each run of TOKEN's and SEPARATOR's in a LINE and its CURSOR-transparent descendants for one plain text node. The tokenizer uses it opportunistically: once the number of recorded tokenized LINE's passes a small limit, it schedules a background cleanup pass that detokenizes one old LINE at a time while skipping any LINE that currently contains the active CURSOR.
+
+Undo records hold TOKEN's, so detokenization PARKs the nodes instead of dropping them, and visiting the LINE again puts the same nodes back. Before a record replays, `EditorState` asks the tokenizer to restore the TOKEN's that record names in `UndoRecord.tokens()`. If something other than jsed changed the text in the meantime, the document wins: the visit tokenizes the new text, and undo or redo emits `stale-tokens` and keeps the record.
 
 ### INTERSTITIAL_TEXT and IMPLICIT_LINEs
 

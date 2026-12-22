@@ -31,7 +31,8 @@ export class RemoveElement implements UndoRecord {
 
     state.eventsEmitter.emitElementChange({
       type: 'focusable-removed',
-      element: op.element
+      element: op.element,
+      parent: op.fromParent
     });
 
     const focusTarget = {

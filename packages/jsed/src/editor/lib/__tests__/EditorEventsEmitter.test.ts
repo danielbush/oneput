@@ -120,5 +120,28 @@ describe('EditorEventsEmitter', () => {
       expect(documentChanges).toBe(1);
       expect(elementChanges).toEqual([{ type: 'history-applied', direction: 'undo' }]);
     });
+
+    test('does not skip the next subscriber when a subscriber unsubscribes during dispatch', () => {
+      // arrange
+      const emitter = EditorEventsEmitter.create();
+      let secondCalled = false;
+      let unsubscribeFirst = () => {};
+      unsubscribeFirst = emitter.subscribe({
+        onElementChange: () => {
+          unsubscribeFirst();
+        }
+      });
+      emitter.subscribe({
+        onElementChange: () => {
+          secondCalled = true;
+        }
+      });
+
+      // act
+      emitter.emitElementChange({ type: 'history-applied', direction: 'undo' });
+
+      // assert
+      expect(secondCalled).toBe(true);
+    });
   });
 });

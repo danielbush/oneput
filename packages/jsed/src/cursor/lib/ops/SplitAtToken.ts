@@ -36,7 +36,8 @@ export class SplitAtToken implements UndoRecord {
     const changes = splitBefore ? normalize(parent, peer) : normalize(peer);
     state.eventsEmitter.emitElementChange({
       type: 'focusable-inserted',
-      element: result.topSplit.peer
+      element: result.topSplit.peer,
+      splitFrom: result.topSplit.parent
     });
 
     // Try to place the cursor on peer.

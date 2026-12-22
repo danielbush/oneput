@@ -56,10 +56,12 @@ export type EditorElementChangeEvent =
   | {
       type: 'focusable-inserted';
       element: HTMLElement;
+      splitFrom?: HTMLElement;
     }
   | {
       type: 'focusable-removed';
       element: HTMLElement;
+      parent: HTMLElement;
     }
   | {
       type: 'focusable-patched';
@@ -391,6 +393,7 @@ export class EditorState {
 
   destroy() {
     this.isDestroyed = true;
+    this.focusOps.destroy();
     removeArtifacts(this.document.root);
     this.cursor?.destroy();
     this.tokenizer.setCursorElement(null);

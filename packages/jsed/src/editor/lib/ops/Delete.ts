@@ -21,7 +21,8 @@ export class Delete implements UndoRecord {
     const op = remove.deleteElement(focus);
     state.eventsEmitter.emitElementChange({
       type: 'focusable-removed',
-      element: focus
+      element: focus,
+      parent
     });
 
     const changes = normalize(parent);

@@ -15,6 +15,7 @@ import { canCreateWithAnchor } from '../../core/dom-rules.js';
 import { isInlineFlow } from '../../core/taxonomy.js';
 import { anchorize } from '../anchor.js';
 import { removeFocus } from '../focus.js';
+import { cloneShell } from './cloneShell.js';
 
 export function pasteBefore(pasted: HTMLElement, before: HTMLElement): HTMLElement | null {
   if (!sanitiseDocumentNodes(pasted)) return null;
@@ -54,7 +55,7 @@ export function copyEmptyNext(target: HTMLElement): HTMLElement | null {
     // Use cursor ops eg wrap text in em; copying empty after would be weird
     return null;
   }
-  const empty = target.cloneNode(false) as HTMLElement;
+  const empty = cloneShell(target);
   if (!sanitiseDocumentNodes(empty)) return null;
   removeFocus(empty);
   target.insertAdjacentElement('afterend', empty);
@@ -69,7 +70,7 @@ export function copyEmptyPrevious(target: HTMLElement): HTMLElement | null {
     // Use cursor ops eg wrap text in em; copying empty after would be weird
     return null;
   }
-  const empty = target.cloneNode(false) as HTMLElement;
+  const empty = cloneShell(target);
   if (!sanitiseDocumentNodes(empty)) return null;
   removeFocus(empty);
   target.insertAdjacentElement('beforebegin', empty);

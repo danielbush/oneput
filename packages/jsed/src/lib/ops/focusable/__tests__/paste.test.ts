@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { byId, div, makeRoot, p } from '../../../../test/util';
-import { JSED_ANCHOR_CLASS, JSED_FOCUS_CLASS } from '../../../core/taxonomy';
+import {
+  JSED_ANCHOR_CLASS,
+  JSED_FOCUS_CLASS,
+  JSED_MARCHING_ANTS_CLASS
+} from '../../../core/taxonomy';
 import { copyEmptyNext, copyEmptyPrevious } from '../paste';
 
 describe('copyEmptyNext', () => {
@@ -73,4 +77,18 @@ describe('copyEmptyPrevious', () => {
     expect(empty?.querySelector(`.${JSED_ANCHOR_CLASS}`)).toBeNull();
     expect(empty?.textContent).toBe('');
   });
+});
+
+test.each([copyEmptyNext, copyEmptyPrevious])('cut target: %s drops id and marker', (operation) => {
+  // arrange
+  const doc = makeRoot(p({ id: 'target', class: JSED_MARCHING_ANTS_CLASS }, 'content'));
+  const target = byId(doc, 'target');
+
+  // act
+  const empty = operation(target);
+
+  // assert
+  expect(empty?.hasAttribute('id')).toBe(false);
+  expect(empty?.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+  expect(target.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
 });

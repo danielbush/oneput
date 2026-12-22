@@ -9,6 +9,7 @@ import { PasteElement } from './ops/PasteElement.js';
 import { canDelete } from '../../lib/core/dom-rules.js';
 import { getConversionCandidates } from '../../lib/ops/focusable/convert.js';
 import { isInlineFlow, JSED_MARCHING_ANTS_CLASS } from '../../lib/core/taxonomy.js';
+import { removeMarchingAnts } from '../../lib/ops/marchingAnts.js';
 import { EditorFocusSpaceOps } from './EditorFocusSpaceOps.js';
 import { InsertAfter } from './ops/InsertAfter.js';
 import { InsertElementAfter } from './ops/InsertElementAfter.js';
@@ -260,10 +261,7 @@ export class EditorFocusOps {
     if (!this.cutElement) {
       return;
     }
-    this.cutElement.classList.remove(JSED_MARCHING_ANTS_CLASS);
-    if (this.cutElement.classList.length === 0) {
-      this.cutElement.removeAttribute('class');
-    }
+    removeMarchingAnts(this.cutElement);
     this.cutElement = null;
   }
 

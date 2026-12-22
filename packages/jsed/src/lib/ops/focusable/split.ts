@@ -11,8 +11,9 @@
  * the peer itself is retained via DOM_RETENTION so redo restores the exact same
  * element rather than a fresh clone.
  */
-import { isImplicitLine, JSED_MARCHING_ANTS_CLASS } from '../../core/taxonomy.js';
+import { isImplicitLine } from '../../core/taxonomy.js';
 import { createImplicitLine } from '../implicitLine.js';
+import { cloneShell } from './cloneShell.js';
 import { createElement } from './create.js';
 import {
   createElementDeleteMarker,
@@ -40,21 +41,7 @@ export function splitParentBefore(el: HTMLElement): void {
 }
 
 function createSplitPeer(parent: HTMLElement): HTMLElement {
-  if (isImplicitLine(parent)) {
-    return createImplicitLine();
-  }
-
-  const peer = parent.cloneNode(false) as HTMLElement;
-  if (peer.id) {
-    peer.removeAttribute('id');
-  }
-  if (peer.classList.contains(JSED_MARCHING_ANTS_CLASS)) {
-    peer.classList.remove(JSED_MARCHING_ANTS_CLASS);
-    if (peer.classList.length === 0) {
-      peer.removeAttribute('class');
-    }
-  }
-  return peer;
+  return isImplicitLine(parent) ? createImplicitLine() : cloneShell(parent);
 }
 
 /**

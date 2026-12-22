@@ -1,10 +1,33 @@
 import { describe, expect, test } from 'vitest';
-import { byId, div, makeRoot, p, span } from '../../../../test/util';
+import {
+  buildParent,
+  byId,
+  div,
+  em,
+  findTokenByText,
+  identifyChildren,
+  inlineStyleHack,
+  makeRoot,
+  p,
+  span
+} from '../../../../test/util';
+import {
+  createToken,
+  insertAfter,
+  insertBefore,
+  redoInsertAfter,
+  redoInsertBefore,
+  undoInsertAfter,
+  undoInsertBefore
+} from '../../token';
+import { detokenizeLine, tokenizeLineAt } from '../../tokenize';
 import {
   recSplitAfterChild,
   recSplitBeforeChild,
+  redoRecSplit,
   splitAfterChild,
-  splitBeforeChild
+  splitBeforeChild,
+  undoRecSplit
 } from '../split';
 
 describe('splitAfterChild', () => {
@@ -135,5 +158,167 @@ describe('recSplitBeforeChild', () => {
     const deepest = right.firstElementChild?.firstElementChild?.firstElementChild;
     expect(deepest).toBe(child);
     expect(deepest?.textContent).toBe('C');
+  });
+});
+
+describe('undoRecSplit / redoRecSplit', () => {
+  test('split-before-child: tombstones before child in peer return to peer on redo', () => {
+    // arrange
+    const one = createToken('one');
+    const parent = buildParent(one);
+    buildParent(parent);
+
+    const split = recSplitBeforeChild(one, (el) => el === parent);
+    const { peer } = split.bottomSplit;
+    const inserted = insertBefore(createToken('aa'), one);
+    undoInsertBefore(inserted);
+
+    // act
+    undoRecSplit(split);
+    redoRecSplit(split);
+    redoInsertBefore(inserted);
+
+    // assert
+    expect(identifyChildren(parent)).toEqual([]);
+    expect(identifyChildren(peer)).toEqual(['aa', '[nodeType=3:" "]', 'one']);
+  });
+
+  test('split-after-child: tombstones after child in parent stay in parent on redo', () => {
+    // arrange
+    const one = createToken('one');
+    const two = createToken('two');
+    const parent = buildParent(one, document.createTextNode(' '), two);
+    buildParent(parent);
+
+    const split = recSplitAfterChild(one, (el) => el === parent);
+    const { peer } = split.bottomSplit;
+    const inserted = insertAfter(createToken('extra'), one);
+    undoInsertAfter(inserted);
+
+    // act
+    undoRecSplit(split);
+    redoRecSplit(split);
+    redoInsertAfter(inserted);
+
+    // assert
+    expect(identifyChildren(parent)).toEqual(['one', '[nodeType=3:" "]', 'extra']);
+    expect(identifyChildren(peer)).toEqual(['[nodeType=3:" "]', 'two']);
+  });
+
+  test('split-after-child with empty peer: trailing tombstones in parent stay in parent on redo', () => {
+    // arrange
+    const one = createToken('one');
+    const parent = buildParent(one);
+    buildParent(parent);
+
+    const split = recSplitAfterChild(one, (el) => el === parent);
+    const { peer } = split.bottomSplit;
+    const inserted = insertAfter(createToken('extra'), one);
+    undoInsertAfter(inserted);
+
+    // act
+    undoRecSplit(split);
+    redoRecSplit(split);
+    redoInsertAfter(inserted);
+
+    // assert
+    expect(identifyChildren(parent)).toEqual(['one', '[nodeType=3:" "]', 'extra']);
+    expect(identifyChildren(peer)).toEqual([]);
+  });
+
+  test('repeated undo/redo preserves split boundary', () => {
+    // arrange
+    const one = createToken('one');
+    const parent = buildParent(one);
+    buildParent(parent);
+
+    const split = recSplitBeforeChild(one, (el) => el === parent);
+    const { peer } = split.bottomSplit;
+    const inserted = insertBefore(createToken('aa'), one);
+
+    // act
+    undoInsertBefore(inserted);
+    undoRecSplit(split);
+    redoRecSplit(split);
+    redoInsertBefore(inserted);
+
+    undoInsertBefore(inserted);
+    undoRecSplit(split);
+    redoRecSplit(split);
+    redoInsertBefore(inserted);
+
+    // assert
+    expect(identifyChildren(parent)).toEqual([]);
+    expect(identifyChildren(peer)).toEqual(['aa', '[nodeType=3:" "]', 'one']);
+  });
+
+  test.each([
+    { split: 'before', recSplit: recSplitBeforeChild, kept: 'one ', moved: 'two three' },
+    { split: 'after', recSplit: recSplitAfterChild, kept: 'one two', moved: ' three' }
+  ])('split-$split-child: parent detokenized after undo', ({ recSplit, kept, moved }) => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'one two three'));
+    const parent = byId(doc, 'p1');
+    tokenizeLineAt(parent);
+    const split = recSplit(findTokenByText(parent, 'two'), (el) => el === parent);
+    const { peer } = split.bottomSplit;
+    undoRecSplit(split);
+    detokenizeLine(parent);
+
+    // act
+    redoRecSplit(split);
+
+    // assert
+    expect(identifyChildren(parent)).toEqual([`[nodeType=3:"${kept}"]`]);
+    expect(identifyChildren(peer)).toEqual([`[nodeType=3:"${moved}"]`]);
+  });
+
+  test('nested levels: LINE detokenized after undo', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, em({ id: 'em1', ...inlineStyleHack }, 'one two'), ' end'));
+    const parent = byId(doc, 'p1');
+    const em1 = byId(doc, 'em1');
+    tokenizeLineAt(parent);
+    const split = recSplitBeforeChild(findTokenByText(parent, 'two'), (el) => el === parent);
+    undoRecSplit(split);
+    detokenizeLine(parent);
+
+    // act
+    redoRecSplit(split);
+
+    // assert
+    expect(em1.textContent).toBe('one ');
+    expect(parent.textContent).toBe('one ');
+    expect(split.bottomSplit.peer.textContent).toBe('two');
+    expect(split.topSplit.peer.textContent).toBe('two end');
+    expect(split.bottomSplit.peer.parentNode).toBe(split.topSplit.peer);
+  });
+
+  test('empty peer: parent detokenized after undo', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'one'));
+    const parent = byId(doc, 'p1');
+    tokenizeLineAt(parent);
+    const split = recSplitAfterChild(findTokenByText(parent, 'one'), (el) => el === parent);
+    undoRecSplit(split);
+    detokenizeLine(parent);
+
+    // act
+    redoRecSplit(split);
+
+    // assert
+    expect(parent.textContent).toBe('one');
+    expect(split.bottomSplit.peer.childNodes).toHaveLength(0);
+  });
+
+  test('redo without undo throws', () => {
+    // arrange
+    const one = createToken('one');
+    const parent = buildParent(one);
+    buildParent(parent);
+    const split = recSplitBeforeChild(one, (el) => el === parent);
+
+    // act & assert
+    expect(() => redoRecSplit(split)).toThrow('undo has not run');
   });
 });

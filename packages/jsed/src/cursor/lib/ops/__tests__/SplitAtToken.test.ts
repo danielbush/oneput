@@ -102,6 +102,7 @@ describe('SplitAtToken.run', () => {
     expect(identify(state.getPlace())).toBe('hello');
     expect(identifyChildren(byId(doc, 'p1'))).toEqual([
       'hello',
+      '[deleted-element]',
       '[nodeType=3:" "]',
       'world',
       '[nodeType=3:" "]',
@@ -170,6 +171,7 @@ describe('SplitAtToken.run', () => {
     expect(doc.root.querySelectorAll('p')).toHaveLength(1);
     expect(identifyChildren(doc.root.firstChild)).toEqual([
       '[deleted-element]',
+      '[deleted-element]',
       'hello',
       '[nodeType=3:" "]',
       'world'
@@ -209,6 +211,7 @@ describe('SplitAtToken.run', () => {
       'hello',
       '[nodeType=3:" "]',
       'world',
+      '[deleted-element]',
       '[deleted-element]'
     ]);
 

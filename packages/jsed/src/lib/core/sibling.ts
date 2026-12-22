@@ -2,7 +2,7 @@
  * Sibling helpers - elements share the same parentNode.
  */
 
-import { isIgnorable, isSpaceNode, isToken } from './taxonomy.js';
+import { isAnchor, isIgnorable, isSpaceNode, isToken } from './taxonomy.js';
 
 type Visit = (node: Node) => boolean;
 
@@ -53,10 +53,14 @@ export function getPreviousSibling(
 }
 
 /**
- * Next sibling that is authored content: skips IGNORABLE nodes (such as delete markers) and whitespace-only text.
+ * Next sibling that is authored content: skips ANCHORs, IGNORABLE nodes (such as delete markers) and whitespace-only text.
  */
-export function getNextAuthoredSibling(node: Node): Node | null {
-  return getNextSibling(node, (n) => !isIgnorable(n) && !isSpaceNode(n));
+export function getNextAuthoredSibling(node: Node, includeStart = false): Node | null {
+  return getNextSibling(
+    node,
+    (n) => !isAnchor(n) && !isIgnorable(n) && !isSpaceNode(n),
+    includeStart
+  );
 }
 
 export function getPreviousNodeSibling(el: Node): Node | null {

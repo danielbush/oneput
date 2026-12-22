@@ -405,6 +405,41 @@ describe('cut/paste in place (orchestration)', () => {
     editor.destroy();
   });
 
+  it.each([
+    { paste: 'pasteAfter', cut: 's1', target: 'em1' },
+    { paste: 'pasteBefore', cut: 'em1', target: 's1' },
+    { paste: 'pasteAppend', cut: 's1', target: 'p1' }
+  ] as const)('$paste across an ANCHOR into the same place records nothing', (move) => {
+    // arrange
+    const html = p(
+      { id: 'p1' },
+      em({ id: 'em1', ...inlineStyleHack }, 'a'),
+      strong({ id: 's1', ...inlineStyleHack }, 'b')
+    );
+    const doc = makeRoot(html, { anchorize: true });
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.state.nav.FOCUS(byId(doc, move.cut));
+    editor.focusOps.cut();
+    editor.state.nav.FOCUS(byId(doc, move.target));
+
+    // act
+    const pasted = editor.focusOps[move.paste]();
+
+    // assert
+    expect(pasted).toBe(false);
+    expect(editor.canUndo()).toBe(false);
+    expect(identifyChildren(byId(doc, 'p1'))).toEqual([
+      '[anchor]',
+      '[element:em#em1]',
+      '[anchor]',
+      '[element:strong#s1]',
+      '[anchor]'
+    ]);
+
+    editor.destroy();
+  });
+
   it('pasteAfter moves over authored text between elements', () => {
     // arrange
     const doc = makeRoot(

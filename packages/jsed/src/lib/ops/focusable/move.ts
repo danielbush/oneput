@@ -69,12 +69,21 @@ export function moveElement(element: HTMLElement, placement: MovePlacement): Mov
 }
 
 /**
- * True when `element` already sits where `placement` would put it.
+ * True when `element` already sits where `placement` would put it, counting only authored siblings.
  */
 export function isMoveInPlace(element: HTMLElement, placement: MovePlacement): boolean {
-  if (placement.type === 'before') return getNextAuthoredSibling(element) === placement.ref;
-  if (placement.type === 'after') return getNextAuthoredSibling(placement.ref) === element;
-  return element.parentElement === placement.parent && !getNextAuthoredSibling(element);
+  const parent = placement.type === 'append' ? placement.parent : placement.ref.parentElement;
+  if (element.parentElement !== parent) return false;
+  const follower = getPlacementFollower(placement);
+  return follower === element || follower === getNextAuthoredSibling(element);
+}
+
+/**
+ * The authored node that would come next after an element placed at `placement`.
+ */
+function getPlacementFollower(placement: MovePlacement): Node | null {
+  if (placement.type === 'append') return null;
+  return getNextAuthoredSibling(placement.ref, placement.type === 'before');
 }
 
 /**

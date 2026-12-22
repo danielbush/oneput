@@ -559,6 +559,7 @@ ctl.app.exit(result?)
 ctl.app.exitToRoot(payload?)
 ctl.app.goBack()
 ctl.app.setOnBack(fn)
+ctl.app.isAtRoot
 
 // Convenience
 ctl.notify(message, { duration? })

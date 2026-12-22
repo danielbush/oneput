@@ -962,6 +962,11 @@ export class AppController {
     );
   }
 
+  /** True when an AppObject is running at the root with no child stacked above it. */
+  get isAtRoot(): boolean {
+    return this.current !== undefined && this.appParents.length === 0;
+  }
+
   // #endregion
 
   // #region user-created events

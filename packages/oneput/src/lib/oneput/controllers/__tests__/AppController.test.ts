@@ -1979,6 +1979,32 @@ describe('AppController', () => {
       expect(ctl.app.canGoBack()).toBe(false);
     });
 
+    test('isAtRoot: false when empty, true at root with onRootExit, false with child, true after child exit, false after root exit', () => {
+      // arrange
+      const ctl = Controller.createNull();
+      const root: AppObject = {};
+      const child: AppObject = {};
+      ctl.app.setOnRootExit(() => {});
+
+      // act
+      const beforeRun = ctl.app.isAtRoot;
+      ctl.app.run(root);
+      const atRoot = ctl.app.isAtRoot;
+      ctl.app.run(child);
+      const withChild = ctl.app.isAtRoot;
+      ctl.app.exit();
+      const afterChildExit = ctl.app.isAtRoot;
+      ctl.app.exit();
+      const afterRootExit = ctl.app.isAtRoot;
+
+      // assert
+      expect(beforeRun).toBe(false);
+      expect(atRoot).toBe(true);
+      expect(withChild).toBe(false);
+      expect(afterChildExit).toBe(true);
+      expect(afterRootExit).toBe(false);
+    });
+
     test('exit: root - clear app without a handler', () => {
       // arrange
       const ctl = Controller.createNull();

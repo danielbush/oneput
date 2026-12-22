@@ -60,6 +60,8 @@ export type SplitAfterAction = {
   parent: HTMLElement;
   peer: HTMLElement;
   marker: HTMLElement;
+  /** Holds the split boundary inside `parent` while undone. */
+  boundary: HTMLElement;
 };
 /**
  * `child` belongs to `peer`.
@@ -70,6 +72,8 @@ export type SplitBeforeAction = {
   parent: HTMLElement;
   peer: HTMLElement;
   marker: HTMLElement;
+  /** Holds the split boundary inside `parent` while undone. */
+  boundary: HTMLElement;
 };
 export type SplitAction = SplitAfterAction | SplitBeforeAction;
 export type RecursiveSplitAfterAction = {
@@ -124,7 +128,8 @@ export function splitAfterChild(child: HTMLElement): SplitAfterAction {
     child,
     parent,
     peer,
-    marker: createElementDeleteMarker(peer.ownerDocument)
+    marker: createElementDeleteMarker(peer.ownerDocument),
+    boundary: createElementDeleteMarker(peer.ownerDocument)
   };
 }
 
@@ -135,7 +140,8 @@ export function splitBeforeChild(child: HTMLElement): SplitBeforeAction {
     child,
     parent,
     peer,
-    marker: createElementDeleteMarker(peer.ownerDocument)
+    marker: createElementDeleteMarker(peer.ownerDocument),
+    boundary: createElementDeleteMarker(peer.ownerDocument)
   };
 }
 
@@ -193,24 +199,29 @@ export function recSplitBeforeChild(
   };
 }
 
-/** Reverse a single SPLIT_BY_TOKEN: fold `peer`'s children back into `parent`. */
+/**
+ * Reverse a single SPLIT_BY_TOKEN: fold `peer`'s children back into `parent`,
+ * leaving a DELETE_MARKER at the boundary. The children cannot mark it
+ * themselves: detokenization replaces TOKENs and merges adjacent text.
+ */
 function undoSplit(split: SplitAction): void {
+  split.parent.append(split.boundary);
   while (split.peer.firstChild) {
     split.parent.append(split.peer.firstChild);
   }
   retainElementPosition(split.peer, split.marker);
 }
 
-/** Re-apply a single SPLIT_BY_TOKEN: move the forward run back into `peer`. */
+/** Re-apply a single SPLIT_BY_TOKEN: move everything after the boundary back into `peer`. */
 function redoSplit(split: SplitAction): void {
-  restoreRetainedElement(split.peer, split.marker);
-  let c: Node | null =
-    split.action === 'split-before-child' ? split.child : split.child.nextSibling;
-  while (c) {
-    const next = c.nextSibling;
-    split.peer.append(c);
-    c = next;
+  if (split.boundary.parentNode !== split.parent) {
+    throw new Error('redoSplit: no boundary in parent; undo has not run');
   }
+  restoreRetainedElement(split.peer, split.marker);
+  while (split.boundary.nextSibling) {
+    split.peer.append(split.boundary.nextSibling);
+  }
+  split.boundary.remove();
 }
 
 /**

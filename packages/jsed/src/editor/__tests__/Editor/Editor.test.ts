@@ -2216,5 +2216,43 @@ describe('Editor', () => {
       expect(p1.isConnected).toBe(true);
       editor.destroy();
     });
+
+    test('<ul><li>one</li></ul>: split before then insertTextBefore replays cleanly across undo/redo', () => {
+      // arrange
+      const { editor } = startEditor('<ul><li>one</li></ul>');
+      editor.handleEnter();
+      editor.getCursor()!.setInsertState('CURSOR_INSERT_BEFORE');
+      editor.handleEnter();
+      editor.getCursor()!.insertTextBefore('aa bb');
+
+      // act
+      while (editor.canUndo()) {
+        editor.undo();
+      }
+      while (editor.canRedo()) {
+        editor.redo();
+      }
+
+      // assert
+      expect(editor.serialize()).toBe('<ul><li></li><li>aa bb one</li></ul>');
+      editor.destroy();
+    });
+
+    test('<ul><li>one</li></ul>: split before with cursor marker in peer replays across undo/redo', () => {
+      // arrange
+      const { editor } = startEditor('<ul><li>one</li></ul>');
+      editor.handleEnter();
+      editor.getCursor()!.setInsertState('CURSOR_INSERT_BEFORE');
+      editor.handleEnter();
+      editor.getCursor()!.setInsertState('CURSOR_INSERT_BEFORE');
+
+      // act
+      editor.undo();
+      editor.redo();
+
+      // assert
+      expect(editor.serialize()).toBe('<ul><li></li><li>one</li></ul>');
+      editor.destroy();
+    });
   });
 });

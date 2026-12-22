@@ -491,7 +491,7 @@ describe('undo / redo integration', () => {
       // assert
       const restored = doc.root.cloneNode(true) as HTMLElement;
       const markers = [...restored.querySelectorAll('template')].filter(isDeletedElement);
-      expect(markers).toHaveLength(2);
+      expect(markers).toHaveLength(3);
       for (const marker of markers) marker.remove();
       expect(restored.innerHTML).toBe(originalDOM);
       expect(editor.nav.getFocus()).toBe(originalFocus);
@@ -555,6 +555,7 @@ describe('undo / redo integration', () => {
       'one',
       '[nodeType=3:" "]',
       'two',
+      '[deleted-element]',
       '[nodeType=3:" "]',
       'three'
     ]);

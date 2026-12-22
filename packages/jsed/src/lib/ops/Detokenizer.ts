@@ -68,9 +68,10 @@ export class Detokenizer {
 
     this.#cleanupTimer = window.setTimeout(() => {
       this.#cleanupTimer = null;
-      this.cleanupOne(shouldKeepTokenized);
+      const didWork = this.cleanupOne(shouldKeepTokenized);
 
-      if (this.#tokenizedLines.length > this.tokenizedLineLimit) {
+      // If every LINE must be kept, another pass now would spin without progress.
+      if (didWork && this.#tokenizedLines.length > this.tokenizedLineLimit) {
         this.scheduleCleanup(shouldKeepTokenized);
       }
     }, 0);

@@ -35,10 +35,20 @@ export function transaction(
 
 /**
  * Roll an active transaction back in reverse operation order.
+ *
+ * Reports and skips a record whose text something else changed: the document wins.
  */
 function rollbackTransaction(state: EditorState): void {
   const records = state.history.cancelGroup();
   for (let index = records.length - 1; index >= 0; index -= 1) {
-    records[index]?.undo(state);
+    const record = records[index]!;
+    const tokens = record.tokens?.() ?? [];
+    const restored = state.tokenizer.restoreTokens(tokens);
+    if (restored.isErr()) {
+      state.eventsEmitter.emitError(restored.error);
+      continue;
+    }
+    record.undo(state);
+    state.tokenizer.trackTokens(tokens);
   }
 }

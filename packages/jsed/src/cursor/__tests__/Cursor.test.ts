@@ -35,7 +35,7 @@ const inlineStyle = { style: 'display:inline;' };
 function createCursor(doc: JsedDocument, tok: HTMLElement, undo = UndoRecorder.createNull()) {
   const changes: string[] = [];
   const errors: string[] = [];
-  const tokenizer = Tokenizer.createNull();
+  const tokenizer = Tokenizer.createNull(doc.root);
   const cursor = Cursor.create(tok, {
     document: doc,
     tokenizer,
@@ -51,7 +51,7 @@ function createCursor(doc: JsedDocument, tok: HTMLElement, undo = UndoRecorder.c
 
 function tokenizeAndCursor(doc: JsedDocument, selector: string) {
   const el = doc.root.querySelector(selector) as HTMLElement;
-  const firstToken = Tokenizer.createNull().tokenizeLineAt(el)!;
+  const firstToken = Tokenizer.createNull(doc.root).tokenizeLineAt(el)!;
   return createCursor(doc, firstToken);
 }
 

@@ -1,5 +1,20 @@
 import { describe, test, expect } from 'vitest';
-import { byId, makeRoot, div, p, em, inlineStyleHack, a, t, s } from '../../../test/util.js';
+import {
+  a,
+  buildParent,
+  byId,
+  div,
+  em,
+  identifyChildren,
+  inlineStyleHack,
+  makeRoot,
+  p,
+  s,
+  t
+} from '../../../test/util.js';
+import { createAnchor } from '../anchor.js';
+import { removeSeparator } from '../space.js';
+import { createToken, remove } from '../token.js';
 import { detokenize, detokenizeLine, tokenizeLineAt } from '../tokenize.js';
 import { isDeletedToken, JSED_ANCHOR_CLASS, JSED_TOKEN_CLASS } from '../../core/taxonomy.js';
 
@@ -419,5 +434,45 @@ describe('detokenizeLine', () => {
     // assert
     const foo = p1.firstElementChild;
     expect(isDeletedToken(foo)).toBe(true);
+  });
+
+  test('runs: end at tombstone, DELETE_MARKER and ANCHOR', () => {
+    // arrange
+    const [foo, bar, gone, baz, qux] = ['foo', 'bar', 'gone', 'baz', 'qux'].map((text) =>
+      createToken(text)
+    );
+    const separators = Array.from({ length: 4 }, () => document.createTextNode(' '));
+    const [s1, s2, s3, s4] = separators;
+    const line = buildParent(foo, s1, bar, s2, gone, s3, baz, createAnchor(), s4, qux);
+    remove(gone, false);
+    removeSeparator(s3);
+
+    // act
+    const runs = detokenizeLine(line);
+
+    // assert
+    expect(identifyChildren(line)).toEqual([
+      '[nodeType=3:"foo bar "]',
+      'd("gone")',
+      '[deleted-space]',
+      '[nodeType=3:"baz"]',
+      '[anchor]',
+      '[nodeType=3:" qux"]'
+    ]);
+    expect(runs.map((run) => run.nodes)).toEqual([[foo, s1, bar, s2], [baz], [s4, qux]]);
+    expect(runs.map((run) => run.expectedText)).toEqual(['foo bar ', 'baz', ' qux']);
+  });
+
+  test('run without a TOKEN: SEPARATOR keeps its identity', () => {
+    // arrange
+    const separator = document.createTextNode(' ');
+    const line = buildParent(createAnchor(), separator, createAnchor());
+
+    // act
+    const runs = detokenizeLine(line);
+
+    // assert
+    expect(runs).toEqual([]);
+    expect(line.childNodes[1]).toBe(separator);
   });
 });

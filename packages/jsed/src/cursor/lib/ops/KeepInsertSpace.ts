@@ -1,5 +1,6 @@
 import type { EditorState } from '../../../editor/index.js';
 import { getNextNodeSibling, getPreviousNodeSibling } from '../../../lib/core/sibling.js';
+import { isToken } from '../../../lib/core/taxonomy.js';
 import {
   getSeparatorAfter,
   getSeparatorBefore,
@@ -26,22 +27,27 @@ export class KeepInsertSpace implements UndoRecord {
   static run(state: CursorState, direction: 'forward' | 'backward'): KeepInsertSpace | undefined {
     const token = state.getPlace();
     let inserted: InsertedSeparator;
+    let neighbour: Node | null;
     if (direction === 'forward' && state.isInsertingAfter()) {
-      if (getSeparatorAfter(token) || !getNextNodeSibling(token)) return;
+      neighbour = getNextNodeSibling(token);
+      if (getSeparatorAfter(token) || !neighbour) return;
       inserted = insertSeparatorAfter(token);
     } else if (direction === 'backward' && state.isInsertingBefore()) {
-      if (getSeparatorBefore(token) || !getPreviousNodeSibling(token)) return;
+      neighbour = getPreviousNodeSibling(token);
+      if (getSeparatorBefore(token) || !neighbour) return;
       inserted = insertSeparatorBefore(token);
     } else {
       return;
     }
     state.eventsEmitter.emitTextChange({ type: 'separator-change', token, change: 'inserted' });
-    return new KeepInsertSpace(token, inserted);
+    return new KeepInsertSpace(token, inserted, neighbour);
   }
 
   constructor(
     public token: HTMLElement,
-    public separator: InsertedSeparator
+    public separator: InsertedSeparator,
+    /** What the space separates `token` from; the space PARKs with it when `token` is an INLINE_OPAQUE. */
+    private readonly neighbour: Node
   ) {}
 
   undo(state: EditorState) {
@@ -52,5 +58,9 @@ export class KeepInsertSpace implements UndoRecord {
   redo(state: EditorState) {
     redoInsertSeparator(this.separator);
     state.cursor?.place(this.token);
+  }
+
+  tokens(): readonly HTMLElement[] {
+    return isToken(this.neighbour) ? [this.token, this.neighbour as HTMLElement] : [this.token];
   }
 }

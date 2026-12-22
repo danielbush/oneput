@@ -94,6 +94,16 @@ export class ReplaceSelectionWithText implements UndoRecord {
     state.seat(this.cursorTarget.redo);
   }
 
+  tokens(): readonly HTMLElement[] {
+    return [
+      this.cursorTarget.undo,
+      this.cursorTarget.redo,
+      ...this.insertBefores.map((insert) => insert.token),
+      ...this.insertTokensAfter.map((insert) => insert.token),
+      ...this.deleteSelection.tokens()
+    ];
+  }
+
   /**
    * Collapse typing into the inserted word into this record: see
    * {@link InsertTextBefore.merge}.

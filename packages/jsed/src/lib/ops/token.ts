@@ -259,6 +259,11 @@ export type AnchorizeToken = {
   anchor: HTMLElement;
 };
 
+/** The TOKENs that undoing or redoing a removal uses. */
+export function removedTokenNodes(op: RemoveTokenAll): HTMLElement[] {
+  return op.action === 'anchorize-token' ? [op.removedToken.token, op.anchor] : [op.token];
+}
+
 /**
  * If token is last in LINE_SEGMENT, anchorize it and don't flip any
  * SEPARATOR's.

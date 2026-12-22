@@ -26,7 +26,7 @@ function seed(doc: JsedDocument, el: HTMLElement): CursorSelection {
   const cursorState = new CursorState(
     el,
     doc,
-    Tokenizer.createNull(),
+    Tokenizer.createNull(doc.root),
     UndoRecorder.createNull(),
     () => {},
     () => {},

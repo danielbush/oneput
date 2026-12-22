@@ -7,6 +7,7 @@ import {
   undoRemoveWrappers,
   type RemoveWrappers
 } from '../../../lib/ops/selection.js';
+import { removedTokenNodes } from '../../../lib/ops/token.js';
 import type { UndoRecord } from '../../../undo/UndoRecorder.js';
 import type { CursorSelection } from '../CursorSelection.js';
 import type { CursorState } from '../CursorState.js';
@@ -94,5 +95,13 @@ export class DeleteSelection implements UndoRecord {
   redo(state: EditorState) {
     redoRemoveWrappers(this.removedWrappers);
     state.seat(this.cursorTarget.redo);
+  }
+
+  tokens(): readonly HTMLElement[] {
+    return [
+      this.cursorTarget.undo,
+      this.cursorTarget.redo,
+      ...this.removedWrappers.removedTokens.flatMap(removedTokenNodes)
+    ];
   }
 }

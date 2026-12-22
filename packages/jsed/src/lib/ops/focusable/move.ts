@@ -55,7 +55,7 @@ export function moveElement(element: HTMLElement, placement: MovePlacement): Mov
 
   const fromMarker = createElementDeleteMarker(element.ownerDocument);
   const toMarker = createElementDeleteMarker(element.ownerDocument);
-  retainElementPosition(element, fromMarker);
+  element.before(fromMarker);
   applyMovePlacement(element, placement);
 
   return {

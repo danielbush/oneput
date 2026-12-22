@@ -24,7 +24,7 @@ function createState(doc: JsedDocument, seat: HTMLElement) {
   return new CursorState(
     seat,
     doc,
-    Tokenizer.createNull(),
+    Tokenizer.createNull(doc.root),
     UndoRecorder.createNull(),
     () => {},
     () => {},
@@ -54,7 +54,7 @@ describe('SplitAtToken.run', () => {
     const state = new CursorState(
       tokens(doc)[0],
       doc,
-      Tokenizer.createNull(),
+      Tokenizer.createNull(doc.root),
       UndoRecorder.createNull(),
       () => {},
       () => {},

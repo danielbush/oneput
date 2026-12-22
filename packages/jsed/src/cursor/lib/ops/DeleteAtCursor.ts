@@ -129,4 +129,8 @@ export class DeleteAtCursor implements UndoRecord {
     }
     state.seat(this.cursorTarget.redo);
   }
+
+  tokens(): readonly HTMLElement[] {
+    return [this.cursorTarget.undo, this.cursorTarget.redo];
+  }
 }

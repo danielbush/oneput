@@ -1,7 +1,7 @@
 import { documentMarkupForExport } from '@oneput/safe-html';
 import { Nav } from '../../focus/Nav.js';
 import { Cursor } from '../../cursor/Cursor.js';
-import { Tokenizer } from '../../lib/ops/Tokenizer.js';
+import { Tokenizer, type StaleTokensError } from '../../lib/ops/Tokenizer.js';
 import type { JsedDocument } from '../../types.js';
 import type { UserInput } from '../../input/UserInput.js';
 import { EditorFocusOps } from './EditorFocusOps.js';
@@ -27,7 +27,11 @@ import { syntacticSplitter } from '../../lib/ops/syntacticSplit.js';
 import { addImplicitLines } from '../../lib/ops/implicitLine.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 
-export type EditorError = { type: 'no-token-under-focus' } | { type: 'read-only' } | CursorError;
+export type EditorError =
+  | { type: 'no-token-under-focus' }
+  | { type: 'read-only' }
+  | StaleTokensError
+  | CursorError;
 export type SerializeElementError =
   | { type: 'element-outside-document' }
   | { type: 'document-export-refused'; cause: Error };
@@ -90,7 +94,7 @@ export class EditorState {
       userInput,
       nav,
       FocusIndicator.create(),
-      Tokenizer.create(splitter),
+      Tokenizer.create(document.root, splitter),
       UndoRecorder.create(),
       readOnly,
       splitter
@@ -114,7 +118,7 @@ export class EditorState {
       userInput,
       nav,
       FocusIndicator.createNull(),
-      Tokenizer.createNull(splitter),
+      Tokenizer.createNull(document.root, splitter),
       UndoRecorder.createNull(),
       readOnly,
       splitter
@@ -378,15 +382,27 @@ export class EditorState {
 
   /**
    * Pop and replay one undo or redo record, then repair the CURSOR and announce it.
+   *
+   * Emits `stale-tokens` and leaves the history alone when something else changed the record's text.
    */
   private applyHistory(direction: 'undo' | 'redo') {
-    const canApply = direction === 'undo' ? this.history.canUndo() : this.history.canRedo();
-    if (!canApply) return;
-    this.cancelSelection();
-    const rec = direction === 'undo' ? this.history.popUndo() : this.history.popRedo();
+    const rec = direction === 'undo' ? this.history.getLastUndo() : this.history.getLastRedo();
     if (!rec) return;
-    if (direction === 'undo') rec.undo(this);
-    else rec.redo(this);
+    this.cancelSelection();
+    const tokens = rec.tokens?.() ?? [];
+    const restored = this.tokenizer.restoreTokens(tokens);
+    if (restored.isErr()) {
+      this.eventsEmitter.emitError(restored.error);
+      return;
+    }
+    if (direction === 'undo') {
+      this.history.popUndo();
+      rec.undo(this);
+    } else {
+      this.history.popRedo();
+      rec.redo(this);
+    }
+    this.tokenizer.trackTokens(tokens);
     this.repairCursor();
     this.eventsEmitter.emitElementChange({ type: 'history-applied', direction });
   }

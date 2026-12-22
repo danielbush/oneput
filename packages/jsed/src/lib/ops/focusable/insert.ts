@@ -15,6 +15,7 @@ import type { ElementSpec } from '../../core/dom-rules.js';
 import { createElement } from './create.js';
 import {
   createElementDeleteMarker,
+  releaseRoot,
   restoreRetainedElement,
   retainElementPosition
 } from './retention.js';
@@ -57,6 +58,7 @@ export function appendNew(parent: HTMLElement, spec: ElementSpec): AppendElement
 export function appendElement(element: HTMLElement, parent: HTMLElement): AppendElement {
   if (!sanitiseDocumentNodes(element)) throw new Error('Active document element refused');
   parent.appendChild(element);
+  releaseRoot(element);
   return {
     action: 'append-element',
     element,
@@ -108,6 +110,7 @@ export function insertNewAfter(spec: ElementSpec, target: HTMLElement): InsertEl
 export function insertElementAfter(element: HTMLElement, target: HTMLElement): InsertElementAfter {
   if (!sanitiseDocumentNodes(element)) throw new Error('Active document element refused');
   target.insertAdjacentElement('afterend', element);
+  releaseRoot(element);
   return {
     action: 'insert-element-after',
     element,

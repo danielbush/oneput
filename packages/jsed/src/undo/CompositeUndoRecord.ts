@@ -18,4 +18,8 @@ export class CompositeUndoRecord implements UndoRecord {
       record.redo(state);
     }
   }
+
+  tokens(): readonly HTMLElement[] {
+    return this.records.flatMap((record) => record.tokens?.() ?? []);
+  }
 }

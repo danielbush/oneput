@@ -14,7 +14,6 @@ import {
   emptyNormalization,
   type NormalizationReplay
 } from '../../../lib/ops/NormalizationChanges.js';
-import { detokenize } from '../../../lib/ops/tokenize.js';
 
 /**
  * Editor-level operation for patching an existing element.
@@ -34,7 +33,7 @@ export class PatchElement implements UndoRecord {
         state.exitEditing();
       }
       moveAffectedFocus(state, element);
-      detokenize(element);
+      state.tokenizer.detokenize(element);
     }
 
     const operation = patchElement(element, patch);

@@ -105,6 +105,15 @@ export class ReplaceWithText implements UndoRecord {
     state.cursor?.place(this.cursorTarget.redo, this.opts);
   }
 
+  tokens(): readonly HTMLElement[] {
+    return [
+      this.replaceText.token,
+      this.cursorTarget.undo,
+      this.cursorTarget.redo,
+      ...this.insertTokensAfter.map((insert) => insert.token)
+    ];
+  }
+
   /**
    * Collapse a TYPING_RUN into one undo step.
    *

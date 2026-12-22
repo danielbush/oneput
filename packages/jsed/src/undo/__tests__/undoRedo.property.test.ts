@@ -18,6 +18,7 @@ import {
 } from '../../lib/core/taxonomy.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 import { isEmpty } from '../../lib/ops/focusable/empty.js';
+import { containsSelection } from '../../lib/ops/selection.js';
 import { getSeparatorAfter, getSeparatorBefore } from '../../lib/ops/space.js';
 import { getValue } from '../../lib/ops/token.js';
 import { makeRoot } from '../../test/util.js';
@@ -109,6 +110,7 @@ const actionsArb = fc.array(
     'pasteAppend',
     'moveElementAfterNext',
     'appendInside',
+    'cleanup',
     'undo',
     'redo'
   ),
@@ -498,6 +500,15 @@ test('undo and redo restore document content and focus through mixed edits', tes
               break;
             case 'appendInside':
               if (!cursor && editor.focusOps.appendNew({ tagName: 'p' })) edit = { kind: 'insert' };
+              break;
+            case 'cleanup':
+              {
+                // Background cleanup at its most eager: only the CURSOR and SELECTION keep a LINE.
+                const { tokenizer } = editor.state;
+                const isKept = (line: HTMLElement) =>
+                  tokenizer.lineContainsCursor(line) || containsSelection(line);
+                while (tokenizer.getDetokenizer().cleanupOne(isKept));
+              }
               break;
             default:
               action satisfies 'undo' | 'redo';

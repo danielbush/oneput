@@ -65,7 +65,13 @@ describe('SplitAtToken.run', () => {
     SplitAtToken.run(state);
 
     // assert
-    expect(elementChanges).toEqual([{ type: 'focusable-inserted', element: doc.root.children[1] }]);
+    expect(elementChanges).toEqual([
+      {
+        type: 'focusable-inserted',
+        element: doc.root.children[1],
+        splitFrom: doc.root.children[0]
+      }
+    ]);
   });
 
   test('append splits after current TOKEN', () => {

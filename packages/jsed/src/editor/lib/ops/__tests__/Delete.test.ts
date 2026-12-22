@@ -79,7 +79,7 @@ describe('Delete.run', () => {
     Delete.run(state);
 
     // assert
-    expect(elementChanges).toEqual([{ type: 'focusable-removed', element: p1 }]);
+    expect(elementChanges).toEqual([{ type: 'focusable-removed', element: p1, parent: doc.root }]);
 
     state.destroy();
   });

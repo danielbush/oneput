@@ -11,6 +11,7 @@ import {
 } from '../../../test/util.js';
 import { Editor } from '../../Editor.js';
 import type { JsedDocument } from '../../../JsedDocument.js';
+import { JSED_MARCHING_ANTS_CLASS } from '../../../lib/core/taxonomy.js';
 import { Controller } from '@oneput/oneput';
 
 /**
@@ -470,6 +471,290 @@ describe('cut/paste detached source (orchestration)', () => {
     expect(doc.root.innerHTML).toBe(htmlBeforePaste);
     expect(cutTarget.isConnected).toBe(false);
     expect(editor.state.history.getRecords()).toHaveLength(recordsBeforePaste);
+
+    editor.destroy();
+  });
+});
+
+describe('cancel cut/copy on mutation (orchestration)', () => {
+  it('cancels cut on convert and does not restore marching ants on undo', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const original = byId(doc, 'p1');
+    editor.state.nav.FOCUS(original);
+    editor.focusOps.cut();
+    expect(original.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
+
+    // act
+    editor.focusOps.convert('h2');
+
+    // assert
+    expect(original.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    expect(original.hasAttribute('class')).toBe(false);
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(original.isConnected).toBe(true);
+    expect(original.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('cancels cut on delete and does not restore marching ants on undo', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const target = byId(doc, 'p1');
+    editor.state.nav.FOCUS(target);
+    editor.focusOps.cut();
+
+    // act
+    editor.focusOps.delete();
+
+    // assert
+    expect(target.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(target.isConnected).toBe(true);
+    expect(target.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('cancels cut on unwrap and removes marching ants', () => {
+    // arrange
+    const doc = makeRoot(
+      frag(p({ id: 'p1' }, 'a ', em({ id: 'e', ...inlineStyleHack }, 'b'), ' c'))
+    );
+    const editor = createNullEditor(doc);
+    editor.start();
+    const wrapper = byId(doc, 'e');
+    editor.state.nav.FOCUS(wrapper);
+    editor.focusOps.cut();
+
+    // act
+    editor.focusOps.unwrap();
+
+    // assert
+    expect(wrapper.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    expect(wrapper.hasAttribute('class')).toBe(false);
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(wrapper.isConnected).toBe(true);
+    expect(wrapper.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('cancels cut when a descendant inside the cut element is deleted', () => {
+    // arrange
+    const doc = makeRoot(
+      frag(
+        p({ id: 'p1' }, 'a ', em({ id: 'e', ...inlineStyleHack }, 'b'), ' c'),
+        p({ id: 'p2' }, 'd')
+      )
+    );
+    const editor = createNullEditor(doc);
+    editor.start();
+    const parent = byId(doc, 'p1');
+    editor.state.nav.FOCUS(parent);
+    editor.focusOps.cut();
+    editor.state.nav.FOCUS(byId(doc, 'e'));
+
+    // act
+    editor.focusOps.delete();
+
+    // assert
+    expect(parent.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('cancels cut when text inside the cut element is edited', async () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));
+    const userInput = Controller.createNull().input;
+    const editor = Editor.createNull({ document: doc, userInput });
+    editor.start();
+    const cutTarget = byId(doc, 'p1');
+    editor.state.nav.FOCUS(cutTarget);
+    editor.focusOps.cut();
+    editor.enterEditing(cutTarget);
+
+    // act
+    await userInput.typeText('edited');
+
+    // assert
+    expect(cutTarget.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    editor.exitEditing();
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('keeps cut active when an unrelated sibling element is edited', async () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));
+    const userInput = Controller.createNull().input;
+    const editor = Editor.createNull({ document: doc, userInput });
+    editor.start();
+    const cutTarget = byId(doc, 'p1');
+    const sibling = byId(doc, 'p2');
+    editor.state.nav.FOCUS(cutTarget);
+    editor.focusOps.cut();
+    editor.enterEditing(sibling);
+
+    // act
+    await userInput.typeText('edited');
+    editor.exitEditing();
+    editor.state.nav.FOCUS(sibling);
+    const pasted = editor.focusOps.pasteAfter();
+
+    // assert
+    expect(pasted).toBe(true);
+    expect(cutTarget.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    expect(identifyChildren(doc.root)).toEqual([
+      '[deleted-element]',
+      '[element:p#p2]',
+      '[element:p#p1]'
+    ]);
+
+    editor.destroy();
+  });
+
+  it('clears marching ants from the previous element when cutting or copying another', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1', class: 'authored' }, 'foo'), p({ id: 'p2' }, 'bar')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const p1 = byId(doc, 'p1');
+    const p2 = byId(doc, 'p2');
+    editor.state.nav.FOCUS(p1);
+    editor.focusOps.cut();
+
+    // act
+    editor.state.nav.FOCUS(p2);
+    editor.focusOps.copy();
+
+    // assert
+    expect(p1.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    expect(p1.classList.contains('authored')).toBe(true);
+    expect(p2.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
+
+    editor.destroy();
+  });
+
+  it('cancels cut when splitting a cut paragraph and strips marching ants from both halves', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'hello world'), p({ id: 'p2' }, 'bar')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const cutTarget = byId(doc, 'p1');
+    editor.state.nav.FOCUS(cutTarget);
+    editor.focusOps.cut();
+    editor.enterEditing(cutTarget);
+    editor.moveNext();
+
+    // act
+    editor.handleEnter();
+
+    // assert
+    const splitPeer = cutTarget.nextElementSibling as HTMLElement;
+    expect(splitPeer).not.toBeNull();
+    expect(cutTarget.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    expect(splitPeer.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    editor.exitEditing();
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('cancels cut when undo runs while cut is active', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const cutTarget = byId(doc, 'p1');
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    editor.focusOps.insertNewAfter({ tagName: 'p' });
+    editor.state.nav.FOCUS(cutTarget);
+    editor.focusOps.cut();
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(cutTarget.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('cancels copy when text inside the copied element is edited', async () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));
+    const userInput = Controller.createNull().input;
+    const editor = Editor.createNull({ document: doc, userInput });
+    editor.start();
+    const copied = byId(doc, 'p1');
+    editor.state.nav.FOCUS(copied);
+    editor.focusOps.copy();
+    editor.enterEditing(copied);
+
+    // act
+    await userInput.typeText('edited');
+
+    // assert
+    expect(copied.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    editor.exitEditing();
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('keeps cut active when an ancestor receives an attribute-only patch', () => {
+    // arrange
+    const doc = makeRoot('<blockquote id="bq"><p id="p1">foo</p><p id="p2">bar</p></blockquote>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    const cutTarget = byId(doc, 'p1');
+    editor.state.nav.FOCUS(cutTarget);
+    editor.focusOps.cut();
+
+    // act
+    editor.focusOps.patchElement(byId(doc, 'bq'), { attributes: { 'aria-label': 'Quote' } });
+    editor.state.nav.FOCUS(byId(doc, 'p2'));
+    const pasted = editor.focusOps.pasteAfter();
+
+    // assert
+    expect(pasted).toBe(true);
+    expect(cutTarget.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+    expect(identifyChildren(byId(doc, 'bq'))).toEqual([
+      '[deleted-element]',
+      '[element:p#p2]',
+      '[element:p#p1]'
+    ]);
 
     editor.destroy();
   });

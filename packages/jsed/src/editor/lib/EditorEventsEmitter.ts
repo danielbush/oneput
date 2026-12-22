@@ -49,38 +49,38 @@ export class EditorEventsEmitter {
   }
 
   emitError(err: EditorError) {
-    for (const subscriber of this.subscribers) {
+    for (const subscriber of [...this.subscribers]) {
       subscriber.onError?.(err);
     }
   }
 
   emitReadOnlyChange(readOnly: boolean) {
-    for (const subscriber of this.subscribers) {
+    for (const subscriber of [...this.subscribers]) {
       subscriber.onReadOnlyChange?.(readOnly);
     }
   }
 
   emitFocusChange(focus: HTMLElement | null) {
-    for (const subscriber of this.subscribers) {
+    for (const subscriber of [...this.subscribers]) {
       subscriber.onFocusChange?.(focus);
     }
   }
 
   emitCursorChange(target?: HTMLElement) {
-    for (const subscriber of this.subscribers) {
+    for (const subscriber of [...this.subscribers]) {
       subscriber.onCursorChange?.(target);
     }
   }
 
   emitTextChange(event: EditorTextChangeEvent) {
-    for (const subscriber of this.subscribers) {
+    for (const subscriber of [...this.subscribers]) {
       subscriber.onTextChange?.(event);
       subscriber.onDocumentChange?.();
     }
   }
 
   emitElementChange(event: EditorElementChangeEvent) {
-    for (const subscriber of this.subscribers) {
+    for (const subscriber of [...this.subscribers]) {
       subscriber.onElementChange?.(event);
       subscriber.onDocumentChange?.();
     }

@@ -36,7 +36,11 @@ export class UnwrapElement implements UndoRecord {
     const changes = normalize(parent);
     const focusTarget = { undo: focus, redo: findUnwrappedFocus(operation, state.document.root) };
     state.nav.FOCUS(focusTarget.redo);
-    state.eventsEmitter.emitElementChange({ type: 'focusable-removed', element: focus });
+    state.eventsEmitter.emitElementChange({
+      type: 'focusable-removed',
+      element: focus,
+      parent
+    });
     return new UnwrapElement(operation, focusTarget, changes);
   }
 

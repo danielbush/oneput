@@ -1,4 +1,8 @@
-import type { EditorState } from './EditorState.js';
+import type {
+  EditorElementChangeEvent,
+  EditorState,
+  EditorTextChangeEvent
+} from './EditorState.js';
 import * as insert from '../../lib/ops/focusable/insert.js';
 import * as paste from '../../lib/ops/focusable/paste.js';
 import { PasteElement } from './ops/PasteElement.js';
@@ -39,6 +43,10 @@ export class EditorFocusOps {
   constructor(private state: EditorState) {
     this.space = EditorFocusSpaceOps.create(state);
     this.anchor = EditorFocusAnchorOps.create(state);
+  }
+
+  destroy(): void {
+    this.clearClipboard();
   }
 
   /**
@@ -243,6 +251,106 @@ export class EditorFocusOps {
 
   private cutElement: HTMLElement | null = null;
   private isCopy: boolean = false;
+  private unsubscribeEvents?: () => void;
+
+  /** Strip the marching-ants marker and clear any pending cut/copy target. */
+  clearClipboard(): void {
+    this.unsubscribeEvents?.();
+    this.unsubscribeEvents = undefined;
+    if (!this.cutElement) {
+      return;
+    }
+    this.cutElement.classList.remove(JSED_MARCHING_ANTS_CLASS);
+    if (this.cutElement.classList.length === 0) {
+      this.cutElement.removeAttribute('class');
+    }
+    this.cutElement = null;
+  }
+
+  private markClipboard(isCopy: boolean): boolean {
+    this.clearClipboard();
+    this.isCopy = isCopy;
+    this.cutElement = this.state.nav.getFocus();
+    if (!this.cutElement) {
+      return false;
+    }
+    this.cutElement.classList.add(JSED_MARCHING_ANTS_CLASS);
+    this.unsubscribeEvents = this.state.eventsEmitter.subscribe({
+      onTextChange: (event) => this.onTextChange(event),
+      onElementChange: (event) => this.onElementChange(event)
+    });
+    return true;
+  }
+
+  private onTextChange(event: EditorTextChangeEvent): void {
+    if (!this.cutElement) {
+      return;
+    }
+    if (!this.state.document.root.contains(this.cutElement)) {
+      this.clearClipboard();
+      return;
+    }
+    switch (event.type) {
+      case 'token-text-change':
+      case 'separator-change':
+        if (this.cutElement.contains(event.token)) {
+          this.clearClipboard();
+        }
+        return;
+      case 'anchor-change': {
+        const target = event.change === 'removed' ? this.state.nav.getFocus() : event.anchor;
+        if (target && this.cutElement.contains(target)) {
+          this.clearClipboard();
+        }
+        return;
+      }
+      case 'whitespace-change': {
+        const target = this.state.cursor?.getPlace() ?? this.state.nav.getFocus();
+        if (target && this.cutElement.contains(target)) {
+          this.clearClipboard();
+        }
+        return;
+      }
+    }
+  }
+
+  private onElementChange(event: EditorElementChangeEvent): void {
+    if (!this.cutElement) {
+      return;
+    }
+    if (!this.state.document.root.contains(this.cutElement)) {
+      this.clearClipboard();
+      return;
+    }
+    switch (event.type) {
+      case 'focusable-inserted':
+        if (
+          this.cutElement.contains(event.element) ||
+          (event.splitFrom && this.cutElement.contains(event.splitFrom))
+        ) {
+          this.clearClipboard();
+        }
+        return;
+      case 'focusable-removed':
+        if (
+          event.element === this.cutElement ||
+          event.element.contains(this.cutElement) ||
+          this.cutElement.contains(event.parent)
+        ) {
+          this.clearClipboard();
+        }
+        return;
+      case 'focusable-patched':
+        if (this.cutElement.contains(event.element)) {
+          this.clearClipboard();
+        }
+        return;
+      case 'history-applied':
+        this.clearClipboard();
+        return;
+    }
+  }
+
   private prePaste(): { cutElement: HTMLElement; focus: HTMLElement } | null {
     if (!this.cutElement) {
       return null;
@@ -252,8 +360,7 @@ export class EditorFocusOps {
       return null;
     }
     const cutElement = this.cutElement;
-    cutElement?.classList.remove(JSED_MARCHING_ANTS_CLASS);
-    this.cutElement = null;
+    this.clearClipboard();
     return { cutElement, focus };
   }
 
@@ -264,17 +371,11 @@ export class EditorFocusOps {
   canCopyEmpty = this.canCopy;
 
   cut(): boolean {
-    this.isCopy = false;
-    this.cutElement = this.state.nav.getFocus();
-    this.cutElement?.classList.add(JSED_MARCHING_ANTS_CLASS);
-    return !!this.cutElement;
+    return this.markClipboard(false);
   }
 
   copy(): boolean {
-    this.isCopy = true;
-    this.cutElement = this.state.nav.getFocus();
-    this.cutElement?.classList.add(JSED_MARCHING_ANTS_CLASS);
-    return !!this.cutElement;
+    return this.markClipboard(true);
   }
 
   pasteBefore(): boolean {
@@ -306,7 +407,7 @@ export class EditorFocusOps {
   }
 
   cancelPaste(): boolean {
-    this.prePaste();
+    this.clearClipboard();
     return true;
   }
 

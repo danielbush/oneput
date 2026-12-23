@@ -10,6 +10,13 @@ import {
   undoDeleteElement,
   type DeleteElement
 } from './focusable/remove.js';
+import {
+  getSeparatorsBetween,
+  redoRemoveSeparator,
+  removeSeparator,
+  undoRemoveSeparator,
+  type RemoveSeparator
+} from './space.js';
 import { redoRemove, remove, undoRemove, type RemoveTokenAll } from '../ops/token.js';
 import { normalize } from './normalize.js';
 import { NormalizationChanges, type NormalizationReplay } from './NormalizationChanges.js';
@@ -49,6 +56,8 @@ export function removeSelectionWrappers(el: HTMLElement): void {
 
 export type RemoveWrappers = {
   action: 'delete-selection';
+  /** SEPARATORs between two selected TOKENs, which go with them. */
+  innerSeparators: RemoveSeparator[];
   removedTokens: RemoveTokenAll[];
   /** In forward order; an earlier one may end up inside a later one. */
   deletedElements: DeleteElement[];
@@ -85,7 +94,13 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
   for (const wrapper of wrappers) {
     removeSelectionWrapper(wrapper);
   }
-  // Whitespace should be handled by token `remove`.
+  // Token `remove` keeps one gap between its neighbours, so gaps inside the
+  // selection go first or one of them is left behind.
+  const innerSeparators = selected
+    .slice(1)
+    .flatMap((next, i) => getSeparatorsBetween(selected[i], next))
+    .map(removeSeparator);
+  // The outer whitespace is handled by token `remove`.
   const removedTokens = selected.map((token) => remove(token, false));
 
   const deletedElements: DeleteElement[] = [];
@@ -139,6 +154,7 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
 
   return {
     action: 'delete-selection',
+    innerSeparators,
     removedTokens,
     deletedElements,
     changes,
@@ -159,9 +175,15 @@ export function undoRemoveWrappers(op: RemoveWrappers) {
   for (const tok of [...op.removedTokens].reverse()) {
     undoRemove(tok);
   }
+  for (const separator of [...op.innerSeparators].reverse()) {
+    undoRemoveSeparator(separator);
+  }
 }
 
 export function redoRemoveWrappers(op: RemoveWrappers) {
+  for (const separator of op.innerSeparators) {
+    redoRemoveSeparator(separator);
+  }
   for (const tok of op.removedTokens) {
     redoRemove(tok);
   }

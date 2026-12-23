@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import {
   frag,
   makeRoot,
@@ -24,10 +24,13 @@ import {
   getRemovableSpaceAfterToken,
   getRemovableSpaceBeforeTag,
   getRemovableSpaceBeforeToken,
+  getSeparatorsBetween,
   insertSpaceAfterTag,
   insertSpaceAfterToken,
   insertSpaceBeforeTag,
   insertSpaceBeforeToken,
+  isNeededAfter,
+  isNeededBefore,
   removeSpaceAfterTag,
   removeSpaceAfterToken,
   removeSpaceBeforeTag,
@@ -770,5 +773,94 @@ describe('inserted SEPARATOR', () => {
 
     // assert
     expect(identifyChildren(line)).toEqual(['abc', '[nodeType=3:" "]', 'def']);
+  });
+});
+
+describe('isNeededBefore / isNeededAfter', () => {
+  const em = (...children: string[]) => emTag({ style: 'display:inline;' }, ...children);
+  const implicit = (...children: string[]) => span({ class: 'jsed-implicit-line' }, ...children);
+
+  // `|` marks the SEPARATOR under test.
+  const separatorIn = (html: string) => {
+    const root = makeRawRoot(html);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode as Text;
+      if (text.data === '|') return text;
+    }
+    throw new Error('no separator');
+  };
+
+  test.each([
+    ['sibling', p(t('a'), '|'), true],
+    ['start of block', p('|', t('a')), false],
+    ['start of IMPLICIT_LINE after INLINE_FLOW', p(em(t('a')), implicit('|', t('b'))), true],
+    ['start of INLINE_FLOW after text', p(t('a'), em('|', t('b'))), true],
+    ['nested INLINE_FLOW', p(t('a'), em(em('|', t('b')))), true],
+    ['after a space outside', p(em(t('a'), ' '), implicit('|', t('b'))), false],
+    ['start of first INLINE_FLOW', p(em('|', t('a'))), false],
+    ['after a block', div(p(t('a')), implicit('|', t('b'))), false],
+    ['after a block and a comment', div(p(t('a')), '<!--c-->', implicit('|', t('b'))), false],
+    ['after text and a comment', p(t('a'), '<!--c-->', '|', t('b')), true],
+    ['only a comment before', p('<!--c-->', '|', t('a')), false],
+    ['after a <br>', p('<br style="display:inline;">', implicit('|', t('b'))), false]
+  ])('before: %s', (_, html, expected) => {
+    // arrange
+    const separator = separatorIn(html);
+
+    // act
+    const needed = isNeededBefore(separator);
+
+    // assert
+    expect(needed).toBe(expected);
+  });
+
+  test.each([
+    ['sibling', p('|', t('a')), true],
+    ['end of block', p(t('a'), '|'), false],
+    ['end of IMPLICIT_LINE before INLINE_FLOW', p(implicit(t('a'), '|'), em(t('b'))), true],
+    ['end of INLINE_FLOW before text', p(em(t('a'), '|'), t('b')), true],
+    ['before a space outside', p(em(t('a'), '|'), ' ', t('b')), false],
+    ['end of last INLINE_FLOW', p(em(t('a'), '|')), false],
+    ['before a block', div(implicit(t('a'), '|'), p(t('b'))), false],
+    ['before a comment and a block', div(implicit(t('a'), '|'), '<!--c-->', p(t('b'))), false],
+    ['only a comment after', p(t('a'), '|', '<!--c-->'), false],
+    ['before a <br>', p(implicit(t('a'), '|'), '<br style="display:inline;">'), false]
+  ])('after: %s', (_, html, expected) => {
+    // arrange
+    const separator = separatorIn(html);
+
+    // act
+    const needed = isNeededAfter(separator);
+
+    // assert
+    expect(needed).toBe(expected);
+  });
+});
+
+describe('getSeparatorsBetween', () => {
+  const tok = (text: string) => `<span class="jsed-token">${text}</span>`;
+  const em = (html: string) => `<em style="display:inline;">${html}</em>`;
+
+  test.each([
+    ['siblings', `${tok('a')} ${tok('b')}`, 1],
+    ['flush', `${tok('a')}${tok('b')}`, 0],
+    ['into inline', `${tok('a')} ${em(tok('b'))}`, 1],
+    ['out of inline', `${em(tok('a'))} ${tok('b')}`, 1],
+    ['both sides of a boundary', `${em(`${tok('a')} `)} ${tok('b')}`, 2],
+    ['around a comment', `${tok('a')} <!--c--> ${tok('b')}`, 2],
+    ['text between', `${tok('a')} x ${tok('b')}`, 0],
+    ['element between', `${tok('a')} <br> ${tok('b')}`, 0],
+    ['across blocks', `<div>${tok('a')} </div><div>${tok('b')}</div>`, 0]
+  ])('%s', (_, html, count) => {
+    // arrange
+    const root = makeRawRoot(`<div>${html}</div>`);
+    const [a, b] = root.querySelectorAll<HTMLElement>('.jsed-token');
+
+    // act
+    const separators = getSeparatorsBetween(a, b);
+
+    // assert
+    expect(separators).toHaveLength(count);
   });
 });

@@ -145,11 +145,9 @@ export class CursorSelection {
         node = preceding;
       }
       if (node === prev) {
-        const sepBefore = getSeparatorBefore(prev);
+        // The SEPARATOR before `prev` stays outside: it divides the selection
+        // from what precedes it.
         wrapper.insertBefore(prev, wrapper.firstChild);
-        if (sepBefore) {
-          prev.before(sepBefore);
-        }
       }
     } else {
       this.wrappers.unshift(this.openWrapper(prev));

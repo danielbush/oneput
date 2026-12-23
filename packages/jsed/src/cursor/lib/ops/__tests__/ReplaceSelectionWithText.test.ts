@@ -158,4 +158,40 @@ describe('over a TOKEN selection', () => {
     expect(ctx.content()).toBe('<p>xy z</p>');
     expectReplay(ctx, '<p>one two</p>', '<p>xy z</p>');
   });
+
+  test.each([
+    ['last two', 'x', '<p>one two three</p>', 2, '<p>one x</p>'],
+    ['middle two', 'x', '<p>one two three four</p>', 2, '<p>one x four</p>'],
+    ['middle two', 'aa bb', '<p>one two three four</p>', 2, '<p>one aa bb four</p>'],
+    ['first two', 'x', '<p>one two three</p>', 1, '<p>x three</p>']
+  ])('backward over %s with %s', (_, text, before, start, expected) => {
+    // arrange
+    const ctx = startEditing(before);
+    for (let i = 0; i < start; i++) ctx.editor.getCursor()!.moveNext();
+    ctx.editor.extendPrevious();
+
+    // act
+    ctx.editor.getCursor()!.replaceWithText(text);
+
+    // assert
+    expect(ctx.content()).toBe(expected);
+    expectReplay(ctx, before, expected);
+  });
+
+  test.each([
+    ['x', '<p>one x four</p>'],
+    ['aa bb', '<p>one aa bb four</p>']
+  ])('forward over middle two with %s', (text, expected) => {
+    // arrange
+    const ctx = startEditing('<p>one two three four</p>');
+    ctx.editor.getCursor()!.moveNext();
+    ctx.editor.extendNext();
+
+    // act
+    ctx.editor.getCursor()!.replaceWithText(text);
+
+    // assert
+    expect(ctx.content()).toBe(expected);
+    expectReplay(ctx, '<p>one two three four</p>', expected);
+  });
 });

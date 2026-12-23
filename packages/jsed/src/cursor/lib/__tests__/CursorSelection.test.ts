@@ -327,6 +327,7 @@ describe('CursorSelection', () => {
     expect(identifyChildren(doc.root.firstChild)).toEqual([
       '[selection]',
       '[element:em]',
+      '[nodeType=3:" "]',
       '[selection]'
     ]);
 
@@ -341,12 +342,7 @@ describe('CursorSelection', () => {
       '[nodeType=3:" "]'
     ]);
     expect(identifyChildren(wrappers[1])).toEqual(['c', '[nodeType=3:" "]', 'd']);
-    expect(identifyChildren(wrappers[2])).toEqual([
-      '[nodeType=3:" "]',
-      'e',
-      '[nodeType=3:" "]',
-      'f'
-    ]);
+    expect(identifyChildren(wrappers[2])).toEqual(['e', '[nodeType=3:" "]', 'f']);
 
     // shrink forward back across the em to the anchor
     selection.extendNext();

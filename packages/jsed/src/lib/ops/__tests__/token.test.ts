@@ -16,6 +16,7 @@ import {
   wrapLineSiblingWithTag
 } from '../token.js';
 import { createAnchor } from '../anchor.js';
+import { removeArtifacts } from '../document.js';
 import { isAnchor, JSED_DELETED_CLASS, JSED_IGNORE_CLASS } from '../../core/taxonomy.js';
 import {
   buildParent,
@@ -27,6 +28,7 @@ import {
   p,
   s,
   sel,
+  span,
   t
 } from '../../../test/util.js';
 
@@ -263,6 +265,70 @@ describe('remove', () => {
       nextSeparator: sp2,
       previousSeparator: sp1
     });
+  });
+});
+
+describe("remove - SEPARATOR's at an inline boundary", () => {
+  test.each([
+    [
+      'first in INLINE_FLOW',
+      p(t('a'), em({ style: 'display:inline;' }, s(), t('b'), s(), t('c'))),
+      'a c'
+    ],
+    ['last in INLINE_FLOW', p(em({ style: 'display:inline;' }, t('a'), s(), t('b')), t('c')), 'a c']
+  ])('%s', (_, html, expected) => {
+    // arrange
+    const root = makeRawRoot(html);
+    const b = findTokenByText(root, 'b');
+    const text = root.textContent;
+
+    // act
+    const rec = remove(b);
+
+    // assert
+    const live = root.cloneNode(true) as HTMLElement;
+    removeArtifacts(live);
+    expect(live.textContent).toBe(expected);
+
+    // act
+    undoRemove(rec);
+
+    // assert
+    expect(root.textContent).toBe(text);
+  });
+});
+
+describe("remove - SEPARATOR's at a block boundary", () => {
+  const implicit = span({ class: 'jsed-implicit-line' }, t('b'), s(), t('c'));
+
+  test.each([
+    ['after a block', div(p(t('a')), implicit), 'b', 'ac'],
+    ['after a block and a comment', div(p(t('a')), '<!--c-->', implicit), 'b', 'ac'],
+    [
+      'before a block',
+      div(span({ class: 'jsed-implicit-line' }, t('a'), s(), t('b')), p(t('c'))),
+      'b',
+      'ac'
+    ]
+  ])('%s', (_, html, word, expected) => {
+    // arrange
+    const root = makeRawRoot(html);
+    const token = findTokenByText(root, word);
+    const text = root.textContent;
+
+    // act
+    const rec = remove(token);
+
+    // assert
+    const live = root.cloneNode(true) as HTMLElement;
+    removeArtifacts(live);
+    expect(live.textContent).toBe(expected);
+
+    // act
+    undoRemove(rec);
+
+    // assert
+    expect(root.textContent).toBe(text);
   });
 });
 

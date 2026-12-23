@@ -21,8 +21,8 @@ import { tokenParts } from '../../../lib/ops/splitter.js';
 /**
  * Does `next` continue the TYPING_RUN of the word that `inserted` holds?
  *
- * `inserted` are the TOKEN inserts of one record. They hold one word when
- * exactly one of them made a SEPARATOR: the others are SYNTACTIC_SPLIT parts
+ * `inserted` are the TOKEN inserts of one record. They hold one word when they
+ * made `wordSeparators` SEPARATORs: any other inserts are SYNTACTIC_SPLIT parts
  * of that word. `next` continues the word when it rewrites one of those
  * TOKEN's. A typed space makes a SEPARATOR, so it ends the TYPING_RUN.
  *
@@ -30,10 +30,14 @@ import { tokenParts } from '../../../lib/ops/splitter.js';
  */
 export function continuesTypingRun(
   inserted: readonly (InsertTokenAfter | InsertTokenBefore)[],
-  next: ReplaceWithText
+  next: ReplaceWithText,
+  wordSeparators = 1
 ): boolean {
-  const words = inserted.filter((insert) => insert.separatorAfter !== null).length;
-  return words === 1 && inserted.some((insert) => insert.token === next.replaceText.token);
+  const separators = inserted.filter((insert) => insert.separatorAfter !== null).length;
+  return (
+    separators === wordSeparators &&
+    inserted.some((insert) => insert.token === next.replaceText.token)
+  );
 }
 
 export class ReplaceWithText implements UndoRecord {

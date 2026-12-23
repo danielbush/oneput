@@ -4,7 +4,7 @@ import { Editor } from '../../../../editor/Editor.js';
 import { EditorState } from '../../../../editor/lib/EditorState.js';
 import { removeArtifacts } from '../../../../lib/ops/document.js';
 import { getValue } from '../../../../lib/ops/token.js';
-import { makeRoot } from '../../../../test/util.js';
+import { inlineStyleHackVal, makeRoot } from '../../../../test/util.js';
 
 /** An editor in edit mode on the first seat of the focused FOCUSABLE. */
 function startEditing(html: string) {
@@ -17,7 +17,7 @@ function startEditing(html: string) {
   const content = () => {
     const clone = doc.root.cloneNode(true) as HTMLElement;
     removeArtifacts(clone);
-    return clone.innerHTML;
+    return clone.innerHTML.replace(/ class=""/g, '');
   };
   const seatText = () => getValue(editor.getCursor()!.getPlace());
   return { doc, editor, content, seatText };
@@ -193,5 +193,62 @@ describe('over a TOKEN selection', () => {
     // assert
     expect(ctx.content()).toBe(expected);
     expectReplay(ctx, '<p>one two three four</p>', expected);
+  });
+});
+
+describe('over a selection leaving an INLINE_FLOW', () => {
+  const em = (text: string) => `<em style="${inlineStyleHackVal}">${text}</em>`;
+
+  test.each([
+    ['forward', 1, 'extendNext'],
+    ['backward', 2, 'extendPrevious']
+  ] as const)('%s keeps the space after it', (_, start, extend) => {
+    // arrange
+    const before = `<p>one ${em('two')} three four</p>`;
+    const expected = `<p>one ${em('x')} four</p>`;
+    const ctx = startEditing(before);
+    for (let i = 0; i < start; i++) ctx.editor.getCursor()!.moveNext();
+    ctx.editor[extend]();
+
+    // act
+    ctx.editor.getCursor()!.replaceWithText('x');
+
+    // assert
+    expect(ctx.content()).toBe(expected);
+    expectReplay(ctx, before, expected);
+  });
+
+  test.each([
+    ['before punctuation', `<p>one ${em('two')}.</p>`, '<p>x.</p>'],
+    ['at the end', `<p>one ${em('two')}</p>`, '<p>x</p>'],
+    ['before a word', `<p>one ${em('two')} three</p>`, '<p>x three</p>'],
+    ['partway', `<p>one ${em('two three')}</p>`, `<p>x ${em('three')}</p>`]
+  ])('from outside it, %s', (_, before, expected) => {
+    // arrange
+    const ctx = startEditing(before);
+    ctx.editor.extendNext();
+
+    // act
+    ctx.editor.getCursor()!.replaceWithText('x');
+
+    // assert
+    expect(ctx.content()).toBe(expected);
+    expectReplay(ctx, before, expected);
+  });
+
+  test('flush before punctuation stays flush', () => {
+    // arrange
+    const before = `<p>${em('one two')}.</p>`;
+    const expected = `<p>${em('x')}.</p>`;
+    const ctx = startEditing(before);
+    ctx.editor.getCursor()!.moveNext();
+    ctx.editor.extendNext();
+
+    // act
+    ctx.editor.getCursor()!.replaceWithText('x');
+
+    // assert
+    expect(ctx.content()).toBe(expected);
+    expectReplay(ctx, before, expected);
   });
 });

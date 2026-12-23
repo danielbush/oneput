@@ -1876,7 +1876,6 @@ describe('Editor', () => {
       // assert
       expect(identifyChildren(p1)).toEqual([
         'x',
-        '[deleted-space]',
         'd("foo")',
         '[deleted-space]',
         'd("bar")',
@@ -1954,10 +1953,8 @@ describe('Editor', () => {
       await userInput.typeText('x');
 
       // assert
-      // TODO: we need to remove one of the spaces; this happens because we deleted the em-tag.
       expect(identifyChildren(p1)).toEqual([
         'x',
-        '[nodeType=3:" "]',
         'd("aa")',
         '[deleted-space]',
         '[deleted-element]',

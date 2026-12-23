@@ -10,6 +10,13 @@ import {
   type InsertTokenAfter,
   type InsertTokenBefore
 } from '../../../lib/ops/token.js';
+import {
+  getSeparatorAfter,
+  insertSeparatorAfter,
+  redoInsertSeparator,
+  undoInsertSeparator,
+  type InsertedSeparator
+} from '../../../lib/ops/space.js';
 import type { UndoRecord } from '../../../undo/index.js';
 import type { CursorState } from '../CursorState.js';
 import { DeleteSelection } from './DeleteSelection.js';
@@ -33,8 +40,9 @@ export class ReplaceSelectionWithText implements UndoRecord {
       // See InsertTextBefore: the SEPARATOR created is the gap *after* this part.
       const next = parts[index + 1];
       const insertedToken = createToken(part.text);
+      // The gaps around the selection stay, so add none after the last part.
       const result = insertBefore(insertedToken, frontWrapper, {
-        separator: next ? next.separatorBefore : true
+        separator: next ? next.separatorBefore : false
       });
       insertBefores.push(result);
       lastToken = insertedToken;
@@ -42,6 +50,15 @@ export class ReplaceSelectionWithText implements UndoRecord {
     if (!lastToken) {
       return;
     }
+    // The back wrapper can hold the SEPARATOR that follows the selection: the text needs its own.
+    const lastSelected = state.selection.getBack();
+    const backWrapper = lastSelected.parentElement!;
+    // Not when the selection ends outside the text's element: the SEPARATOR there survives.
+    const frontParent = frontWrapper.parentElement!;
+    const backParent = backWrapper.parentElement!;
+    const endsOutside = backParent !== frontParent && backParent.contains(frontParent);
+    const trailingSeparator =
+      !endsOutside && getSeparatorAfter(lastSelected) ? insertSeparatorAfter(lastToken) : undefined;
     const deleteSelection = DeleteSelection.force(state.selection, state);
     if (parts.length === 1) {
       state.place(lastToken, { inputCursorPosition: 'end' });
@@ -54,7 +71,8 @@ export class ReplaceSelectionWithText implements UndoRecord {
         redo: lastToken
       },
       insertBefores,
-      deleteSelection
+      deleteSelection,
+      trailingSeparator
     );
   }
 
@@ -65,6 +83,7 @@ export class ReplaceSelectionWithText implements UndoRecord {
     },
     public insertBefores: InsertTokenBefore[],
     public deleteSelection: DeleteSelection,
+    public trailingSeparator?: InsertedSeparator,
     /**
      * TOKEN's that merged replacements inserted after the inserted word.
      */
@@ -77,6 +96,7 @@ export class ReplaceSelectionWithText implements UndoRecord {
       undoInsertAfter(i);
     }
     this.deleteSelection.undo(state);
+    undoInsertSeparator(this.trailingSeparator);
     for (const i of [...this.insertBefores].reverse()) {
       undoInsertBefore(i);
     }
@@ -87,6 +107,7 @@ export class ReplaceSelectionWithText implements UndoRecord {
     for (const i of this.insertBefores) {
       redoInsertBefore(i);
     }
+    redoInsertSeparator(this.trailingSeparator);
     this.deleteSelection.redo(state);
     for (const i of this.insertTokensAfter) {
       redoInsertAfter(i);
@@ -110,7 +131,8 @@ export class ReplaceSelectionWithText implements UndoRecord {
    */
   merge(next: UndoRecord): UndoRecord | void {
     if (!(next instanceof ReplaceWithText)) return;
-    if (!continuesTypingRun([...this.insertBefores, ...this.insertTokensAfter], next)) {
+    // No SEPARATOR: the inserts hold only the gaps between words.
+    if (!continuesTypingRun([...this.insertBefores, ...this.insertTokensAfter], next, 0)) {
       return;
     }
     this.insertTokensAfter.push(...next.insertTokensAfter);

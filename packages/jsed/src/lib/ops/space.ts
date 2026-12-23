@@ -6,10 +6,12 @@ import {
   getPreviousNodeSibling,
   getPreviousElementSibling
 } from '../core/sibling.js';
+import { findNextNode } from '../core/walk2.js';
 import {
   isIgnorable,
   isImplicitLine,
   isInlineFlow,
+  isInlineOpaque,
   isLine,
   isToken,
   isWhitespaceTextNode,
@@ -71,6 +73,62 @@ export function getSeparatorBefore(token: HTMLElement): Text | null {
 export function getSeparatorAfter(token: HTMLElement): Text | null {
   const next = getNextNodeSibling(token);
   return isWhitespaceTextNode(next) ? next : null;
+}
+
+/** IMPLICIT_LINE and INLINE_FLOW boundaries do not break the text that a SEPARATOR spaces. */
+function continuesText(el: Element | null): el is Element {
+  // A <br> can report an inline display, but it breaks the line.
+  return !!el && el.tagName !== 'BR' && (isImplicitLine(el) || isInlineFlow(el));
+}
+
+/** A comment renders nothing, so it neither joins nor spaces text. */
+function isRendered(node: Node): boolean {
+  return node.nodeType !== Node.COMMENT_NODE && !isIgnorable(node);
+}
+
+/** Whether a neighbour is part of the same run of text, unlike a block element. */
+function joinsText(node: Node): boolean {
+  return !(node instanceof Element) || continuesText(node) || isToken(node) || isInlineOpaque(node);
+}
+
+/** Whether `separator` is still needed to space it from what precedes it. */
+export function isNeededBefore(separator: Node): boolean {
+  if (getPreviousSibling(separator, isRendered)) return true;
+  for (let el = separator.parentElement; continuesText(el); el = el.parentElement) {
+    const previous = getPreviousSibling(el, isRendered);
+    if (previous) return joinsText(previous) && !subtreeEndsWithWhitespace(previous);
+  }
+  return false;
+}
+
+/** Whether `separator` is still needed to space it from what follows it. */
+export function isNeededAfter(separator: Node): boolean {
+  if (getNextSibling(separator, isRendered)) return true;
+  for (let el = separator.parentElement; continuesText(el); el = el.parentElement) {
+    const next = getNextSibling(el, isRendered);
+    if (next) return joinsText(next) && !subtreeStartsWithWhitespace(next);
+  }
+  return false;
+}
+
+/** The SEPARATORs from `token` to `next`, when nothing else lies between them in the text. */
+export function getSeparatorsBetween(token: HTMLElement, next: HTMLElement): Text[] {
+  const separators: Text[] = [];
+  const stop = findNextNode(token, {
+    ceiling: token.getRootNode(),
+    shouldDescend: (node) => !isToken(node) && !isIgnorable(node),
+    pre: (node) => {
+      if (isWhitespaceTextNode(node)) {
+        separators.push(node as Text);
+        return null;
+      }
+      return isRendered(node) && !(node instanceof Element && continuesText(node)) ? node : null;
+    },
+    // Leaving a block ends the run of text.
+    post: (node) =>
+      node instanceof Element && !isIgnorable(node) && !continuesText(node) ? node : null
+  });
+  return stop === next ? separators : [];
 }
 
 /**
@@ -179,7 +237,7 @@ function subtreeEndsWithWhitespace(node: Node): boolean {
 
   const children = Array.from(node.childNodes).reverse();
   for (const child of children) {
-    if (child instanceof Element && isIgnorable(child)) {
+    if (!isRendered(child)) {
       continue;
     }
     return subtreeEndsWithWhitespace(child);
@@ -198,7 +256,7 @@ function subtreeStartsWithWhitespace(node: Node): boolean {
   }
 
   for (const child of node.childNodes) {
-    if (child instanceof Element && isIgnorable(child)) {
+    if (!isRendered(child)) {
       continue;
     }
     return subtreeStartsWithWhitespace(child);

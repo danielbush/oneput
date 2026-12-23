@@ -20,6 +20,7 @@ import {
   undoConvertWrapper,
   undoRemoveWrappers
 } from '../selection.js';
+import { removeArtifacts } from '../document.js';
 
 function getWrapper(root: HTMLElement): HTMLElement {
   return root.querySelector(`.${JSED_SELECTION_CLASS}`) as HTMLElement;
@@ -79,6 +80,79 @@ describe('removeWrappers', () => {
       '[nodeType=3:" "]',
       'c'
     ]);
+  });
+});
+
+describe("removeWrappers SEPARATOR's inside the selection", () => {
+  test.each([
+    ['flush after', p(sel(t('a'), s(), t('b')), t('.')), '.'],
+    ['flush both sides', p(t('('), sel(t('a'), s(), t('b')), t(')')), '()'],
+    ['wrapper holds the trailing one', p(sel(t('a'), s(), t('b'), s()), t('c')), 'c'],
+    ['between words', p(t('x'), s(), sel(t('a'), s(), t('b'), s()), t('c')), 'x c']
+  ])('%s', (_, html, expected) => {
+    // arrange
+    const root = makeRawRoot(html);
+    const wrapper = getWrapper(root);
+    const text = root.textContent;
+    const live = () => {
+      const clone = root.cloneNode(true) as HTMLElement;
+      removeArtifacts(clone);
+      return clone.textContent;
+    };
+
+    // act
+    const op = removeWrappers([wrapper]);
+
+    // assert
+    expect(live()).toBe(expected);
+
+    // act
+    undoRemoveWrappers(op);
+
+    // assert
+    expect(root.textContent).toBe(text);
+
+    // act
+    redoRemoveWrappers(op);
+
+    // assert
+    expect(live()).toBe(expected);
+  });
+});
+
+describe('removeWrappers comments inside the selection', () => {
+  test.each([
+    ['after the space', 'a <!--c-->b'],
+    ['before the space', 'a<!--c--> b'],
+    ['between spaces', 'a <!--c--> b']
+  ])('%s', (_, gap) => {
+    // arrange
+    const root = makeRawRoot(p(sel(t('a'), gap.slice(1, -1), t('b')), t('.')));
+    const before = root.textContent;
+    const live = () => {
+      const clone = root.cloneNode(true) as HTMLElement;
+      removeArtifacts(clone);
+      return clone.textContent;
+    };
+
+    // act
+    const op = removeWrappers([getWrapper(root)]);
+
+    // assert
+    expect(live()).toBe('.');
+    expect(root.innerHTML).toContain('<!--c-->');
+
+    // act
+    undoRemoveWrappers(op);
+
+    // assert
+    expect(root.textContent).toBe(before);
+
+    // act
+    redoRemoveWrappers(op);
+
+    // assert
+    expect(live()).toBe('.');
   });
 });
 

@@ -1,6 +1,10 @@
+import { Controller } from '@oneput/oneput';
 import { describe, expect, test } from 'vitest';
 import type { EditorState } from '../../../../editor/index.js';
 import type { JsedDocument } from '../../../../JsedDocument.js';
+import { Editor } from '../../../../editor/Editor.js';
+import { EditorState as EditorStateImpl } from '../../../../editor/lib/EditorState.js';
+import { removeArtifacts } from '../../../../lib/ops/document.js';
 import { isAnchor, JSED_ANCHOR_CLASS, JSED_TOKEN_CLASS } from '../../../../lib/core/taxonomy.js';
 import { Tokenizer } from '../../../../lib/ops/Tokenizer.js';
 import { getValue } from '../../../../lib/ops/token.js';
@@ -293,5 +297,45 @@ describe('DeleteAtCursor.run', () => {
     // assert
     expect(record).toBeUndefined();
     expect(identify(state.getPlace())).toBe('[opaque:span]');
+  });
+});
+
+describe('DeleteAtCursor beside an INLINE_FLOW', () => {
+  test.each([
+    ['after it', '<p>one <em>two</em> three four</p>', 2, 'one two four'],
+    ['before it', '<p>one two <em>three</em> four</p>', 1, 'one three four']
+  ])('%s keeps the spaces', (_, html, moves, expected) => {
+    // arrange
+    const doc = makeRoot(html.replace('<em>', `<em style="${inlineStyleHackVal}">`));
+    const editor = new Editor(
+      EditorStateImpl.createNull({ document: doc, userInput: Controller.createNull().input })
+    );
+    editor.start();
+    editor.handleEnter();
+    for (let i = 0; i < moves; i++) editor.getCursor()!.moveNext();
+    const text = () => {
+      const clone = doc.root.cloneNode(true) as HTMLElement;
+      removeArtifacts(clone);
+      return clone.textContent;
+    };
+    const before = text();
+
+    // act
+    editor.getCursor()!.delete();
+
+    // assert
+    expect(text()).toBe(expected);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(text()).toBe(before);
+
+    // act
+    editor.redo();
+
+    // assert
+    expect(text()).toBe(expected);
   });
 });

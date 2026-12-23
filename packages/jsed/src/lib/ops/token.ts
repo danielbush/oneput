@@ -12,17 +12,14 @@ import {
   JSED_IGNORE_CLASS,
   JSED_ANCHOR_CLASS
 } from '../core/taxonomy.js';
-import {
-  getPreviousTokenSibling,
-  getNextTokenSibling,
-  getNextNodeSibling,
-  getPreviousNodeSibling
-} from '../core/sibling.js';
+import { getPreviousTokenSibling, getNextTokenSibling } from '../core/sibling.js';
 import {
   ensureSeparatorAfter,
   ensureSeparatorBefore,
   getSeparatorAfter,
   getSeparatorBefore,
+  isNeededAfter,
+  isNeededBefore,
   removeSeparatorAfter,
   removeSeparatorBefore,
   removeSeparator,
@@ -337,13 +334,13 @@ function removeToken(token: HTMLElement, removeSeparators: boolean = true): Remo
     // The SEPARATOR after goes when it would be one of a pair, or leading, or
     // trailing. With no SEPARATOR before (a SYNTACTIC_SPLIT boundary, such as
     // `.` in "abc. def") it is the only gap between the neighbours: it stays,
-    // giving "abc def", not "abcdef".
+    // giving "abc def", not "abcdef". Leading and trailing look past
+    // IMPLICIT_LINE and INLINE_FLOW boundaries.
     const removeNextSeparator =
       !!separatorAfter &&
-      (!!separatorBefore || !getPreviousNodeSibling(token) || !getNextNodeSibling(separatorAfter));
+      (!!separatorBefore || !isNeededBefore(token) || !isNeededAfter(separatorAfter));
     const removePreviousSeparator =
-      !!separatorBefore &&
-      (!getNextNodeSibling(separatorBefore) || !getPreviousNodeSibling(separatorBefore));
+      !!separatorBefore && (!isNeededAfter(separatorBefore) || !isNeededBefore(separatorBefore));
 
     // Collapse paired separators down to one.
     nextSeparator = removeNextSeparator && removeSeparator(separatorAfter);

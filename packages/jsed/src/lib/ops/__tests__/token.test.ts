@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   canWrapLineSibling,
   createToken,
+  getParent,
   insertAfter,
   redoInsertAfter,
   redoReplaceText,
@@ -25,8 +26,38 @@ import {
   makeRawRoot,
   p,
   s,
+  sel,
   t
 } from '../../../test/util.js';
+
+describe('getParent', () => {
+  test.each([
+    ['TOKEN', p(t('a'))],
+    ['selected TOKEN', p(sel(t('a')))]
+  ])('%s', (_, html) => {
+    // arrange
+    const root = makeRawRoot(html);
+    const token = findTokenByText(root, 'a');
+
+    // act
+    const parent = getParent(token);
+
+    // assert
+    expect(parent).toBe(root.querySelector('p'));
+  });
+
+  test('selected ANCHOR', () => {
+    // arrange
+    const root = makeRawRoot(p(sel(createAnchor().outerHTML)));
+    const anchor = Array.from(root.querySelectorAll<HTMLElement>('*')).find(isAnchor)!;
+
+    // act
+    const parent = getParent(anchor);
+
+    // assert
+    expect(parent).toBe(root.querySelector('p'));
+  });
+});
 
 describe('replaceText', () => {
   test('existing TOKEN', () => {

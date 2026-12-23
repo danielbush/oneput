@@ -10,12 +10,7 @@ import {
   getPreviousNodeSibling,
   getPreviousTokenSibling
 } from '../../lib/core/sibling.js';
-import {
-  isAnchor,
-  isSelectionWrapper,
-  isToken,
-  JSED_IMPLICIT_CLASS
-} from '../../lib/core/taxonomy.js';
+import { isAnchor, isToken, JSED_IMPLICIT_CLASS } from '../../lib/core/taxonomy.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 import { isEmpty } from '../../lib/ops/focusable/empty.js';
 import { containsSelection } from '../../lib/ops/selection.js';
@@ -222,10 +217,6 @@ test('undo and redo restore document content and focus through mixed edits', tes
           const entry = history[direction === 'undo' ? position - 1 : position];
           const editing = editor.isEditing();
           const seat = editor.getCursor()?.getPlace();
-          // Replay unwraps the selection first, so FOCUS on its wrapper moves to the wrapper's parent.
-          const unwrappedFocus = isSelectionWrapper(before.focus)
-            ? before.focus.parentElement
-            : before.focus;
           // Redo of a view-mode delete only repairs focus if it removes the current focus.
           const repairsFocus = entry?.before.focus.contains(before.focus);
           editor[direction]();
@@ -250,7 +241,7 @@ test('undo and redo restore document content and focus through mixed edits', tes
             if (entry.kind === 'keepSpace') {
               // KeepInsertSpace places the cursor back on the token that owned the space on both undo and redo.
               expect(actual.focus, direction).toBe(
-                restoresFocus ? entry.before.focus : unwrappedFocus
+                restoresFocus ? entry.before.focus : before.focus
               );
             } else if (entry.kind !== 'typing' && entry.consumesSelection && direction === 'undo') {
               // snapshot() already proved focus is live and connected; head identity is not required.
@@ -265,7 +256,7 @@ test('undo and redo restore document content and focus through mixed edits', tes
               // Reseating via enterEditing() can focus the container's first editable child.
               expect(expected.focus.contains(actual.focus), direction).toBe(true);
             } else {
-              expect(actual.focus, direction).toBe(restoresFocus ? expected.focus : unwrappedFocus);
+              expect(actual.focus, direction).toBe(restoresFocus ? expected.focus : before.focus);
             }
           }
           expectAvailability();

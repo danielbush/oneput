@@ -23,9 +23,10 @@ const { FUZZ_RUNS, FUZZ_SEED } = process.env;
 // It keeps the suite's 1000 ms timeout. Deep fuzzing relies on the CI job timeout.
 const testOptions = FUZZ_RUNS === undefined ? undefined : { timeout: 0 };
 
-function fuzzParameters(): fc.Parameters<unknown> {
+function fuzzParameters<T>(examples: T[]): fc.Parameters<T> {
+  // fast-check counts examples toward numRuns, so add them to keep the random run count.
   // Keep the PR tier deterministic and leave time for DOM setup and edits.
-  if (FUZZ_RUNS === undefined) return { numRuns: 10, seed: 1 };
+  if (FUZZ_RUNS === undefined) return { examples, numRuns: examples.length + 10, seed: 1 };
 
   const numRuns = Number(FUZZ_RUNS);
   if (!/^\d+$/.test(FUZZ_RUNS) || !Number.isSafeInteger(numRuns) || numRuns < 1) {
@@ -33,13 +34,13 @@ function fuzzParameters(): fc.Parameters<unknown> {
   }
 
   // Deep fuzzing uses a fresh seed unless FUZZ_SEED pins it for replay.
-  if (FUZZ_SEED === undefined) return { numRuns };
+  if (FUZZ_SEED === undefined) return { examples, numRuns: examples.length + numRuns };
 
   const seed = Number(FUZZ_SEED);
   if (!/^-?\d+$/.test(FUZZ_SEED) || !Number.isSafeInteger(seed)) {
     throw new Error(`FUZZ_SEED must be an integer, got ${JSON.stringify(FUZZ_SEED)}`);
   }
-  return { numRuns, seed };
+  return { examples, numRuns: examples.length + numRuns, seed };
 }
 
 const textArb = fc.constantFrom('one', 'two', 'one two', 'three four five', 'foo.bar', 'a-b');
@@ -126,11 +127,11 @@ interface Snapshot {
 // - keep: focus is left where it is (undo/redo only repair if detached, and focus is connected here).
 // - keepSpace: undo and redo both place the cursor back on the token that held the kept space.
 // - cursor / typing: depend on edit mode.
-// `consumesSelection`: undo re-seats the cursor on the selection front, not its head.
+// `selectionFront`: in edit mode, undo re-seats the cursor on this TOKEN, not the selection head.
 type Edit =
   | {
       kind: 'insert' | 'paste' | 'delete' | 'keep' | 'keepSpace' | 'cursor';
-      consumesSelection?: boolean;
+      selectionFront?: HTMLElement;
     }
   | {
       kind: 'typing';
@@ -243,11 +244,21 @@ test('undo and redo restore document content and focus through mixed edits', tes
               expect(actual.focus, direction).toBe(
                 restoresFocus ? entry.before.focus : before.focus
               );
-            } else if (entry.kind !== 'typing' && entry.consumesSelection && direction === 'undo') {
-              // snapshot() already proved focus is live and connected; head identity is not required.
-              expect(doc.root.contains(actual.focus), direction).toBe(true);
+            } else if (
+              editing &&
+              entry.kind !== 'typing' &&
+              entry.selectionFront &&
+              direction === 'undo'
+            ) {
+              const place = editor.getCursor()!.getPlace();
+              expect(place, direction).toBe(entry.selectionFront);
+              expect(actual.focus.contains(place), direction).toBe(true);
             } else if (detachedByCursorReplay) {
               expect(actual.focus, direction).not.toBe(before.focus);
+            } else if (entry.kind === 'keep' && seat && !doc.root.contains(seat)) {
+              // FOCUS follows the reseated CURSOR, which stays inside the kept FOCUS.
+              expect(actual.focus.contains(editor.getCursor()!.getPlace()), direction).toBe(true);
+              expect(before.focus.contains(actual.focus), direction).toBe(true);
             } else if (
               (entry.kind === 'insert' || entry.kind === 'delete') &&
               seat &&
@@ -415,16 +426,19 @@ test('undo and redo restore document content and focus through mixed edits', tes
               if (cursor?.getSelection() && cursor.delete()) edit = { kind: 'cursor' };
               break;
             case 'typeOverSelection':
-              if (cursor?.getSelection() && cursor.replaceWithText('aa bb')) {
-                edit = { kind: 'cursor' };
+              {
+                const selectionFront = cursor?.getSelection()?.getFront();
+                if (selectionFront && cursor?.replaceWithText('aa bb')) {
+                  edit = { kind: 'cursor', selectionFront };
+                }
               }
               break;
             case 'wrapEm':
             case 'wrapStrong':
               {
-                const hadSelection = !!cursor?.getSelection();
+                const selectionFront = cursor?.getSelection()?.getFront();
                 if (cursor && cursor.wrap(action === 'wrapEm' ? 'em' : 'strong')) {
-                  edit = { kind: 'cursor', consumesSelection: hadSelection };
+                  edit = { kind: 'cursor', selectionFront };
                 }
               }
               break;
@@ -551,7 +565,18 @@ test('undo and redo restore document content and focus through mixed edits', tes
         editor.destroy();
       }
     }),
-    fuzzParameters()
+    fuzzParameters([
+      // Undoing a move removes the ANCHOR under the CURSOR.
+      [
+        '<ul><li><ul><li>one <code>one</code></li></ul></li><li></li></ul>',
+        ['handleEnter', 'wrapEm', 'moveUp', 'moveElementAfterNext', 'enterEditing']
+      ],
+      // Undoing a type-over seats the CURSOR on the SELECTION front, not its head.
+      [
+        '<blockquote><p><em>one</em></p></blockquote>',
+        ['enterEditing', 'extendNext', 'typeOverSelection']
+      ]
+    ])
   );
   expect(totalEdits).toBeGreaterThan(0);
 });

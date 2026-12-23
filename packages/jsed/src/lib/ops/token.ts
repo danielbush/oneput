@@ -4,6 +4,7 @@ import {
   isToken,
   isAnchor,
   isLineSibling,
+  isSelectionWrapper,
   JSED_TOKEN_PADDED,
   JSED_TOKEN_CLASS,
   JSED_TOKEN_COLLAPSED,
@@ -41,11 +42,15 @@ export function getValue(token: Node): string {
   return token.firstChild!.nodeValue as string;
 }
 
+/** The element that holds the TOKEN in the document, looking past a SELECTION_WRAPPER. */
 export function getParent(el: HTMLElement): HTMLElement {
   if (!isToken(el)) {
     throw new Error('getParent: called on non-token');
   }
-  const par = el.parentElement;
+  let par = el.parentElement;
+  if (isSelectionWrapper(par)) {
+    par = par!.parentElement;
+  }
   if (!par) {
     throw new Error(
       'getParent: token has no parentElement is it attached to the dom or is it an HTML element?'

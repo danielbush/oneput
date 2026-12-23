@@ -321,9 +321,7 @@ export class EditorState {
     if (!cursor?.cancelSelection()) {
       return false;
     }
-    // Unwrapping may detach FOCUS (a .jsed-selection wrapper) and leave the
-    // input showing the old anchor.
-    this.nav.repairFocus(cursor.getPlace());
+    // Unwrapping leaves the input showing the old anchor.
     cursor.reload();
     return true;
   }

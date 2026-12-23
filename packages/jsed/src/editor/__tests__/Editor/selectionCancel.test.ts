@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Controller } from '@oneput/oneput';
 import { Editor } from '../../Editor.js';
-import { em, frag, li, makeRoot, p, ul } from '../../../test/util.js';
+import { em, frag, inlineStyleHack, li, makeRoot, p, ul } from '../../../test/util.js';
 import type { JsedDocument } from '../../../JsedDocument.js';
 
 function createNullEditor(doc: JsedDocument): Editor {
@@ -236,6 +236,26 @@ describe('view-level movement with a selection', () => {
 
     // assert
     expect(selectionWrappers(doc)).toBe(0);
+    expectLiveFocusAndCursor(editor, doc);
+  });
+
+  test('p em one: selection back to the leading ANCHOR + handleDelete', () => {
+    // arrange
+    const doc = makeRoot(p(em(inlineStyleHack, 'one')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.handleEnter();
+    editor.extendNext();
+    editor.extendPrevious();
+    expect(editor.nav.getFocus()).toBe(doc.root.querySelector('p'));
+
+    // act
+    editor.handleDelete();
+
+    // assert
+    expect(editor.canUndo()).toBe(false);
+    expect(selectionWrappers(doc)).toBe(0);
+    expect(editor.nav.getFocus()).toBe(doc.root.querySelector('p'));
     expectLiveFocusAndCursor(editor, doc);
   });
 });

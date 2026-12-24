@@ -1,6 +1,7 @@
 import { err, ok, type Result } from 'neverthrow';
 import { checkPatchContent, checkPatchAttributes } from './lib/patchSafety.js';
 import { retainRoot } from './retention.js';
+import { isIgnorableNode } from '../../core/taxonomy.js';
 
 /**
  * A declarative update to one existing element.
@@ -150,9 +151,24 @@ function wouldChangeElement(element: HTMLElement, patch: ElementPatch): boolean 
   }
 
   if (patch.children === undefined) return false;
-  const current = [...element.childNodes];
-  const next = [...patch.children.childNodes];
+  const current = authoredChildNodes(element);
+  const next = authoredChildNodes(patch.children);
   return current.length !== next.length || current.some((node, i) => !node.isEqualNode(next[i]));
+}
+
+/** Copy a node's children without IGNORABLEs, so only authored content is compared. */
+function authoredChildNodes(parent: Node): ChildNode[] {
+  const copy = parent.cloneNode(true);
+  removeIgnorableNodes(copy);
+  copy.normalize();
+  return [...copy.childNodes];
+}
+
+function removeIgnorableNodes(parent: Node): void {
+  for (const child of [...parent.childNodes]) {
+    if (isIgnorableNode(child)) child.remove();
+    else removeIgnorableNodes(child);
+  }
 }
 
 /**

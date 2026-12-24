@@ -13,6 +13,7 @@ import {
 import { Editor } from '../../Editor.js';
 import type { JsedDocument } from '../../../JsedDocument.js';
 import { JSED_MARCHING_ANTS_CLASS } from '../../../lib/core/taxonomy.js';
+import { getAllowableInsertAfterTags } from '../../../lib/core/dom-rules.js';
 import { Controller } from '@oneput/oneput';
 
 /**
@@ -214,6 +215,89 @@ describe('patchElement (orchestration)', () => {
 
     // assert
     expect(target.getAttribute('aria-label')).toBe('Complete');
+
+    editor.destroy();
+  });
+});
+
+describe('after a delete leaves a DELETE_MARKER', () => {
+  it('still inserts a tbody after the remaining one', () => {
+    // arrange
+    const doc = makeRoot(
+      '<table id="t"><tbody id="b1"><tr><td>a</td></tr></tbody><tbody id="b2"><tr><td>b</td></tr></tbody></table>'
+    );
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(byId(doc, 'b2'));
+    editor.focusOps.delete();
+    editor.nav.FOCUS(byId(doc, 'b1'));
+    const option = editor.focusOps.getInsertAfterOptions().find((o) => o.id === 'tbody')!;
+
+    // act
+    const tags = getAllowableInsertAfterTags(byId(doc, 'b1'));
+    const inserted = editor.focusOps.insertNewAfter(option.spec);
+
+    // assert
+    expect(tags).toEqual(expect.arrayContaining(['tbody', 'tr']));
+    expect(inserted).toBe(true);
+
+    editor.destroy();
+  });
+
+  it('refuses an unchanged patch without recording it', () => {
+    // arrange
+    const doc = makeRoot('<div id="d">foo <em id="e" style="display:inline;">x</em> bar</div>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(byId(doc, 'e'));
+    editor.focusOps.delete();
+    const children = document.createDocumentFragment();
+    children.append('foo  bar');
+
+    // act
+    const patched = editor.focusOps.patchElement(byId(doc, 'd'), { children });
+    editor.undo();
+
+    // assert
+    expect(patched).toBe(false);
+    expect(identifyChildren(byId(doc, 'd'))).toContain('[element:em#e]');
+    expect(editor.canUndo()).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('undoes and redoes a changed patch across the delete', () => {
+    // arrange
+    const doc = makeRoot('<div id="d"><p id="p1">a</p><p id="p2">b</p></div>');
+    const editor = createNullEditor(doc);
+    editor.start();
+    const target = byId(doc, 'd');
+    editor.nav.FOCUS(byId(doc, 'p2'));
+    editor.focusOps.delete();
+    const children = document.createDocumentFragment();
+    children.append(document.createElement('hr'));
+
+    // act
+    editor.focusOps.patchElement(target, { children });
+    editor.undo();
+    editor.undo();
+
+    // assert
+    expect(identifyChildren(target)).toEqual(['[element:p#p1]', '[element:p#p2]']);
+
+    // act
+    editor.redo();
+    editor.redo();
+
+    // assert
+    expect(identifyChildren(target)).toContain('[element:hr]');
+
+    // act
+    editor.undo();
+    editor.undo();
+
+    // assert
+    expect(identifyChildren(target)).toEqual(['[element:p#p1]', '[element:p#p2]']);
 
     editor.destroy();
   });

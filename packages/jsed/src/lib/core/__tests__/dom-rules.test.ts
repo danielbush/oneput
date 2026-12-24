@@ -62,6 +62,15 @@ describe('element insert options', () => {
     expect(ids(getAllowableInsertAfterOptions(tbody))).toContain('tfoot');
   });
 
+  test('ignorable table child is skipped', () => {
+    // arrange
+    const tbody = tableChild('tbody');
+    tbody.after(document.createElement('template'));
+
+    // act & assert
+    expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody', 'tfoot', 'tr']);
+  });
+
   test('tbody can insert table header before it when missing', () => {
     const tbody = tableChild('tbody');
 

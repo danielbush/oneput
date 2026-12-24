@@ -7,7 +7,7 @@ import {
   JSED_MARCHING_ANTS_CLASS
 } from '../../../core/taxonomy.js';
 import { convertElement, redoConvertElement, undoConvertElement } from '../convert.js';
-import { moveAttributes, stripUniqueAttributes } from '../uniqueAttributes.js';
+import { moveAttributes, stripAttributes } from '../../attributes.js';
 
 describe('convertElement', () => {
   test('keeps authored attributes through undo and redo', () => {
@@ -87,7 +87,7 @@ describe('convertElement', () => {
     redoConvertElement(op);
     undoConvertElement(op);
     moveAttributes(form, other, ['title']);
-    stripUniqueAttributes(form, ['id']);
+    stripAttributes(form, ['id']);
 
     // assert
     expect(root.innerHTML).toBe('<form><input></form><div title="t"></div>');

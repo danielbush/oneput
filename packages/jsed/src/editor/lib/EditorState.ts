@@ -26,7 +26,10 @@ import type { Splitter } from '../../lib/ops/splitter.js';
 import { syntacticSplitter } from '../../lib/ops/syntacticSplit.js';
 import { addImplicitLines } from '../../lib/ops/implicitLine.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
-import { DEFAULT_UNIQUE_ATTRIBUTES } from '../../lib/ops/focusable/uniqueAttributes.js';
+import {
+  DEFAULT_UNIQUE_ATTRIBUTES,
+  withDefaultUniqueAttributes
+} from '../../lib/core/uniqueAttributes.js';
 
 export type EditorError =
   | { type: 'no-token-under-focus' }
@@ -102,7 +105,7 @@ export class EditorState {
       UndoRecorder.create(),
       readOnly,
       splitter,
-      [...new Set([...DEFAULT_UNIQUE_ATTRIBUTES, ...uniqueAttributes])]
+      withDefaultUniqueAttributes(uniqueAttributes)
     );
   }
 
@@ -130,7 +133,7 @@ export class EditorState {
       UndoRecorder.createNull(),
       readOnly,
       splitter,
-      [...new Set([...DEFAULT_UNIQUE_ATTRIBUTES, ...uniqueAttributes])]
+      withDefaultUniqueAttributes(uniqueAttributes)
     );
   }
 

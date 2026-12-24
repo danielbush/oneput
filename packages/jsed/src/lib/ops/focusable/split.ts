@@ -28,7 +28,8 @@ import {
   restoreRetainedElement,
   retainElementPosition
 } from './retention.js';
-import { DEFAULT_UNIQUE_ATTRIBUTES, moveAttributes } from './uniqueAttributes.js';
+import { DEFAULT_UNIQUE_ATTRIBUTES } from '../../core/uniqueAttributes.js';
+import { moveAttributes } from '../attributes.js';
 
 export function splitParentBefore(el: HTMLElement): void {
   const parent = el.parentElement;

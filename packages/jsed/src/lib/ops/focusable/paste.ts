@@ -13,13 +13,19 @@ import { sanitiseDocumentNodes } from '@oneput/safe-html';
  */
 import { canCreateWithAnchor } from '../../core/dom-rules.js';
 import { isInlineFlow } from '../../core/taxonomy.js';
+import { DEFAULT_UNIQUE_ATTRIBUTES } from '../../core/uniqueAttributes.js';
 import { anchorize } from '../anchor.js';
+import { stripAttributes } from '../attributes.js';
 import { removeFocus } from '../focus.js';
 import { cloneShell } from './cloneShell.js';
-import {
-  cloneWithUniqueAttributesStripped,
-  DEFAULT_UNIQUE_ATTRIBUTES
-} from './uniqueAttributes.js';
+
+/** Deep-clone an element for pasting as a new copy, without the named attributes. */
+export function cloneElement(element: HTMLElement, strip: readonly string[]): HTMLElement {
+  // Called through the prototype because a <form>'s named controls can shadow it.
+  const copy = Node.prototype.cloneNode.call(element, true) as HTMLElement;
+  stripAttributes(copy, strip);
+  return copy;
+}
 
 export function pasteBefore(pasted: HTMLElement, before: HTMLElement): HTMLElement | null {
   if (!sanitiseDocumentNodes(pasted)) return null;
@@ -31,7 +37,7 @@ export function pasteCopyBefore(
   before: HTMLElement,
   uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
 ): HTMLElement | null {
-  const copy = cloneWithUniqueAttributesStripped(pasted, uniqueAttributes);
+  const copy = cloneElement(pasted, uniqueAttributes);
   if (!sanitiseDocumentNodes(copy)) return null;
   return before.insertAdjacentElement('beforebegin', copy) as HTMLElement | null;
 }
@@ -46,7 +52,7 @@ export function pasteCopyAfter(
   after: HTMLElement,
   uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
 ): HTMLElement | null {
-  const copy = cloneWithUniqueAttributesStripped(pasted, uniqueAttributes);
+  const copy = cloneElement(pasted, uniqueAttributes);
   if (!sanitiseDocumentNodes(copy)) return null;
   return after.insertAdjacentElement('afterend', copy) as HTMLElement | null;
 }
@@ -61,7 +67,7 @@ export function pasteCopyWithin(
   within: HTMLElement,
   uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
 ): HTMLElement | null {
-  const copy = cloneWithUniqueAttributesStripped(pasted, uniqueAttributes);
+  const copy = cloneElement(pasted, uniqueAttributes);
   if (!sanitiseDocumentNodes(copy)) return null;
   return within.insertAdjacentElement('beforeend', copy) as HTMLElement | null;
 }

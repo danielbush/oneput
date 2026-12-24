@@ -24,6 +24,8 @@ import type { CursorState } from '../CursorState.js';
  * nothing follows (or precedes) the TOKEN, there is nothing to keep.
  */
 export class KeepInsertSpace implements UndoRecord {
+  readonly scope = 'cursor';
+
   static run(state: CursorState, direction: 'forward' | 'backward'): KeepInsertSpace | undefined {
     const token = state.getPlace();
     let inserted: InsertedSeparator;

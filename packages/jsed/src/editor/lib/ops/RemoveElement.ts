@@ -15,6 +15,8 @@ import type { UndoRecord } from '../../../undo/index.js';
  * promote). Undo restores the element at its prior parent/index.
  */
 export class RemoveElement implements UndoRecord {
+  readonly scope = 'focus';
+
   static run(state: EditorState, element: HTMLElement): RemoveElement | undefined {
     if (state.isEditing()) return;
     if (!element.parentElement) return;

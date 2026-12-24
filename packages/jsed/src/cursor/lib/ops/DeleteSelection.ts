@@ -40,6 +40,8 @@ function isNoopAnchorSelection(selection: CursorSelection, root: HTMLElement) {
 }
 
 export class DeleteSelection implements UndoRecord {
+  readonly scope = 'cursor';
+
   static run(state: CursorState) {
     const selection = state.selection;
     if (!selection) return;

@@ -24,6 +24,8 @@ import { continuesTypingRun, ReplaceWithText } from './ReplaceWithText.js';
 import { tokenParts } from '../../../lib/ops/splitter.js';
 
 export class InsertTextBefore implements UndoRecord {
+  readonly scope = 'cursor';
+
   static run(state: CursorState, text: string, opts?: UserInputOpts) {
     const currentToken = state.getPlace();
     // See InsertTextAfter: "abc.def", on `def`, would give "abc.X def".

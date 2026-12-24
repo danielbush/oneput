@@ -47,6 +47,7 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
   - Both CURSOR text operations (`src/cursor`) and editor-level FOCUS operations
     (`src/editor/lib`) produce `UndoRecord`s recorded on the shared `UndoRecorder`.
     A `UndoRecord` knows how to `undo`/`redo` itself against `EditorState`.
+    Its `scope` (`focus` or `cursor`) says whether replaying it leaves edit mode.
     A record that uses TOKEN's lists them in `tokens()`, so they can be restored
     before replay (see PARK in `vocabulary.md`).
   - The records replay the tripartite (do / undo / redo op-record) shape of the

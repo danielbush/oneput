@@ -15,6 +15,8 @@ import type { CursorDeleteOpts } from '../CursorTextOps.js';
 import { DeleteSelection } from './DeleteSelection.js';
 
 export class DeleteAtCursor implements UndoRecord {
+  readonly scope = 'cursor';
+
   static run(state: CursorState, { type }: CursorDeleteOpts = { type: 'tokenDeletion' }) {
     if (state.selection) {
       return DeleteSelection.run(state);

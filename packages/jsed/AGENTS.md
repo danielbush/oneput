@@ -48,6 +48,7 @@ The lowest levels
 - src/lib/ops — one module per kind of operation on a document
   - src/lib/ops/focusable — element-level ops (create, insert, move, remove, split, paste, convert, unwrap) plus FOCUSABLE lookup in `find.ts`
   - src/lib/ops/token.ts, space.ts, anchor.ts — the TOKEN/text layer
+  - src/lib/ops/attributes.ts — strip or move DOM attributes, e.g. UNIQUE_ATTRIBUTES when elements are copied or split
 
 Before writing an ad-hoc helper inside a higher-level op (for example, a raw DOM walk loop using `nextSibling`/`previousSibling`/`childNodes`), check `src/lib/core/README.md` and `src/lib/ops/`. Reuse an existing primitive, or promote a genuinely reusable one into `lib/core` or `lib/ops` instead of duplicating it locally.
 

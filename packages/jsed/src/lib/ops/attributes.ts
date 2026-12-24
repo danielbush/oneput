@@ -1,15 +1,9 @@
-/**
- * UNIQUE_ATTRIBUTES — attributes whose value identifies one element, so a copy
- * must not carry them.
- */
-export const DEFAULT_UNIQUE_ATTRIBUTES: readonly string[] = ['id'];
-
 // DOM members are called through their prototypes because a <form>'s named
 // controls can shadow them.
 
-/** Remove UNIQUE_ATTRIBUTES from a copy and its descendants, including template content. */
-export function stripUniqueAttributes(element: Element, uniqueAttributes: readonly string[]): void {
-  for (const name of uniqueAttributes) {
+/** Remove the named attributes from an element and its descendants, including template content. */
+export function stripAttributes(element: Element, names: readonly string[]): void {
+  for (const name of names) {
     Element.prototype.removeAttribute.call(element, name);
   }
   const children =
@@ -19,18 +13,8 @@ export function stripUniqueAttributes(element: Element, uniqueAttributes: readon
           element
         ) as HTMLCollection);
   for (const child of children) {
-    stripUniqueAttributes(child, uniqueAttributes);
+    stripAttributes(child, names);
   }
-}
-
-/** Deep-clone an element for pasting as a new copy. */
-export function cloneWithUniqueAttributesStripped(
-  element: HTMLElement,
-  uniqueAttributes: readonly string[]
-): HTMLElement {
-  const copy = Node.prototype.cloneNode.call(element, true) as HTMLElement;
-  stripUniqueAttributes(copy, uniqueAttributes);
-  return copy;
 }
 
 /** Move whichever of the named attributes `from` has onto `to`, and return their names. */

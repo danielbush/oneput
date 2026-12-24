@@ -12,7 +12,8 @@ import {
   isOpaque,
   isRendered,
   isToken,
-  JSED_OPAQUE_CLASS
+  JSED_OPAQUE_CLASS,
+  JSED_SELECTION_CLASS
 } from '../taxonomy.js';
 import { tokenizeLineAt } from '../../ops/tokenize.js';
 
@@ -229,6 +230,18 @@ describe('focus navigation predicates', () => {
     expect(isNavigableFocusCandidate(hiddenParent)).toBe(false);
     expect(isFocusable(focus)).toBe(true);
     expect(isNavigableFocusable(focus)).toBe(false);
+  });
+
+  test('SELECTION_WRAPPER: structural only', () => {
+    // arrange
+    const doc = makeRoot(
+      p(`<span id="selection" class="${JSED_SELECTION_CLASS}" style="display:inline;">a</span>`)
+    );
+    const selection = byId(doc, 'selection');
+
+    // act & assert
+    expect(isFocusable(selection)).toBe(true);
+    expect(isNavigableFocusable(selection)).toBe(false);
   });
 });
 

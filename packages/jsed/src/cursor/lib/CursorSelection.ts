@@ -104,29 +104,11 @@ export class CursorSelection {
   private growBack(next: HTMLElement): void {
     const wrapper = this.wrappers[this.wrappers.length - 1];
     if (wrapper.parentNode === next.parentNode) {
-      let node: Node | null = wrapper.nextSibling;
-      while (node && node !== next) {
-        const following: Node | null = node.nextSibling;
-        wrapper.appendChild(node);
-        node = following;
-      }
-      if (node === next) {
-        // Pull in SEPARATOR eg just before an em-tag...
-        // GOTCHA: scan for separator BEFORE we appendChild(next)!
-        const sepAfter = getSeparatorAfter(next);
-        wrapper.appendChild(next);
-        if (sepAfter) {
-          next.after(sepAfter);
-        }
-      }
+      // Pull in SEPARATOR eg just before an em-tag...
+      this.appendThrough(wrapper, getSeparatorAfter(next) ?? next);
     } else {
       // Pull in any SEPARATOR eg just after an em-tag...
-      const sepBefore = getSeparatorBefore(next);
-      const wrapper = this.openWrapper(next);
-      this.wrappers.push(wrapper);
-      if (sepBefore) {
-        next.before(sepBefore);
-      }
+      this.wrappers.push(this.openWrapper(next, getSeparatorBefore(next) ?? next));
     }
   }
 
@@ -186,16 +168,26 @@ export class CursorSelection {
     }
   }
 
-  private openWrapper(el: HTMLElement): HTMLElement {
+  /** Wrap `el`, from `first` through any SEPARATOR after it. */
+  private openWrapper(el: HTMLElement, first: Node = el): HTMLElement {
     const wrapper = el.ownerDocument.createElement('span');
     wrapper.className = JSED_SELECTION_CLASS;
-    el.before(wrapper);
-    const sepAfter = getSeparatorAfter(el);
-    wrapper.appendChild(el);
-    if (sepAfter) {
-      el.after(sepAfter);
-    }
+    (first as ChildNode).before(wrapper);
+    this.appendThrough(wrapper, getSeparatorAfter(el) ?? el);
     return wrapper;
+  }
+
+  /**
+   * Move the siblings after `wrapper`, up to and including `last`, into it.
+   * The run moves whole so that DELETE_MARKERs keep their order.
+   */
+  private appendThrough(wrapper: HTMLElement, last: Node): void {
+    let node = wrapper.nextSibling;
+    while (node) {
+      const following = node === last ? null : node.nextSibling;
+      wrapper.appendChild(node);
+      node = following;
+    }
   }
 
   private unwrap(wrapper: HTMLElement): void {

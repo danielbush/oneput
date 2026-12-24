@@ -1,5 +1,10 @@
 import type { JsedDocument, JsedFocusRequestEvent } from '../types.js';
-import { isFocusable, isToken, JSED_APP_ROOT_ID } from '../lib/core/taxonomy.js';
+import {
+  isFocusable,
+  isSelectionWrapper,
+  isToken,
+  JSED_APP_ROOT_ID
+} from '../lib/core/taxonomy.js';
 import * as token from '../lib/ops/token.js';
 import { addFocus, addFocusSibling, removeFocus, removeSiblingFocus } from '../lib/ops/focus.js';
 import {
@@ -331,11 +336,15 @@ export class Nav {
   /**
    * Request FOCUS for an element `el`, if request is allow, focus.
    *
-   * CURSOR is checked first.
+   * CURSOR is checked first. A SELECTION_WRAPPER stands for its parent.
    */
   REQUEST_FOCUS(el: Element | EventTarget | null): void {
     if (!el) {
       return;
+    }
+    // Resolve before asking: a listener may remove the wrapper.
+    if (isSelectionWrapper(el as Node)) {
+      el = (el as Element).parentElement;
     }
     // If there are no listeners, we'll assume ok = true.
     if (isFocusable(el)) {

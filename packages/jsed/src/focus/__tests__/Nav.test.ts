@@ -1,5 +1,18 @@
 import { describe, it, test, expect } from 'vitest';
-import { byId, div, frag, li, makeRoot, p, script, ul } from '../../test/util.js';
+import {
+  byId,
+  div,
+  em,
+  frag,
+  inlineStyleHack,
+  li,
+  makeRoot,
+  p,
+  script,
+  sel,
+  t,
+  ul
+} from '../../test/util.js';
 import { Nav, type OnRequestFocus } from '../Nav.js';
 import type { JsedFocusRequestEvent } from '../../types.js';
 import { JSED_FOCUS_CLASS, JSED_FOCUS_SIBLING } from '../../lib/core/taxonomy.js';
@@ -914,5 +927,43 @@ describe('OPAQUE', () => {
 
     // assert
     // expect(doc.active).toEqual(doc.document.getElementById('div2'));
+  });
+});
+
+describe('SELECTION_WRAPPER', () => {
+  test('REQUEST_FOCUS focuses its parent', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, sel(t('a'))));
+    const requests = trackFocusRequests();
+    const nav = new Nav(doc, requests.onFocusRequest);
+    const wrapper = byId(doc, 'p1').firstElementChild;
+
+    // act
+    nav.REQUEST_FOCUS(wrapper);
+
+    // assert
+    expectFocusedElement(doc, byId(doc, 'p1'));
+    expect(requests.data).toEqual([
+      { type: 'FOCUS_REQUEST', targetType: 'FOCUSABLE', element: byId(doc, 'p1') }
+    ]);
+  });
+
+  test('SIB_NEXT skips it', () => {
+    // arrange
+    const doc = makeRoot(
+      p(
+        em({ id: 'e1', ...inlineStyleHack }, 'a'),
+        sel(t('b')),
+        em({ id: 'e2', ...inlineStyleHack }, 'c')
+      )
+    );
+    const nav = new Nav(doc);
+    nav.FOCUS(byId(doc, 'e1'));
+
+    // act
+    nav.SIB_NEXT();
+
+    // assert
+    expectFocusedElement(doc, byId(doc, 'e2'));
   });
 });

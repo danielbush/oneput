@@ -1,6 +1,8 @@
 import { describe, test, expect } from 'vitest';
 import {
+  byId,
   em,
+  findTokenByText,
   frag,
   identifyChildren,
   inlineStyleHack,
@@ -16,6 +18,7 @@ import { Tokenizer } from '../../../lib/ops/Tokenizer.js';
 import { EditorEventsEmitter } from '../../../editor/index.js';
 import { UndoRecorder } from '../../../undo/index.js';
 import { getValue } from '../../../lib/ops/token.js';
+import { deleteElement } from '../../../lib/ops/focusable/remove.js';
 import {
   JSED_ANCHOR_CLASS,
   JSED_SELECTION_CLASS,
@@ -455,5 +458,68 @@ describe('CursorSelection', () => {
     expect(headValue(selection)).toBe('c');
     expect(selectedTokenValues(doc)).toEqual(['c']);
     expect(wrapperCount(doc)).toBe(1);
+  });
+});
+
+describe('CursorSelection with a DELETE_MARKER beside a SEPARATOR', () => {
+  test('seed: marker after TOKEN', () => {
+    // arrange
+    const doc = makeRoot(p(t('a'), em({ id: 'gone' }, 'x'), s(), t('b')));
+    deleteElement(byId(doc, 'gone'));
+    const a = findTokenByText(doc.root, 'a');
+
+    // act
+    seed(doc, a).collapse();
+
+    // assert
+    expect(identifyChildren(doc.root.firstChild)).toEqual([
+      'a',
+      '[deleted-element]',
+      '[nodeType=3:" "]',
+      'b'
+    ]);
+  });
+
+  test('grow next: marker after TOKEN', () => {
+    // arrange
+    const doc = makeRoot(p(t('a'), s(), t('b'), em({ id: 'gone' }, 'x'), s(), t('c')));
+    deleteElement(byId(doc, 'gone'));
+    const a = findTokenByText(doc.root, 'a');
+    const selection = seed(doc, a);
+
+    // act
+    selection.extendNext();
+    selection.collapse();
+
+    // assert
+    expect(identifyChildren(doc.root.firstChild)).toEqual([
+      'a',
+      '[nodeType=3:" "]',
+      'b',
+      '[deleted-element]',
+      '[nodeType=3:" "]',
+      'c'
+    ]);
+  });
+
+  test('grow next into new parent: marker before TOKEN', () => {
+    // arrange
+    const doc = makeRoot(p(em(inlineStyleHack, t('a')), s(), em({ id: 'gone' }, 'x'), t('b')));
+    deleteElement(byId(doc, 'gone'));
+    const a = findTokenByText(doc.root, 'a');
+    const selection = seed(doc, a);
+
+    // act
+    selection.extendNext();
+    selection.collapse();
+
+    // assert
+    expect(identifyChildren(doc.root.firstChild)).toEqual([
+      '[element:em]',
+      '[nodeType=3:" "]',
+      '[deleted-element]',
+      'b'
+    ]);
+    expect(identifyChildren(doc.root.firstChild?.firstChild)).toEqual(['a']);
   });
 });

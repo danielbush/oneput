@@ -251,7 +251,7 @@ export function isNavigableFocusCandidate(
 export function isNavigableFocusable(
   el: EventTarget | Element | null | undefined
 ): el is HTMLElement {
-  return isFocusable(el) && isRendered(el);
+  return isFocusable(el) && !isSelectionWrapper(el) && isRendered(el);
 }
 
 /** Test whether browser rendering state exposes an element. */

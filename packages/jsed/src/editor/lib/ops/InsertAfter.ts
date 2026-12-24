@@ -18,6 +18,8 @@ import type { UndoRecord } from '../../../undo/index.js';
  * {@link insert.undoInsertElementAfter} / {@link insert.redoInsertElementAfter}).
  */
 export class InsertAfter implements UndoRecord {
+  readonly scope = 'focus';
+
   static run(state: EditorState, spec: ElementSpec): InsertAfter | undefined {
     if (state.isEditing()) return;
     const focus = state.nav.getFocus();

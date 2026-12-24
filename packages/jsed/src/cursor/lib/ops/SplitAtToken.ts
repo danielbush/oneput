@@ -21,6 +21,8 @@ type SplitResult = RecursiveSplitBeforeAction | RecursiveSplitAfterAction;
  * In view mode, repair FOCUS if undo removes its target.
  */
 export class SplitAtToken implements UndoRecord {
+  readonly scope = 'cursor';
+
   static run(state: CursorState) {
     const child = state.getPlace();
     const line = getLine(child); // GOTCHA - always pre-calculate this, don't use in isCeiling below.

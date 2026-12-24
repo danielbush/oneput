@@ -41,6 +41,8 @@ export function continuesTypingRun(
 }
 
 export class ReplaceWithText implements UndoRecord {
+  readonly scope = 'cursor';
+
   static run(state: CursorState, text: string, opts?: UserInputOpts) {
     if (state.selection) {
       return ReplaceSelectionWithText.run(state, text, opts);

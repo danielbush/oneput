@@ -5,7 +5,11 @@ import type { UndoRecord } from './UndoRecorder.js';
  * Treat several ordered undo records as one user-level change.
  */
 export class CompositeUndoRecord implements UndoRecord {
-  constructor(public readonly records: readonly UndoRecord[]) {}
+  readonly scope: UndoRecord['scope'];
+
+  constructor(public readonly records: readonly UndoRecord[]) {
+    this.scope = records.some((record) => record.scope === 'focus') ? 'focus' : 'cursor';
+  }
 
   undo(state: EditorState): void {
     for (let index = this.records.length - 1; index >= 0; index -= 1) {

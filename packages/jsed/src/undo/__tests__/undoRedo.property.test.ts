@@ -217,10 +217,13 @@ test('undo and redo restore document content and focus through mixed edits', tes
         const replay = (direction: 'undo' | 'redo', before: Snapshot) => {
           const entry = history[direction === 'undo' ? position - 1 : position];
           const editing = editor.isEditing();
-          const seat = editor.getCursor()?.getPlace();
           // Redo of a view-mode delete only repairs focus if it removes the current focus.
           const repairsFocus = entry?.before.focus.contains(before.focus);
+          // FOCUS records leave edit mode, then follow the view-mode contract.
+          const cursorEntry =
+            entry?.kind === 'cursor' || entry?.kind === 'typing' || entry?.kind === 'keepSpace';
           editor[direction]();
+          if (entry) expect(editor.isEditing(), direction).toBe(editing && cursorEntry);
           const actual = snapshot();
           if (!entry) {
             expectContent(actual, before, direction);
@@ -255,17 +258,6 @@ test('undo and redo restore document content and focus through mixed edits', tes
               expect(actual.focus.contains(place), direction).toBe(true);
             } else if (detachedByCursorReplay) {
               expect(actual.focus, direction).not.toBe(before.focus);
-            } else if (entry.kind === 'keep' && seat && !doc.root.contains(seat)) {
-              // FOCUS follows the reseated CURSOR, which stays inside the kept FOCUS.
-              expect(actual.focus.contains(editor.getCursor()!.getPlace()), direction).toBe(true);
-              expect(before.focus.contains(actual.focus), direction).toBe(true);
-            } else if (
-              (entry.kind === 'insert' || entry.kind === 'delete') &&
-              seat &&
-              !doc.root.contains(seat)
-            ) {
-              // Reseating via enterEditing() can focus the container's first editable child.
-              expect(expected.focus.contains(actual.focus), direction).toBe(true);
             } else {
               expect(actual.focus, direction).toBe(restoresFocus ? expected.focus : before.focus);
             }
@@ -575,6 +567,11 @@ test('undo and redo restore document content and focus through mixed edits', tes
       [
         '<blockquote><p><em>one</em></p></blockquote>',
         ['enterEditing', 'extendNext', 'typeOverSelection']
+      ],
+      // Undoing a FOCUS op while editing leaves edit mode (seed 21).
+      [
+        '<p><em>one</em> <code>one</code></p>',
+        ['delete', 'enterEditing', 'undo', 'insertAfterLetter']
       ]
     ])
   );

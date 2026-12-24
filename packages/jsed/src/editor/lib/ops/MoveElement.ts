@@ -15,6 +15,8 @@ import type { UndoRecord } from '../../../undo/index.js';
  * reorder, promote, and demote.
  */
 export class MoveElement implements UndoRecord {
+  readonly scope = 'focus';
+
   static run(
     state: EditorState,
     element: HTMLElement,

@@ -243,3 +243,92 @@ describe('EditorState.serializeElement', () => {
     state.destroy();
   });
 });
+
+describe('EditorState undo / redo while editing', () => {
+  test('undo delete: exit / FOCUS restored element', () => {
+    // arrange
+    const doc = makeRoot('<p><em>one</em> <code>one</code></p>');
+    const state = EditorState.createNull({
+      document: doc,
+      userInput: Controller.createNull().input
+    });
+    state.start();
+    const em = doc.root.querySelector('em')!;
+    state.nav.FOCUS(em);
+    state.focusOps.delete();
+    state.enterEditing(doc.root.querySelector('code')!);
+
+    // act
+    state.undo();
+
+    // assert
+    expect(state.isEditing()).toBe(false);
+    expect(state.nav.getFocus()).toBe(em);
+    expect(doc.root.querySelector(`.${JSED_CURSOR_MARKER_CLASS}`)).toBeNull();
+    state.destroy();
+  });
+
+  test('undo insert before: exit / FOCUS prior element', () => {
+    // arrange
+    const doc = makeRoot('<p></p><ul><li></li></ul>');
+    const state = EditorState.createNull({
+      document: doc,
+      userInput: Controller.createNull().input
+    });
+    state.start();
+    const ul = doc.root.querySelector('ul')!;
+    state.ops.moveDown();
+    state.focusOps.insertNewBefore({ tagName: 'p' });
+    state.enterEditing();
+    state.ops.movePrevious();
+
+    // act
+    state.undo();
+
+    // assert
+    expect(state.isEditing()).toBe(false);
+    expect(state.nav.getFocus()).toBe(ul);
+    state.destroy();
+  });
+
+  test('redo FOCUS record: exit', () => {
+    // arrange
+    const doc = makeRoot(p('one') + p({ id: 'p2' }, 'two'));
+    const state = EditorState.createNull({
+      document: doc,
+      userInput: Controller.createNull().input
+    });
+    state.start();
+    state.focusOps.insertNewAfter({ tagName: 'p' });
+    const inserted = state.nav.getFocus();
+    state.undo();
+    state.enterEditing(byId(doc, 'p2'));
+
+    // act
+    state.redo();
+
+    // assert
+    expect(state.isEditing()).toBe(false);
+    expect(state.nav.getFocus()).toBe(inserted);
+    state.destroy();
+  });
+
+  test('CURSOR record: keep editing', () => {
+    // arrange
+    const doc = makeRoot(p('one two'));
+    const state = EditorState.createNull({
+      document: doc,
+      userInput: Controller.createNull().input
+    });
+    state.start();
+    state.enterEditing();
+    state.cursor!.replaceWithText('three');
+
+    // act & assert
+    state.undo();
+    expect(state.isEditing()).toBe(true);
+    state.redo();
+    expect(state.isEditing()).toBe(true);
+    state.destroy();
+  });
+});

@@ -19,6 +19,8 @@ import {
  * Editor-level operation for patching an existing element.
  */
 export class PatchElement implements UndoRecord {
+  readonly scope = 'focus';
+
   /**
    * Apply a patch, or return undefined when its requested state is unchanged.
    */

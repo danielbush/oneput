@@ -396,6 +396,9 @@ export class EditorState {
   /**
    * Pop and replay one undo or redo record, then repair the CURSOR and announce it.
    *
+   * Replaying a FOCUS-mode operation (such as delete, move, or insert) moves FOCUS
+   * without the CURSOR, so it exits edit mode first.
+   *
    * Emits `stale-tokens` and leaves the history alone when something else changed the record's text.
    */
   private applyHistory(direction: 'undo' | 'redo') {
@@ -407,6 +410,9 @@ export class EditorState {
     if (restored.isErr()) {
       this.eventsEmitter.emitError(restored.error);
       return;
+    }
+    if (rec.scope === 'focus' && this.isEditing()) {
+      this.exitEditing();
     }
     if (direction === 'undo') {
       this.history.popUndo();

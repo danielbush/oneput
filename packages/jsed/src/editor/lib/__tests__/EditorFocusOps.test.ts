@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   byId,
   em,
+  findTokenByText,
   frag,
   identifyChildren,
   inlineStyleHack,
@@ -790,6 +791,137 @@ describe('cancel cut/copy on mutation (orchestration)', () => {
       '[element:p#p2]',
       '[element:p#p1]'
     ]);
+
+    editor.destroy();
+  });
+});
+
+describe('unique attributes (orchestration)', () => {
+  const uniqueAttributes = ['data-idable'];
+  const values = (el: Element) => [el.getAttribute('id'), el.getAttribute('data-idable')];
+
+  function start(html: string) {
+    const doc = makeRoot(html);
+    const editor = Editor.createNull({
+      document: doc,
+      userInput: Controller.createNull().input,
+      uniqueAttributes
+    });
+    editor.start();
+    return { doc, editor };
+  }
+
+  it('keeps them across convert, undo and redo', () => {
+    // arrange
+    const { doc, editor } = start('<p id="p1" data-idable="u1">foo</p>');
+    const original = byId(doc, 'p1');
+    editor.nav.REQUEST_FOCUS(original);
+    editor.focusOps.copy();
+
+    // act
+    editor.focusOps.convert('h2');
+    const converted = byId(doc, 'p1');
+
+    // assert
+    expect(converted.tagName).toBe('H2');
+    expect(values(converted)).toEqual(['p1', 'u1']);
+    expect(converted.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(byId(doc, 'p1')).toBe(original);
+    expect(values(original)).toEqual(['p1', 'u1']);
+    expect(original.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+
+    // act
+    editor.redo();
+
+    // assert
+    expect(byId(doc, 'p1')).toBe(converted);
+    expect(values(converted)).toEqual(['p1', 'u1']);
+
+    editor.destroy();
+  });
+
+  it('strips them from a pasted copy and its descendants', () => {
+    // arrange
+    const { doc, editor } = start(
+      '<div id="d" data-idable="u1"><p id="p1" data-idable="u2">foo</p></div>'
+    );
+    const source = byId(doc, 'd');
+    editor.nav.REQUEST_FOCUS(source);
+    editor.focusOps.copy();
+    const all = (el: Element) => [el, el.querySelector('p')!].map(values);
+
+    // act
+    editor.focusOps.pasteAfter();
+    const copy = source.nextElementSibling!;
+
+    // assert
+    expect(all(copy)).toEqual([
+      [null, null],
+      [null, null]
+    ]);
+    expect(all(source)).toEqual([
+      ['d', 'u1'],
+      ['p1', 'u2']
+    ]);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(copy.isConnected).toBe(false);
+    expect(all(source)).toEqual([
+      ['d', 'u1'],
+      ['p1', 'u2']
+    ]);
+
+    // act
+    editor.redo();
+
+    // assert
+    expect(copy.isConnected).toBe(true);
+    expect(all(copy)).toEqual([
+      [null, null],
+      [null, null]
+    ]);
+
+    editor.destroy();
+  });
+
+  it.each([
+    { title: 'start-of-line', token: 'hello', first: [null, null], second: ['p1', 'u1'] },
+    { title: 'mid-line', token: 'world', first: ['p1', 'u1'], second: [null, null] }
+  ])('places them on the content line after a $title split', ({ token, first, second }) => {
+    // arrange
+    const { doc, editor } = start('<p id="p1" data-idable="u1">hello world</p>');
+    const line = byId(doc, 'p1');
+    editor.enterEditing(line);
+    editor.getCursor()!.place(findTokenByText(line, token));
+    editor.getCursor()!.setInsertState('CURSOR_INSERT_BEFORE');
+
+    // act
+    editor.handleEnter();
+    const peer = line.nextElementSibling!;
+
+    // assert
+    expect([line, peer].map(values)).toEqual([first, second]);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(peer.isConnected).toBe(false);
+    expect(values(line)).toEqual(['p1', 'u1']);
+
+    // act
+    editor.redo();
+
+    // assert
+    expect([line, peer].map(values)).toEqual([first, second]);
 
     editor.destroy();
   });

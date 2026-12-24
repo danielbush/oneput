@@ -35,4 +35,16 @@ describe('cloneShell', () => {
     expect(element.className).toBe(JSED_MARCHING_ANTS_CLASS);
     expect(element.textContent).toBe('a');
   });
+
+  test('drops configured unique attributes', () => {
+    // arrange
+    const element = byId(makeRoot('<p id="p1" data-idable="u1" data-x="x">a</p>'), 'p1');
+
+    // act
+    const shell = cloneShell(element, ['id', 'data-idable']);
+
+    // assert
+    expect(shell.getAttributeNames()).toEqual(['data-x']);
+    expect(element.getAttribute('data-idable')).toBe('u1');
+  });
 });

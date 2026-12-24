@@ -1,9 +1,13 @@
 import { removeMarchingAnts } from '../marchingAnts.js';
+import { DEFAULT_UNIQUE_ATTRIBUTES, stripUniqueAttributes } from './uniqueAttributes.js';
 
-/** Clone an element without its children, or the id and cut/copy marker that belong only to the original. */
-export function cloneShell(element: HTMLElement): HTMLElement {
+/** Clone an element without its children, or the UNIQUE_ATTRIBUTES and cut/copy marker that belong only to the original. */
+export function cloneShell(
+  element: HTMLElement,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
+): HTMLElement {
   const shell = element.cloneNode(false) as HTMLElement;
-  shell.removeAttribute('id');
+  stripUniqueAttributes(shell, uniqueAttributes);
   removeMarchingAnts(shell);
   return shell;
 }

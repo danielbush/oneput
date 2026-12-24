@@ -5,7 +5,7 @@ import {
   JSED_FOCUS_CLASS,
   JSED_MARCHING_ANTS_CLASS
 } from '../../../core/taxonomy';
-import { copyEmptyNext, copyEmptyPrevious } from '../paste';
+import { copyEmptyNext, copyEmptyPrevious, pasteCopyAfter } from '../paste';
 
 describe('copyEmptyNext', () => {
   test('copies an empty FOCUSABLE after target with an ANCHOR when tag supports anchors', () => {
@@ -91,4 +91,37 @@ test.each([copyEmptyNext, copyEmptyPrevious])('cut target: %s drops id and marke
   expect(empty?.hasAttribute('id')).toBe(false);
   expect(empty?.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
   expect(target.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
+});
+
+describe('pasteCopyAfter', () => {
+  test('strips unique attributes from the copy and descendants', () => {
+    // arrange
+    const doc = makeRoot('<p id="p1" data-idable="u1"><em id="e1" data-idable="u2">a</em></p>');
+    const source = byId(doc, 'p1');
+
+    // act
+    const copy = pasteCopyAfter(source, source, ['id', 'data-idable'])!;
+
+    // assert
+    expect([copy, ...copy.querySelectorAll('*')].flatMap((el) => el.getAttributeNames())).toEqual(
+      []
+    );
+    expect(source.querySelector('em')!.getAttribute('data-idable')).toBe('u2');
+  });
+
+  test('strips unique attributes inside template content', () => {
+    // arrange
+    const doc = makeRoot(
+      '<div id="d"><template><p id="inner" data-idable="u1">x</p></template></div>'
+    );
+    const source = byId(doc, 'd');
+
+    // act
+    const copy = pasteCopyAfter(source, source, ['id', 'data-idable'])!;
+
+    // assert
+    const inner = (el: Element) => el.querySelector('template')!.content.querySelector('p')!;
+    expect(inner(copy).getAttributeNames()).toEqual([]);
+    expect(inner(source).getAttributeNames()).toEqual(['id', 'data-idable']);
+  });
 });

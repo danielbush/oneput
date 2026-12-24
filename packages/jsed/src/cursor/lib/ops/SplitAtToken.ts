@@ -28,9 +28,8 @@ export class SplitAtToken implements UndoRecord {
     // Cursor decorations are transient and cannot serve as replay positions.
     state.clearInsertState();
 
-    const result: SplitResult = splitBefore
-      ? recSplitBeforeChild(child, (el) => el === line)
-      : recSplitAfterChild(child, (el) => el === line);
+    const recSplit = splitBefore ? recSplitBeforeChild : recSplitAfterChild;
+    const result: SplitResult = recSplit(child, (el) => el === line, state.uniqueAttributes);
 
     const { parent, peer } = result.bottomSplit;
     const changes = splitBefore ? normalize(parent, peer) : normalize(peer);

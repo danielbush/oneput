@@ -21,6 +21,7 @@ import {
   undoInsertBefore
 } from '../../token';
 import { detokenizeLine, tokenizeLineAt } from '../../tokenize';
+import { JSED_ANCHOR_CLASS } from '../../../core/taxonomy';
 import {
   recSplitAfterChild,
   recSplitBeforeChild,
@@ -320,5 +321,111 @@ describe('undoRecSplit / redoRecSplit', () => {
 
     // act & assert
     expect(() => redoRecSplit(split)).toThrow('undo has not run');
+  });
+});
+
+describe('split UNIQUE_ATTRIBUTES', () => {
+  const unique = ['id', 'data-idable'];
+  const values = (el: Element) => unique.map((name) => el.getAttribute(name));
+
+  test('before first child: move to peer, undo, redo', () => {
+    // arrange
+    const doc = makeRoot(
+      '<p id="p1" data-idable="u1"><em id="e1" data-idable="u2"><span id="c">a</span></em></p>'
+    );
+    const parent = byId(doc, 'p1');
+
+    // act
+    const result = recSplitBeforeChild(byId(doc, 'c'), (el) => el === parent, unique);
+    const peer = result.topSplit.peer;
+    const innerPeer = result.bottomSplit.peer;
+
+    // assert
+    expect([parent, peer, innerPeer].map(values)).toEqual([
+      [null, null],
+      ['p1', 'u1'],
+      ['e1', 'u2']
+    ]);
+
+    // act
+    undoRecSplit(result);
+
+    // assert
+    expect(values(parent)).toEqual(['p1', 'u1']);
+    expect(values(parent.querySelector('em')!)).toEqual(['e1', 'u2']);
+
+    // act
+    redoRecSplit(result);
+
+    // assert
+    expect([parent, peer, innerPeer].map(values)).toEqual([
+      [null, null],
+      ['p1', 'u1'],
+      ['e1', 'u2']
+    ]);
+  });
+
+  test('mid split: stay on parent', () => {
+    // arrange
+    const doc = makeRoot('<p id="p1" data-idable="u1"><span>a</span><span id="c">b</span></p>');
+
+    // act
+    const { parent, peer } = splitBeforeChild(byId(doc, 'c'), unique);
+
+    // assert
+    expect([parent, peer].map(values)).toEqual([
+      ['p1', 'u1'],
+      [null, null]
+    ]);
+  });
+
+  test('authored void element before child: stay on parent', () => {
+    // arrange
+    const doc = makeRoot('<p id="p1" data-idable="u1"><br><span id="c">b</span></p>');
+
+    // act
+    const { parent, peer } = splitBeforeChild(byId(doc, 'c'), unique);
+
+    // assert
+    expect([parent, peer].map(values)).toEqual([
+      ['p1', 'u1'],
+      [null, null]
+    ]);
+  });
+
+  test('neither side has content: stay on parent', () => {
+    // arrange
+    const doc = makeRoot(
+      `<p id="p1" data-idable="u1"><span id="c" class="${JSED_ANCHOR_CLASS}"></span></p>`
+    );
+
+    // act
+    const { parent, peer } = splitBeforeChild(byId(doc, 'c'), unique);
+
+    // assert
+    expect([parent, peer].map(values)).toEqual([
+      ['p1', 'u1'],
+      [null, null]
+    ]);
+  });
+
+  test.each([
+    { side: 'before', split: recSplitBeforeChild },
+    { side: 'after', split: recSplitAfterChild }
+  ])('empty line with wrapped anchor, split $side: stay on parent', ({ split }) => {
+    // arrange
+    const doc = makeRoot(
+      `<p id="p1" data-idable="u1"><em><span id="c" class="${JSED_ANCHOR_CLASS}"></span></em></p>`
+    );
+    const parent = byId(doc, 'p1');
+
+    // act
+    const result = split(byId(doc, 'c'), (el) => el === parent, unique);
+
+    // assert
+    expect([parent, result.topSplit.peer].map(values)).toEqual([
+      ['p1', 'u1'],
+      [null, null]
+    ]);
   });
 });

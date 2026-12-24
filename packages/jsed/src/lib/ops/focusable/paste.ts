@@ -16,14 +16,22 @@ import { isInlineFlow } from '../../core/taxonomy.js';
 import { anchorize } from '../anchor.js';
 import { removeFocus } from '../focus.js';
 import { cloneShell } from './cloneShell.js';
+import {
+  cloneWithUniqueAttributesStripped,
+  DEFAULT_UNIQUE_ATTRIBUTES
+} from './uniqueAttributes.js';
 
 export function pasteBefore(pasted: HTMLElement, before: HTMLElement): HTMLElement | null {
   if (!sanitiseDocumentNodes(pasted)) return null;
   return before.insertAdjacentElement('beforebegin', pasted) as HTMLElement | null;
 }
 
-export function pasteCopyBefore(pasted: HTMLElement, before: HTMLElement): HTMLElement | null {
-  const copy = pasted.cloneNode(true) as HTMLElement;
+export function pasteCopyBefore(
+  pasted: HTMLElement,
+  before: HTMLElement,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
+): HTMLElement | null {
+  const copy = cloneWithUniqueAttributesStripped(pasted, uniqueAttributes);
   if (!sanitiseDocumentNodes(copy)) return null;
   return before.insertAdjacentElement('beforebegin', copy) as HTMLElement | null;
 }
@@ -33,8 +41,12 @@ export function pasteAfter(pasted: HTMLElement, after: HTMLElement): HTMLElement
   return after.insertAdjacentElement('afterend', pasted) as HTMLElement | null;
 }
 
-export function pasteCopyAfter(pasted: HTMLElement, after: HTMLElement): HTMLElement | null {
-  const copy = pasted.cloneNode(true) as HTMLElement;
+export function pasteCopyAfter(
+  pasted: HTMLElement,
+  after: HTMLElement,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
+): HTMLElement | null {
+  const copy = cloneWithUniqueAttributesStripped(pasted, uniqueAttributes);
   if (!sanitiseDocumentNodes(copy)) return null;
   return after.insertAdjacentElement('afterend', copy) as HTMLElement | null;
 }
@@ -44,18 +56,25 @@ export function pasteWithin(pasted: HTMLElement, within: HTMLElement): HTMLEleme
   return within.insertAdjacentElement('beforeend', pasted) as HTMLElement | null;
 }
 
-export function pasteCopyWithin(pasted: HTMLElement, within: HTMLElement): HTMLElement | null {
-  const copy = pasted.cloneNode(true) as HTMLElement;
+export function pasteCopyWithin(
+  pasted: HTMLElement,
+  within: HTMLElement,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
+): HTMLElement | null {
+  const copy = cloneWithUniqueAttributesStripped(pasted, uniqueAttributes);
   if (!sanitiseDocumentNodes(copy)) return null;
   return within.insertAdjacentElement('beforeend', copy) as HTMLElement | null;
 }
 
-export function copyEmptyNext(target: HTMLElement): HTMLElement | null {
+export function copyEmptyNext(
+  target: HTMLElement,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
+): HTMLElement | null {
   if (isInlineFlow(target)) {
     // Use cursor ops eg wrap text in em; copying empty after would be weird
     return null;
   }
-  const empty = cloneShell(target);
+  const empty = cloneShell(target, uniqueAttributes);
   if (!sanitiseDocumentNodes(empty)) return null;
   removeFocus(empty);
   target.insertAdjacentElement('afterend', empty);
@@ -65,12 +84,15 @@ export function copyEmptyNext(target: HTMLElement): HTMLElement | null {
   return empty;
 }
 
-export function copyEmptyPrevious(target: HTMLElement): HTMLElement | null {
+export function copyEmptyPrevious(
+  target: HTMLElement,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
+): HTMLElement | null {
   if (isInlineFlow(target)) {
     // Use cursor ops eg wrap text in em; copying empty after would be weird
     return null;
   }
-  const empty = cloneShell(target);
+  const empty = cloneShell(target, uniqueAttributes);
   if (!sanitiseDocumentNodes(empty)) return null;
   removeFocus(empty);
   target.insertAdjacentElement('beforebegin', empty);

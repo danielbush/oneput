@@ -21,6 +21,7 @@ export class ConvertElement implements UndoRecord {
     if (focus.tagName.toLowerCase() === tagName.toLowerCase()) return;
 
     const operation = convertElement(focus, tagName);
+    if (!operation) return;
     const parent = operation.newElement.parentElement;
     const changes = parent
       ? normalize(parent, operation.newElement)

@@ -15,26 +15,42 @@ export class Editor {
   static create({
     document,
     userInput,
-    readOnly
+    readOnly,
+    uniqueAttributes
   }: {
     document: JsedDocument;
     userInput: UserInput;
     readOnly?: boolean;
+    /** Attributes besides `id` that identify one element, eg `data-idable`. */
+    uniqueAttributes?: readonly string[];
   }): Editor {
-    const state = EditorState.create({ document, userInput, readOnly });
+    const state = EditorState.create({
+      document,
+      userInput,
+      readOnly,
+      uniqueAttributes
+    });
     return new Editor(state);
   }
 
   static createNull({
     document,
     userInput,
-    readOnly
+    readOnly,
+    uniqueAttributes
   }: {
     document: JsedDocument;
     userInput: UserInput;
     readOnly?: boolean;
+    /** Attributes besides `id` that identify one element, eg `data-idable`. */
+    uniqueAttributes?: readonly string[];
   }): Editor {
-    const state = EditorState.createNull({ document, userInput, readOnly });
+    const state = EditorState.createNull({
+      document,
+      userInput,
+      readOnly,
+      uniqueAttributes
+    });
     return new Editor(state);
   }
 

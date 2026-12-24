@@ -298,9 +298,7 @@ describe('document boundaries', () => {
 
     // assert
     expect(pasted).toBe(true);
-    expect(state.serialize().replace(/ class=""/g, '')).toBe(
-      '<p id="one">One</p><p id="one">One</p>'
-    );
+    expect(state.serialize().replace(/ class=""/g, '')).toBe('<p id="one">One</p><p>One</p>');
     expect(state.nav.getFocus()).toBe(copy);
 
     // act

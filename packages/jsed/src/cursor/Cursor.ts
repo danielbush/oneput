@@ -31,6 +31,8 @@ export class Cursor {
        * SYNTACTIC_SPLIT rule. Pass the same one the Tokenizer holds.
        */
       splitter?: Splitter;
+      /** UNIQUE_ATTRIBUTES that a split must not duplicate. */
+      uniqueAttributes?: readonly string[];
     }
   ) {
     const cursorState = new CursorState(
@@ -41,7 +43,8 @@ export class Cursor {
       params.onCursorChange,
       params.onCursorError,
       params.eventsEmitter,
-      params.splitter
+      params.splitter,
+      params.uniqueAttributes
     );
     return new Cursor(cursorState);
   }

@@ -9,6 +9,7 @@ import type { Tokenizer } from '../../lib/ops/Tokenizer.js';
 import type { UndoRecorder } from '../../undo/UndoRecorder.js';
 import type { EditorEventsEmitter } from '../../editor/index.js';
 import { nullSplitter, type Splitter } from '../../lib/ops/splitter.js';
+import { DEFAULT_UNIQUE_ATTRIBUTES } from '../../lib/ops/focusable/uniqueAttributes.js';
 
 export const CURSOR_APPEND_CLASS = 'jsed-crs-append';
 export const CURSOR_PREPEND_CLASS = 'jsed-crs-prepend';
@@ -78,6 +79,7 @@ export class CursorState {
      * Tokenizer holds, or typed text and read text tokenize differently.
      */
     public splitter: Splitter = nullSplitter,
+    public uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES,
     public selection?: CursorSelection,
     private classes: string[] = [],
     /**

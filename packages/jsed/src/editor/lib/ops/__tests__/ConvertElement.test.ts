@@ -155,7 +155,7 @@ describe('ConvertElement.run', () => {
     const record = ConvertElement.run(state, 'div')!;
 
     // assert
-    expect(identifyChildren(parent)).toEqual(['[element:div]', '[implicit-line]']);
+    expect(identifyChildren(parent)).toEqual(['[element:div#p1]', '[implicit-line]']);
 
     // act
     record.undo(state);

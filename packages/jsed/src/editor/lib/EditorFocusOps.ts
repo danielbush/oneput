@@ -414,7 +414,7 @@ export class EditorFocusOps {
     if (!focus) {
       return false;
     }
-    const empty = paste.copyEmptyNext(focus);
+    const empty = paste.copyEmptyNext(focus, this.state.uniqueAttributes);
     if (empty) {
       this.state.nav.FOCUS(empty);
     }
@@ -426,7 +426,7 @@ export class EditorFocusOps {
     if (!focus) {
       return false;
     }
-    const empty = paste.copyEmptyPrevious(focus);
+    const empty = paste.copyEmptyPrevious(focus, this.state.uniqueAttributes);
     if (empty) {
       this.state.nav.FOCUS(empty);
     }

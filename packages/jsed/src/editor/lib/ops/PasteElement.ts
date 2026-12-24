@@ -7,6 +7,7 @@ import {
   retainElementPosition,
   restoreRetainedElement
 } from '../../../lib/ops/focusable/retention.js';
+import { cloneWithUniqueAttributesStripped } from '../../../lib/ops/focusable/uniqueAttributes.js';
 import { sanitiseDocumentNodes } from '@oneput/safe-html';
 
 /** Paste checked nodes as one undo step. Keep their identity during replay. */
@@ -31,7 +32,9 @@ export class PasteElement implements UndoRecord {
     ) {
       return;
     }
-    const element = copy ? (source.cloneNode(true) as HTMLElement) : source;
+    const element = copy
+      ? cloneWithUniqueAttributesStripped(source, state.uniqueAttributes)
+      : source;
     if (!sanitiseDocumentNodes(element)) return;
     const origin =
       !copy && element.parentNode ? createElementDeleteMarker(element.ownerDocument) : undefined;

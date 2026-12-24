@@ -7,11 +7,19 @@
  * turn so a deeply nested boundary becomes two parallel trees — this is what
  * pressing Enter inside `ul > li > p` has to do.
  *
+ * UNIQUE_ATTRIBUTES stay on the original element, unless the split leaves it
+ * without content, in which case they move to the peer with the content.
+ *
  * A split is undone by folding each peer's children back into its parent, and
  * the peer itself is retained via DOM_RETENTION so redo restores the exact same
  * element rather than a fresh clone.
  */
-import { isImplicitLine } from '../../core/taxonomy.js';
+import {
+  isAnchor,
+  isIgnorableNode,
+  isImplicitLine,
+  isTokenizableTextNode
+} from '../../core/taxonomy.js';
 import { createImplicitLine } from '../implicitLine.js';
 import { cloneShell } from './cloneShell.js';
 import { createElement } from './create.js';
@@ -20,6 +28,7 @@ import {
   restoreRetainedElement,
   retainElementPosition
 } from './retention.js';
+import { DEFAULT_UNIQUE_ATTRIBUTES, moveAttributes } from './uniqueAttributes.js';
 
 export function splitParentBefore(el: HTMLElement): void {
   const parent = el.parentElement;
@@ -40,8 +49,20 @@ export function splitParentBefore(el: HTMLElement): void {
   }
 }
 
-function createSplitPeer(parent: HTMLElement): HTMLElement {
-  return isImplicitLine(parent) ? createImplicitLine() : cloneShell(parent);
+function createSplitPeer(parent: HTMLElement, uniqueAttributes: readonly string[]): HTMLElement {
+  return isImplicitLine(parent) ? createImplicitLine() : cloneShell(parent, uniqueAttributes);
+}
+
+/**
+ * Whether `element` holds anything authored. `emptied` are the wrappers this
+ * split has already left without content.
+ */
+function hasContent(element: HTMLElement, emptied: ReadonlySet<Node>): boolean {
+  return Array.from(element.childNodes).some((node) =>
+    node instanceof Element
+      ? !isIgnorableNode(node) && !isAnchor(node) && !emptied.has(node)
+      : isTokenizableTextNode(node)
+  );
 }
 
 /**
@@ -55,6 +76,8 @@ export type SplitAfterAction = {
   marker: HTMLElement;
   /** Holds the split boundary inside `parent` while undone. */
   boundary: HTMLElement;
+  /** UNIQUE_ATTRIBUTES that moved from `parent` to `peer`. */
+  movedAttributes: readonly string[];
 };
 /**
  * `child` belongs to `peer`.
@@ -67,6 +90,8 @@ export type SplitBeforeAction = {
   marker: HTMLElement;
   /** Holds the split boundary inside `parent` while undone. */
   boundary: HTMLElement;
+  /** UNIQUE_ATTRIBUTES that moved from `parent` to `peer`. */
+  movedAttributes: readonly string[];
 };
 export type SplitAction = SplitAfterAction | SplitBeforeAction;
 export type RecursiveSplitAfterAction = {
@@ -97,13 +122,15 @@ export type RecursiveSplitBeforeAction = {
  */
 function splitAtChild(
   child: HTMLElement,
-  includeChild: boolean
-): { parent: HTMLElement; peer: HTMLElement } {
+  includeChild: boolean,
+  uniqueAttributes: readonly string[],
+  emptied: Set<Node>
+): Omit<SplitAction, 'action'> {
   const parent = child.parentElement;
   if (!parent) {
     throw new Error(`child ${child} has no parentElement`);
   }
-  const peer = createSplitPeer(parent);
+  const peer = createSplitPeer(parent, uniqueAttributes);
   parent.insertAdjacentElement('afterend', peer);
   let c: Node | null = includeChild ? child : child.nextSibling;
   while (c) {
@@ -111,30 +138,41 @@ function splitAtChild(
     peer.append(c);
     c = next;
   }
-  return { parent, peer };
-}
-
-export function splitAfterChild(child: HTMLElement): SplitAfterAction {
-  const { parent, peer } = splitAtChild(child, false);
+  const parentHasContent = hasContent(parent, emptied);
+  const peerHasContent = hasContent(peer, emptied);
+  const movedAttributes =
+    !parentHasContent && peerHasContent ? moveAttributes(parent, peer, uniqueAttributes) : [];
+  if (!parentHasContent) emptied.add(parent);
+  if (!peerHasContent) emptied.add(peer);
   return {
-    action: 'split-after-child',
     child,
     parent,
     peer,
     marker: createElementDeleteMarker(peer.ownerDocument),
-    boundary: createElementDeleteMarker(peer.ownerDocument)
+    boundary: createElementDeleteMarker(peer.ownerDocument),
+    movedAttributes
   };
 }
 
-export function splitBeforeChild(child: HTMLElement): SplitBeforeAction {
-  const { parent, peer } = splitAtChild(child, true);
+export function splitAfterChild(
+  child: HTMLElement,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES,
+  emptied: Set<Node> = new Set()
+): SplitAfterAction {
+  return {
+    action: 'split-after-child',
+    ...splitAtChild(child, false, uniqueAttributes, emptied)
+  };
+}
+
+export function splitBeforeChild(
+  child: HTMLElement,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES,
+  emptied: Set<Node> = new Set()
+): SplitBeforeAction {
   return {
     action: 'split-before-child',
-    child,
-    parent,
-    peer,
-    marker: createElementDeleteMarker(peer.ownerDocument),
-    boundary: createElementDeleteMarker(peer.ownerDocument)
+    ...splitAtChild(child, true, uniqueAttributes, emptied)
   };
 }
 
@@ -148,14 +186,17 @@ export function splitBeforeChild(child: HTMLElement): SplitBeforeAction {
 function recSplitAtChild(
   child: HTMLElement,
   isCeiling: (el: HTMLElement) => boolean,
-  includeChild: boolean
+  includeChild: boolean,
+  uniqueAttributes: readonly string[]
 ): SplitAction[] {
+  const emptied = new Set<Node>();
   const splitBottom = includeChild ? splitBeforeChild : splitAfterChild;
   let p = child.parentElement;
   let c = child;
   const results: SplitAction[] = [];
   while (p) {
-    const result = c === child ? splitBottom(c) : splitBeforeChild(c);
+    const split = c === child ? splitBottom : splitBeforeChild;
+    const result = split(c, uniqueAttributes, emptied);
     results.push(result);
     if (isCeiling(p)) {
       break;
@@ -168,9 +209,10 @@ function recSplitAtChild(
 
 export function recSplitAfterChild(
   child: HTMLElement,
-  isCeiling: (el: HTMLElement) => boolean
+  isCeiling: (el: HTMLElement) => boolean,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
 ): RecursiveSplitAfterAction {
-  const splits = recSplitAtChild(child, isCeiling, false);
+  const splits = recSplitAtChild(child, isCeiling, false, uniqueAttributes);
   return {
     action: 'recursive-split-after-child',
     splits,
@@ -181,9 +223,10 @@ export function recSplitAfterChild(
 
 export function recSplitBeforeChild(
   child: HTMLElement,
-  isCeiling: (el: HTMLElement) => boolean
+  isCeiling: (el: HTMLElement) => boolean,
+  uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
 ): RecursiveSplitBeforeAction {
-  const splits = recSplitAtChild(child, isCeiling, true);
+  const splits = recSplitAtChild(child, isCeiling, true, uniqueAttributes);
   return {
     action: 'recursive-split-before-child',
     splits,
@@ -202,6 +245,7 @@ function undoSplit(split: SplitAction): void {
   while (split.peer.firstChild) {
     split.parent.append(split.peer.firstChild);
   }
+  moveAttributes(split.peer, split.parent, split.movedAttributes);
   retainElementPosition(split.peer, split.marker);
 }
 
@@ -215,6 +259,7 @@ function redoSplit(split: SplitAction): void {
     split.peer.append(split.boundary.nextSibling);
   }
   split.boundary.remove();
+  moveAttributes(split.parent, split.peer, split.movedAttributes);
 }
 
 /**

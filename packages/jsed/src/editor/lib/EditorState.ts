@@ -26,6 +26,7 @@ import type { Splitter } from '../../lib/ops/splitter.js';
 import { syntacticSplitter } from '../../lib/ops/syntacticSplit.js';
 import { addImplicitLines } from '../../lib/ops/implicitLine.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
+import { DEFAULT_UNIQUE_ATTRIBUTES } from '../../lib/ops/focusable/uniqueAttributes.js';
 
 export type EditorError =
   | { type: 'no-token-under-focus' }
@@ -81,12 +82,15 @@ export class EditorState {
     document,
     userInput,
     readOnly = false,
-    splitter = syntacticSplitter
+    splitter = syntacticSplitter,
+    uniqueAttributes = []
   }: {
     document: JsedDocument;
     userInput: UserInput;
     readOnly?: boolean;
     splitter?: Splitter;
+    /** UNIQUE_ATTRIBUTES in addition to `id`. */
+    uniqueAttributes?: readonly string[];
   }): EditorState {
     const nav = Nav.create(document);
     return new EditorState(
@@ -97,7 +101,8 @@ export class EditorState {
       Tokenizer.create(document.root, splitter),
       UndoRecorder.create(),
       readOnly,
-      splitter
+      splitter,
+      [...new Set([...DEFAULT_UNIQUE_ATTRIBUTES, ...uniqueAttributes])]
     );
   }
 
@@ -105,12 +110,15 @@ export class EditorState {
     document,
     userInput,
     readOnly = false,
-    splitter = syntacticSplitter
+    splitter = syntacticSplitter,
+    uniqueAttributes = []
   }: {
     document: JsedDocument;
     userInput: UserInput;
     readOnly?: boolean;
     splitter?: Splitter;
+    /** UNIQUE_ATTRIBUTES in addition to `id`. */
+    uniqueAttributes?: readonly string[];
   }): EditorState {
     const nav = Nav.createNull(document);
     return new EditorState(
@@ -121,7 +129,8 @@ export class EditorState {
       Tokenizer.createNull(document.root, splitter),
       UndoRecorder.createNull(),
       readOnly,
-      splitter
+      splitter,
+      [...new Set([...DEFAULT_UNIQUE_ATTRIBUTES, ...uniqueAttributes])]
     );
   }
 
@@ -148,6 +157,8 @@ export class EditorState {
      * the read path and the type path agree.
      */
     public splitter: Splitter = syntacticSplitter,
+    /** Attributes that identify one element, so copies and split peers never carry them. */
+    public uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES,
     public eventsEmitter = EditorEventsEmitter.create(),
     public controller = EditorController.create(this),
     public focusOps = EditorFocusOps.create(this),
@@ -302,7 +313,8 @@ export class EditorState {
           onCursorChange: this.controller.onCursorChange,
           onCursorError: this.controller.onCursorError,
           eventsEmitter: this.eventsEmitter,
-          splitter: this.splitter
+          splitter: this.splitter,
+          uniqueAttributes: this.uniqueAttributes
         });
       }
       this.cursor.place(targetLineSibling); // calls handleCursorChange

@@ -272,6 +272,7 @@ Tokens and Text and whitespace
 ### CURSOR operations
 
 - **JOIN** — when a TOKEN (t) is joined with the next or previous (p): p is removed and its text is appended or prepended to t.
+- **UNIQUE_ATTRIBUTES** — attributes whose value identifies one element: `id`, plus any the host configures with `uniqueAttributes`. Copies and split peers never carry them. A split that leaves the original without content moves them to the peer that has it.
 - **SPLIT_BY_TOKEN** — splitting a TOKEN's parent before or after the TOKEN. The split applies to the parent (which may be the LINE or an inline element like `<em>`). LINE is always the highest ancestor we split at.
 - **SPLIT_BY_LINE** — splitting a LINE's parent element before or after the LINE. Can be done with reference to a TOKEN (split at the TOKEN's LINE) or at the FOCUSABLE level (split the focused LINE's parent).
 

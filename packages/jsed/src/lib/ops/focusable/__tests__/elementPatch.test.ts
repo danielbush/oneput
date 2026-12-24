@@ -224,6 +224,21 @@ describe('patchElement', () => {
     // assert
     expect(operation).toBeNull();
   });
+
+  test('no-op: nested marker / split text', () => {
+    // arrange
+    const element = document.createElement('div');
+    const paragraph = document.createElement('p');
+    paragraph.append('foo ', document.createElement('template'), 'bar');
+    element.append(paragraph);
+
+    // act
+    const operation = patchElement(element, { children: fragment('<p>foo bar</p>') });
+
+    // assert
+    expect(operation).toBeNull();
+    expect(paragraph.childNodes).toHaveLength(3);
+  });
 });
 
 /** Build test nodes at the caller boundary. */

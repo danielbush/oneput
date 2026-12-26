@@ -1,4 +1,4 @@
-import { isIgnorable } from '../taxonomy.js';
+import { getElementChildren } from '../sibling.js';
 import { FLOW_CONTENT, getAllowableChildTags, PHRASING_CONTENT } from './html-content.js';
 import { getElementInsertOptionsForTags, type ElementInsertOption } from './element-templates.js';
 
@@ -89,7 +89,7 @@ function getAllowableTableChildInsertTags(
     return [];
   }
 
-  const children = Array.from(target.parentElement.children).filter((child) => !isIgnorable(child));
+  const children = getElementChildren(target.parentElement);
   const targetIndex = children.indexOf(target);
 
   // A live table child should appear in parent.children. If it does not, the

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { a, em, identify, makeRawRoot, s, strong, t } from '../../../test/util.js';
-import { getNextAuthoredSibling } from '../sibling.js';
+import { getElementChildren, getNextAuthoredSibling } from '../sibling.js';
 
 const marker = '<template class="jsed-deleted jsed-ignore"></template>';
 
@@ -55,5 +55,18 @@ describe('getNextAuthoredSibling', () => {
 
     // assert
     expect(next).toBe(parent.lastChild);
+  });
+});
+
+describe('getElementChildren', () => {
+  test('skips delete markers and non-elements', () => {
+    // arrange
+    const parent = makeRawRoot([em('a'), marker, 'x', strong('b'), marker].join(''));
+
+    // act
+    const children = getElementChildren(parent);
+
+    // assert
+    expect(children.map(identify)).toEqual(['[element:em]', '[element:strong]']);
   });
 });

@@ -80,6 +80,13 @@ export function getNextNodeSibling(el: Node): Node | null {
 }
 
 /**
+ * Element children of `parent`, skipping IGNORABLE elements such as DELETE_MARKERs.
+ */
+export function getElementChildren(parent: Element): Element[] {
+  return Array.from(parent.children).filter((child) => !isIgnorable(child));
+}
+
+/**
  * Get previous visible (non-IGNORABLE) element sibling.
  * Walks backwards skipping IGNORABLE's. Returns null if none found.
  */

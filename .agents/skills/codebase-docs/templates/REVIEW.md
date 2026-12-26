@@ -7,6 +7,7 @@ Checkable rules: how to tell that work was done well. Work must also follow the 
 - Be reluctant to add new constructs to the code unless you really have to.
 - Always look to make use of what is there to build the new behaviour or feature.
 - If what is there is not quite enough, make it better.
+- When an inline fix guards against a recurring trap in a low-level API, put it in the shared helper catalog even with one caller — otherwise the next caller will hit the same trap.
 
 ## Scepticism
 

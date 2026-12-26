@@ -3,7 +3,7 @@ import { CompositeUndoRecord } from './CompositeUndoRecord.js';
 
 export interface UndoRecord {
   /** What the record edits through; replaying a `focus` record leaves edit mode. */
-  readonly scope: 'focus' | 'cursor';
+  readonly mode: 'focus' | 'cursor';
   undo(state: EditorState): void;
   redo(state: EditorState): void;
   /** TOKENs that undo or redo uses, which must be in the document before replay. */

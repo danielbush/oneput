@@ -411,7 +411,7 @@ export class EditorState {
       this.eventsEmitter.emitError(restored.error);
       return;
     }
-    if (rec.scope === 'focus' && this.isEditing()) {
+    if (rec.mode === 'focus' && this.isEditing()) {
       this.exitEditing();
     }
     if (direction === 'undo') {

@@ -19,7 +19,7 @@ import type { UndoRecord } from '../../../undo/index.js';
  * focus-off `[data-task]` while FOCUS is on its title).
  */
 export class InsertElementAfter implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   static run(
     state: EditorState,

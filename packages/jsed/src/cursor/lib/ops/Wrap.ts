@@ -29,7 +29,7 @@ export class Wrap {
 }
 
 export class WrapLineSibling implements UndoRecord {
-  readonly scope = 'cursor';
+  readonly mode = 'cursor';
 
   static run(state: CursorState, tagName: string) {
     const current = state.getPlace();
@@ -61,7 +61,7 @@ export class WrapLineSibling implements UndoRecord {
 }
 
 export class WrapSelection implements UndoRecord {
-  readonly scope = 'cursor';
+  readonly mode = 'cursor';
 
   static run(state: CursorState, tagName: string) {
     const selection = state.getSelection();

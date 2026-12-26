@@ -24,7 +24,7 @@ import { continuesTypingRun, ReplaceWithText } from './ReplaceWithText.js';
 import { tokenParts } from '../../../lib/ops/splitter.js';
 
 export class ReplaceSelectionWithText implements UndoRecord {
-  readonly scope = 'cursor';
+  readonly mode = 'cursor';
 
   static run(state: CursorState, text: string, opts?: UserInputOpts) {
     if (!state.isOnToken()) return;

@@ -15,7 +15,7 @@ import type { UndoRecord } from '../../../undo/index.js';
  * {@link insert.undoAppendElement} / {@link insert.redoAppendElement}).
  */
 export class AppendNew implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   static run(state: EditorState, spec: ElementSpec): AppendNew | undefined {
     if (state.isEditing()) return;

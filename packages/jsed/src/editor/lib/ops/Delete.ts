@@ -10,7 +10,7 @@ import type { UndoRecord } from '../../../undo/index.js';
  * to preserve CURSOR seats used by other history records.
  */
 export class Delete implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   static run(state: EditorState): Delete | undefined {
     if (state.isEditing()) return;

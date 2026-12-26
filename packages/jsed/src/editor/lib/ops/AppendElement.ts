@@ -15,7 +15,7 @@ import type { UndoRecord } from '../../../undo/index.js';
  * append host is not FOCUSABLE (e.g. `data-jsed-focus="off"`).
  */
 export class AppendElement implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   static run(
     state: EditorState,

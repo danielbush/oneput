@@ -9,7 +9,7 @@ import { UndoRecorder, type UndoRecord } from '../UndoRecorder.js';
  * Concrete state change used to exercise undo history behavior.
  */
 class ValueRecord implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   constructor(
     public readonly before: string,
@@ -46,15 +46,15 @@ function createState(value: string): EditorState {
 }
 
 describe('CompositeUndoRecord', () => {
-  test('scope: any focus child / focus', () => {
+  test('mode: any focus child / focus', () => {
     // arrange
     const replay = { undo() {}, redo() {} };
-    const cursor: UndoRecord = { ...replay, scope: 'cursor' };
-    const focus: UndoRecord = { ...replay, scope: 'focus' };
+    const cursor: UndoRecord = { ...replay, mode: 'cursor' };
+    const focus: UndoRecord = { ...replay, mode: 'focus' };
 
     // act & assert
-    expect(new CompositeUndoRecord([cursor, focus]).scope).toBe('focus');
-    expect(new CompositeUndoRecord([cursor, cursor]).scope).toBe('cursor');
+    expect(new CompositeUndoRecord([cursor, focus]).mode).toBe('focus');
+    expect(new CompositeUndoRecord([cursor, cursor]).mode).toBe('cursor');
   });
 
   test('undo reverses child order and redo restores forward order', () => {

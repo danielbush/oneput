@@ -15,7 +15,7 @@ import type { UndoRecord } from '../../../undo/index.js';
  * Undo restores the original element, so references to it stay valid.
  */
 export class ConvertElement implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   static run(state: EditorState, tagName: string): ConvertElement | undefined {
     const focus = state.nav.getFocus();

@@ -24,7 +24,7 @@ import { tokenParts } from '../../../lib/ops/splitter.js';
  * Insert string vals after cursor and put cursor on last one.
  */
 export class InsertTextAfter implements UndoRecord {
-  readonly scope = 'cursor';
+  readonly mode = 'cursor';
 
   static run(state: CursorState, text: string, opts?: UserInputOpts) {
     const currentToken = state.getPlace();

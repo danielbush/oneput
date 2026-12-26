@@ -11,7 +11,7 @@ import { sanitiseDocumentNodes } from '@oneput/safe-html';
 
 /** Paste checked nodes as one undo step. Keep their identity during replay. */
 export class PasteElement implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   static run(
     state: EditorState,

@@ -25,7 +25,7 @@ function findUnwrappedFocus(op: UnwrapOperation, root: HTMLElement): HTMLElement
  * Undo puts the same element back around whatever sits between its retained markers.
  */
 export class UnwrapElement implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   static run(state: EditorState): UnwrapElement | undefined {
     if (state.isEditing()) return;

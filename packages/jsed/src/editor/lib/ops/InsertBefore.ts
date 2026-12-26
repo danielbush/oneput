@@ -18,7 +18,7 @@ import type { UndoRecord } from '../../../undo/index.js';
  * {@link insert.undoInsertElementBefore} / {@link insert.redoInsertElementBefore}).
  */
 export class InsertBefore implements UndoRecord {
-  readonly scope = 'focus';
+  readonly mode = 'focus';
 
   static run(state: EditorState, spec: ElementSpec): InsertBefore | undefined {
     if (state.isEditing()) return;

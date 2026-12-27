@@ -2,6 +2,12 @@ import { isAnchor, isLineSibling, isTokenizableTextNode } from '../../lib/core/t
 import type { CursorState } from './CursorState.js';
 import { getNextLineSibling, getPreviousLineSibling } from '../../lib/core/line.js';
 import { getWrapCandidates } from '../../lib/core/dom-rules.js';
+import {
+  canConvertWrappers,
+  canShareAttributes,
+  isAnchorOnlyWrapper
+} from '../../lib/ops/selection.js';
+import { canWrapLineSibling } from '../../lib/ops/token.js';
 
 /**
  * eg User is backspacing single chars.
@@ -12,6 +18,13 @@ export type CharDeletion = 'charDeletion';
  */
 export type TokenDeletion = 'tokenDeletion';
 export type CursorDeleteOpts = { type: CharDeletion | TokenDeletion };
+
+export type CanWrapOptions = {
+  /** Also require that the wrap would create only one element. */
+  singleElement?: boolean;
+  /** The attributes the wrap would set. */
+  attributes?: Readonly<Record<string, string>>;
+};
 
 export class CursorTextOps {
   static create(cursor: CursorState): CursorTextOps {
@@ -125,16 +138,25 @@ export class CursorTextOps {
 
   /**
    * Is there anything to wrap — a SELECTION, or a LINE_SIBLING under the CURSOR?
-   *
-   * Whether a particular tag is legal there is the Wrap op's business.
+   * With `tagName`, is that tag (with any `attributes`) also legal there?
    */
-  canWrap(): boolean {
+  canWrap(tagName?: string, { singleElement = false, attributes }: CanWrapOptions = {}): boolean {
     const selection = this.state.getSelection();
     if (selection) {
-      return !selection.containsOnlyAnchors();
+      const wrappers = selection.getWrappers();
+      // A SELECTION gets one element per authored wrapper.
+      if (singleElement && wrappers.filter((w) => !isAnchorOnlyWrapper(w)).length > 1) {
+        return false;
+      }
+      return tagName === undefined
+        ? !selection.containsOnlyAnchors() &&
+            canShareAttributes(wrappers, attributes, this.state.uniqueAttributes)
+        : canConvertWrappers(wrappers, tagName, attributes, this.state.uniqueAttributes);
     }
     const place = this.state.getPlace();
-    return isLineSibling(place) && !isAnchor(place);
+    return tagName === undefined
+      ? isLineSibling(place) && !isAnchor(place)
+      : canWrapLineSibling(place, tagName, attributes);
   }
 
   getWrapCandidates(): string[] {

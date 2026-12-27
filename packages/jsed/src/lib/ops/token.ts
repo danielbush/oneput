@@ -390,11 +390,15 @@ function redoRemoveToken(op: RemoveToken) {
  * An ANCHOR is an ephemeral placeholder, not authored content, so wrapping one
  * would only leave an empty wrapper.
  */
-export function canWrapLineSibling(lineSibling: HTMLElement, tagName: string): boolean {
+export function canWrapLineSibling(
+  lineSibling: HTMLElement,
+  tagName: string,
+  attributes?: Readonly<Record<string, string>>
+): boolean {
   if (!isLineSibling(lineSibling) || isAnchor(lineSibling) || !lineSibling.parentElement) {
     return false;
   }
-  return canWrapNodeWith(lineSibling, tagName);
+  return canWrapNodeWith(lineSibling, tagName, attributes);
 }
 
 export type WrapLineSibling = {
@@ -411,14 +415,18 @@ export type WrapLineSibling = {
  */
 export function wrapLineSiblingWithTag(
   lineSibling: HTMLElement,
-  tagName: string
+  tagName: string,
+  attributes?: Readonly<Record<string, string>>
 ): WrapLineSibling | void {
   const normalized = tagName.toLowerCase();
-  if (!normalized || !canWrapLineSibling(lineSibling, normalized)) {
+  if (!normalized || !canWrapLineSibling(lineSibling, normalized, attributes)) {
     return;
   }
 
   const wrapper = lineSibling.ownerDocument.createElement(normalized);
+  for (const [name, value] of Object.entries(attributes ?? {})) {
+    wrapper.setAttribute(name, value);
+  }
   lineSibling.before(wrapper);
   wrapper.appendChild(lineSibling);
   return {

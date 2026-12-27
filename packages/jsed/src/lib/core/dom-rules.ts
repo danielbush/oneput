@@ -1,5 +1,6 @@
 import type { JsedDocument } from '../../types.js';
 import { PHRASING_CONTENT } from './dom-rules/html-content.js';
+import { checkAttributes } from './checkAttributes.js';
 
 export { getAllowableChildTags } from './dom-rules/html-content.js';
 export type { ElementInsertOption, ElementSpec } from './dom-rules/element-templates.js';
@@ -51,15 +52,23 @@ export function getWrapCandidates(): string[] {
 }
 
 /**
- * Is `tagName` a legal wrapper for `node`, a LINE_SIBLING or SELECTION_WRAPPER?
+ * Is `tagName`, with any `attributes`, a legal wrapper for `node`, a
+ * LINE_SIBLING or SELECTION_WRAPPER?
  *
  * Any inline tag is legal in their phrasing context, except that HTML forbids
- * an `<a>` inside another `<a>`.
+ * an `<a>` inside another `<a>`. Attributes must pass the document policy.
  */
-export function canWrapNodeWith(node: Element, tagName: string): boolean {
+export function canWrapNodeWith(
+  node: Element,
+  tagName: string,
+  attributes?: Readonly<Record<string, string>>
+): boolean {
   const tag = tagName.toLowerCase();
   if (tag === 'a' && (node.closest('a') || node.querySelector('a'))) {
     return false;
   }
-  return PHRASING_CONTENT.includes(tag);
+  return (
+    PHRASING_CONTENT.includes(tag) &&
+    checkAttributes(node.ownerDocument.createElement(tag), attributes)
+  );
 }

@@ -1,22 +1,5 @@
 import { checkDocumentNodes } from '@oneput/safe-html';
 
-/** Check attribute changes with the document policy before any write. */
-export function checkPatchAttributes(
-  element: HTMLElement,
-  values?: Readonly<Record<string, string | null>>
-): boolean {
-  const copy = element.cloneNode(false) as HTMLElement;
-  try {
-    for (const [name, value] of Object.entries(values ?? {})) {
-      if (value === null) copy.removeAttribute(name);
-      else copy.setAttribute(name, value);
-    }
-  } catch {
-    return false;
-  }
-  return checkDocumentNodes(copy);
-}
-
 /** Bound patch content and check it with the shared document policy. */
 export function checkPatchContent(parent: Node): boolean {
   if (!checkDocumentNodes(parent)) return false;

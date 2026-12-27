@@ -1,5 +1,5 @@
 import { CursorState, type CursorError, type CursorInsertState } from './lib/CursorState.js';
-import { type CursorDeleteOpts } from './lib/CursorTextOps.js';
+import { type CursorDeleteOpts, type CanWrapOptions } from './lib/CursorTextOps.js';
 import { DeleteAtCursor } from './lib/ops/DeleteAtCursor.js';
 import type { UserInputOpts, UserInputSelectionState } from '../input/UserInput.js';
 import { UndoRecorder, type UndoRecord } from '../undo/index.js';
@@ -99,12 +99,14 @@ export class Cursor {
   insertTextBefore = (text: string, opts?: UserInputOpts) =>
     this._unselected(() => InsertTextBefore.run(this.state, text, opts));
   splitAtToken = () => this._unselected(() => SplitAtToken.run(this.state));
-  wrap = (tagName: string) => this._undo(Wrap.run(this.state, tagName));
+  wrap = (tagName: string, attributes?: Readonly<Record<string, string>>) =>
+    this._undo(Wrap.run(this.state, tagName, attributes));
 
   // selections
   extendNext = () => this.state.ops.extendNext();
   extendPrevious = () => this.state.ops.extendPrevious();
   cancelSelection = () => this.state.cancelSelection();
-  canWrap = () => this.state.ops.canWrap();
+  canWrap = (tagName?: string, options?: CanWrapOptions) =>
+    this.state.ops.canWrap(tagName, options);
   getWrapCandidates = () => this.state.ops.getWrapCandidates();
 }

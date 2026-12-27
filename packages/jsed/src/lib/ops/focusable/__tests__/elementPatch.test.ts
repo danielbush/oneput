@@ -169,6 +169,34 @@ describe('patchElement', () => {
     expect(element.outerHTML).toBe('<div>before</div>');
   });
 
+  test.each([
+    ['class attribute', { attributes: { class: 'ok jsed-deleted' } }],
+    ['added class', { classes: { add: ['ok', 'jsed-ignore'] } }]
+  ])('refused internal class: %s', (_case, patch) => {
+    // arrange
+    const element = document.createElement('div');
+
+    // act
+    const operation = patchElement(element, patch);
+
+    // assert
+    expect(operation).toBeNull();
+    expect(element.outerHTML).toBe('<div></div>');
+  });
+
+  test('class attribute over an existing internal class', () => {
+    // arrange
+    const element = document.createElement('div');
+    element.className = 'jsed-focus';
+
+    // act
+    const operation = patchElement(element, { attributes: { class: 'ok' } });
+
+    // assert
+    expect(operation).toBeNull();
+    expect(element.className).toBe('jsed-focus');
+  });
+
   test('unsafe existing children cannot enter undo history', () => {
     // arrange
     const element = document.createElement('div');

@@ -1,7 +1,7 @@
 import type { EditorState } from '../../../editor/index.js';
-import { canWrapNodeWith } from '../../../lib/core/dom-rules.js';
 import { isToken } from '../../../lib/core/taxonomy.js';
 import {
+  canConvertWrappers,
   convertWrapper,
   isAnchorOnlyWrapper,
   removeSelectionWrapper,
@@ -19,21 +19,21 @@ import type { UndoRecord } from '../../../undo/index.js';
 import type { CursorState } from '../CursorState.js';
 
 export class Wrap {
-  static run(state: CursorState, tagName: string) {
+  static run(state: CursorState, tagName: string, attributes?: Readonly<Record<string, string>>) {
     const selection = state.getSelection();
     if (selection) {
-      return WrapSelection.run(state, tagName);
+      return WrapSelection.run(state, tagName, attributes);
     }
-    return WrapLineSibling.run(state, tagName);
+    return WrapLineSibling.run(state, tagName, attributes);
   }
 }
 
 export class WrapLineSibling implements UndoRecord {
   readonly mode = 'cursor';
 
-  static run(state: CursorState, tagName: string) {
+  static run(state: CursorState, tagName: string, attributes?: Readonly<Record<string, string>>) {
     const current = state.getPlace();
-    const op = wrapLineSiblingWithTag(current, tagName);
+    const op = wrapLineSiblingWithTag(current, tagName, attributes);
     if (!op) {
       return;
     }
@@ -63,16 +63,13 @@ export class WrapLineSibling implements UndoRecord {
 export class WrapSelection implements UndoRecord {
   readonly mode = 'cursor';
 
-  static run(state: CursorState, tagName: string) {
+  static run(state: CursorState, tagName: string, attributes?: Readonly<Record<string, string>>) {
     const selection = state.getSelection();
-    if (!selection || selection.containsOnlyAnchors()) {
-      return;
-    }
     // Refuse as a whole, before any wrapper is converted.
-    const refused = selection
-      .getWrappers()
-      .some((wrapper) => !isAnchorOnlyWrapper(wrapper) && !canWrapNodeWith(wrapper, tagName));
-    if (refused) {
+    if (
+      !selection ||
+      !canConvertWrappers(selection.getWrappers(), tagName, attributes, state.uniqueAttributes)
+    ) {
       return;
     }
 
@@ -83,7 +80,7 @@ export class WrapSelection implements UndoRecord {
         removeSelectionWrapper(wrapper);
         continue;
       }
-      const op = convertWrapper(wrapper, tagName);
+      const op = convertWrapper(wrapper, tagName, attributes);
       if (op) {
         converted.push(op);
       }

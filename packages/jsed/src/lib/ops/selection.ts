@@ -1,6 +1,6 @@
 import { JSED_SELECTION_CLASS } from '../core/taxonomy.js';
 import { isAnchor, isLineSibling, isToken } from '../core/taxonomy.js';
-import { canWrapWith } from '../core/dom-rules.js';
+import { canWrapNodeWith } from '../core/dom-rules.js';
 import { getNextLineSibling, getPreviousLineSibling } from '../core/line.js';
 import { createElementDeleteMarker } from './focusable/retention.js';
 import {
@@ -203,11 +203,11 @@ export type ConvertWrapper = {
 };
 
 /**
- * Convert selection WRAPPER into a FOCUSABLE. No-op when the tag cannot wrap a
- * LINE_SIBLING — see {@link canWrapWith}.
+ * Convert selection WRAPPER into a FOCUSABLE. No-op when the tag cannot wrap its
+ * content — see {@link canWrapNodeWith}.
  */
 export function convertWrapper(wrapper: HTMLElement, tagName: string): ConvertWrapper | void {
-  if (!wrapper.parentElement || !canWrapWith(tagName)) {
+  if (!wrapper.parentElement || !canWrapNodeWith(wrapper, tagName)) {
     return;
   }
 

@@ -18,7 +18,7 @@ function startEditing(html: string) {
     removeArtifacts(clone);
     return clone.innerHTML.replace(/ class=""/g, '');
   };
-  return { editor, content };
+  return { editor, content, root: doc.root };
 }
 
 /** Undo all, redo all, undo all, asserting content each way. */
@@ -103,5 +103,52 @@ describe('WrapSelection replay', () => {
     expect(expectedFocus?.tagName.toLowerCase()).toBe('em');
     expect(ctx.content()).toBe('<p><em>aa</em></p><p><em>bb</em></p>');
     expectReplay(ctx, '<p>aa</p><p>bb</p>', '<p><em>aa</em></p><p><em>bb</em></p>');
+  });
+});
+
+describe('Wrap inside a link', () => {
+  test('word with a', () => {
+    // arrange
+    const ctx = startEditing('<p><a href="#">aa</a></p>');
+    const before = ctx.root.innerHTML;
+
+    // act
+    const wrapped = ctx.editor.getCursor()!.wrap('a');
+
+    // assert
+    expect(wrapped).toBeFalsy();
+    expect(ctx.root.innerHTML).toBe(before);
+    expect(ctx.editor.canUndo()).toBe(false);
+  });
+
+  test.each([
+    ['wholly inside', '<p><a href="#">aa bb</a></p>'],
+    ['ends inside', '<p>aa <a href="#">bb</a></p>'],
+    ['starts inside', '<p><a href="#">aa</a> bb</p>']
+  ])('selection %s with a', (_case, html) => {
+    // arrange
+    const ctx = startEditing(html);
+    ctx.editor.extendNext();
+    ctx.editor.extendNext();
+    const before = ctx.root.innerHTML;
+
+    // act
+    const wrapped = ctx.editor.getCursor()!.wrap('a');
+
+    // assert
+    expect(wrapped).toBeFalsy();
+    expect(ctx.root.innerHTML).toBe(before);
+    expect(ctx.editor.canUndo()).toBe(false);
+  });
+
+  test.each(['em', 'strong'])('word with %s', (tagName) => {
+    // arrange
+    const ctx = startEditing('<p><a href="#">aa</a></p>');
+
+    // act
+    ctx.editor.getCursor()!.wrap(tagName);
+
+    // assert
+    expect(ctx.content()).toBe(`<p><a href="#"><${tagName}>aa</${tagName}></a></p>`);
   });
 });

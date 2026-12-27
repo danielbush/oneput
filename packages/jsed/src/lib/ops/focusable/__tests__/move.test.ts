@@ -11,7 +11,8 @@ import {
   strong,
   t
 } from '../../../../test/util';
-import { isAnchor } from '../../../core/taxonomy';
+import { isAnchor, JSED_IMPLICIT_CLASS } from '../../../core/taxonomy';
+import { addImplicitLines } from '../../implicitLine';
 import { isMoveInPlace, moveElement, type MovePlacement } from '../move';
 
 describe('isMoveInPlace', () => {
@@ -156,6 +157,21 @@ describe('isMoveInPlace', () => {
 });
 
 describe('moveElement', () => {
+  test('IMPLICIT_LINE is refused', () => {
+    // arrange
+    const doc = makeRoot('<div id="d1">loose<p id="p1">a</p></div>');
+    addImplicitLines(doc.root);
+    const parent = byId(doc, 'd1');
+    const line = parent.querySelector<HTMLElement>(`.${JSED_IMPLICIT_CLASS}`)!;
+
+    // act
+    const op = moveElement(line, { type: 'after', ref: byId(doc, 'p1') });
+
+    // assert
+    expect(op).toBeNull();
+    expect(identifyChildren(parent)).toEqual(['[implicit-line]', '[element:p#p1]']);
+  });
+
   test('past own trailing ANCHOR changes nothing', () => {
     // arrange
     const doc = makeRoot(frag(p({ id: 'p1' }, a(), em({ id: 'em1' }, 'a'), a())));

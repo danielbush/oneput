@@ -6,6 +6,7 @@
  * swap which of the two the element currently occupies.
  */
 import { getNextAuthoredSibling } from '../../core/sibling.js';
+import { isImplicitLine } from '../../core/taxonomy.js';
 import {
   createElementDeleteMarker,
   restoreRetainedElement,
@@ -35,12 +36,13 @@ export type MoveElement = {
 /**
  * Move an existing element to a new location in the tree.
  *
- * Returns null when the move is a no-op or would place the element inside itself.
+ * Returns null when the move is a no-op, would place the element inside itself,
+ * or `element` is an IMPLICIT_LINE (synthetic, not authored).
  * `parent` for `append` may be detached (e.g. compose then place the parent).
  */
 export function moveElement(element: HTMLElement, placement: MovePlacement): MoveElement | null {
   const fromParent = element.parentElement;
-  if (!fromParent) {
+  if (!fromParent || isImplicitLine(element)) {
     return null;
   }
 

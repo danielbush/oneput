@@ -117,7 +117,6 @@ interface Snapshot {
   html: string;
   focus: HTMLElement;
   elements: HTMLElement[];
-  implicitLines: number;
 }
 
 // Focus contract per kind (undo and redo):
@@ -191,16 +190,14 @@ test('undo and redo restore document content and focus through mixed edits', tes
             focus,
             elements: [
               ...doc.root.querySelectorAll<HTMLElement>(
-                'p, h2, ul, li, em, strong, code, blockquote'
+                `p, h2, ul, li, em, strong, code, blockquote, .${JSED_IMPLICIT_CLASS}`
               )
-            ],
-            implicitLines: doc.root.querySelectorAll(`.${JSED_IMPLICIT_CLASS}`).length
+            ]
           };
         };
 
         const expectContent = (actual: Snapshot, expected: Snapshot, operation: string) => {
           expect(actual.html, operation).toBe(expected.html);
-          expect(actual.implicitLines, operation).toBe(expected.implicitLines);
           expect(actual.elements, operation).toHaveLength(expected.elements.length);
           for (const [index, element] of expected.elements.entries()) {
             expect(actual.elements[index], operation).toBe(element);
@@ -513,13 +510,12 @@ test('undo and redo restore document content and focus through mixed edits', tes
 
           const after = snapshot();
           if (edit) {
-            // A move can swap identical elements, and splitting an IMPLICIT_LINE adds a peer span
-            // that removeArtifacts strips when empty, so count both as live changes.
+            // A move can swap identical elements, and removeArtifacts strips empty IMPLICIT_LINEs,
+            // so compare element identity and order to see those live changes.
             const changed =
               after.html !== current.html ||
               after.elements.length !== current.elements.length ||
-              after.elements.some((element, index) => element !== current.elements[index]) ||
-              after.implicitLines !== current.implicitLines;
+              after.elements.some((element, index) => element !== current.elements[index]);
             expect(changed, action).toBe(true);
             totalEdits++;
             const previous = history[position - 1];
@@ -572,7 +568,9 @@ test('undo and redo restore document content and focus through mixed edits', tes
       [
         '<p><em>one</em> <code>one</code></p>',
         ['delete', 'enterEditing', 'undo', 'insertAfterLetter']
-      ]
+      ],
+      // Moving an empty IMPLICIT_LINE past a sibling changes only its position (seed 22).
+      ['<ul><li></li></ul>', ['appendInside', 'moveUp', 'moveElementAfterNext', 'insertBefore']]
     ])
   );
   expect(totalEdits).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { checkAttributes } from '../checkAttributes.js';
+import { checkAttributes } from '../attributes.js';
 
 describe('checkAttributes', () => {
   test.each([

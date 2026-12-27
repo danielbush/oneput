@@ -2,7 +2,7 @@ import { err, ok, type Result } from 'neverthrow';
 import { checkPatchContent } from './lib/patchSafety.js';
 import { retainRoot } from './retention.js';
 import { isIgnorableNode } from '../../core/taxonomy.js';
-import { checkAttributes, isInternalClass } from '../../core/checkAttributes.js';
+import { checkAttributes, isInternalClass } from '../../core/attributes.js';
 
 /**
  * A declarative update to one existing element.

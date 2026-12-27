@@ -88,18 +88,21 @@ describe('element insert options', () => {
 
 describe('canWrapNodeWith', () => {
   test.each([
-    ['plain', '<span></span>', 'a', true],
-    ['inside link', '<a><span></span></a>', 'a', false],
-    ['deep inside link', '<a><em><span></span></em></a>', 'A', false],
-    ['is link', '<a id="t"></a>', 'a', false],
-    ['contains link', '<span id="t"><a></a></span>', 'a', false],
-    ['inside link, other tag', '<a><span></span></a>', 'em', true],
-    ['block tag', '<span></span>', 'div', false]
-  ])('%s', (_case, html, tagName, expected) => {
+    ['plain', ['span'], 'a', true],
+    ['inside link', ['a', 'span'], 'a', false],
+    ['deep inside link', ['a', 'em', 'span'], 'A', false],
+    ['is link', ['a'], 'a', false],
+    ['contains link', ['span', 'a'], 'a', false],
+    ['inside link, other tag', ['a', 'span'], 'em', true],
+    ['block tag', ['span'], 'div', false]
+  ])('%s', (_case, path, tagName, expected) => {
     // arrange
     const parent = document.createElement('p');
-    parent.innerHTML = html;
-    const node = parent.querySelector('#t') ?? parent.querySelector('span')!;
+    let innermost: HTMLElement = parent;
+    for (const name of path) {
+      innermost = innermost.appendChild(document.createElement(name));
+    }
+    const node = parent.querySelector('span') ?? parent.querySelector('a')!;
 
     // act
     const result = canWrapNodeWith(node, tagName);

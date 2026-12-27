@@ -1,5 +1,5 @@
 import type { EditorState } from '../../../editor/index.js';
-import { canWrapWith } from '../../../lib/core/dom-rules.js';
+import { canWrapNodeWith } from '../../../lib/core/dom-rules.js';
 import { isToken } from '../../../lib/core/taxonomy.js';
 import {
   convertWrapper,
@@ -65,7 +65,14 @@ export class WrapSelection implements UndoRecord {
 
   static run(state: CursorState, tagName: string) {
     const selection = state.getSelection();
-    if (!selection || selection.containsOnlyAnchors() || !canWrapWith(tagName)) {
+    if (!selection || selection.containsOnlyAnchors()) {
+      return;
+    }
+    // Refuse as a whole, before any wrapper is converted.
+    const refused = selection
+      .getWrappers()
+      .some((wrapper) => !isAnchorOnlyWrapper(wrapper) && !canWrapNodeWith(wrapper, tagName));
+    if (refused) {
       return;
     }
 

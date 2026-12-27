@@ -126,9 +126,7 @@ export class CursorTextOps {
   /**
    * Is there anything to wrap — a SELECTION, or a LINE_SIBLING under the CURSOR?
    *
-   * That is the whole question. LINE_SIBLING's are TOKEN's and INLINE_OPAQUE's,
-   * which always sit in a phrasing context, so any wrap tag is legal wherever
-   * they are. The tag is the Wrap op's business (isWrapTag).
+   * Whether a particular tag is legal there is the Wrap op's business.
    */
   canWrap(): boolean {
     const selection = this.state.getSelection();

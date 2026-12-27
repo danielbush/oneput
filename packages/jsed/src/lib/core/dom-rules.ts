@@ -44,19 +44,22 @@ export function getConversionCandidates(_el: HTMLElement): string[] {
 
 /**
  * Every tag the CURSOR or a SELECTION can be wrapped with. The menu offers
- * these; {@link canWrapWith} is the same rule as a predicate.
+ * these; {@link canWrapNodeWith} decides for a particular target.
  */
 export function getWrapCandidates(): string[] {
   return [...PHRASING_CONTENT];
 }
 
 /**
- * Is `tagName` a legal wrapper for LINE_SIBLING's?
+ * Is `tagName` a legal wrapper for `node`, a LINE_SIBLING or SELECTION_WRAPPER?
  *
- * We only ever wrap TOKEN's and INLINE_OPAQUE's, and those already sit in a
- * phrasing context — so any inline tag is legal wherever they are. The wrap
- * rule reduces to the tag alone; the surrounding DOM never has to be consulted.
+ * Any inline tag is legal in their phrasing context, except that HTML forbids
+ * an `<a>` inside another `<a>`.
  */
-export function canWrapWith(tagName: string): boolean {
-  return PHRASING_CONTENT.includes(tagName.toLowerCase());
+export function canWrapNodeWith(node: Element, tagName: string): boolean {
+  const tag = tagName.toLowerCase();
+  if (tag === 'a' && (node.closest('a') || node.querySelector('a'))) {
+    return false;
+  }
+  return PHRASING_CONTENT.includes(tag);
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  canWrapNodeWith,
   getAllowableChildOptions,
   getAllowableInsertAfterTags,
   getAllowableInsertAfterOptions,
@@ -82,5 +83,28 @@ describe('element insert options', () => {
 
     expect(getAllowableInsertBeforeTags(tbody)).toEqual(['tbody', 'tr']);
     expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody', 'tr']);
+  });
+});
+
+describe('canWrapNodeWith', () => {
+  test.each([
+    ['plain', '<span></span>', 'a', true],
+    ['inside link', '<a><span></span></a>', 'a', false],
+    ['deep inside link', '<a><em><span></span></em></a>', 'A', false],
+    ['is link', '<a id="t"></a>', 'a', false],
+    ['contains link', '<span id="t"><a></a></span>', 'a', false],
+    ['inside link, other tag', '<a><span></span></a>', 'em', true],
+    ['block tag', '<span></span>', 'div', false]
+  ])('%s', (_case, html, tagName, expected) => {
+    // arrange
+    const parent = document.createElement('p');
+    parent.innerHTML = html;
+    const node = parent.querySelector('#t') ?? parent.querySelector('span')!;
+
+    // act
+    const result = canWrapNodeWith(node, tagName);
+
+    // assert
+    expect(result).toBe(expected);
   });
 });

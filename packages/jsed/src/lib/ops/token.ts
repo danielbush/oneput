@@ -1,5 +1,5 @@
 import { createElementDeleteMarker } from './focusable/retention.js';
-import { canWrapWith } from '../core/dom-rules.js';
+import { canWrapNodeWith } from '../core/dom-rules.js';
 import {
   isToken,
   isAnchor,
@@ -394,7 +394,7 @@ export function canWrapLineSibling(lineSibling: HTMLElement, tagName: string): b
   if (!isLineSibling(lineSibling) || isAnchor(lineSibling) || !lineSibling.parentElement) {
     return false;
   }
-  return canWrapWith(tagName);
+  return canWrapNodeWith(lineSibling, tagName);
 }
 
 export type WrapLineSibling = {

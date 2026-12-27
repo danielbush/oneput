@@ -19,10 +19,14 @@ Checkable rules: how to tell that work was done well. Work must also follow the 
 - No workarounds, no compromises.
 - Do not preserve obsolete prototypes, schemas, APIs or tests unless explicitly requested.
 - Step back and rethink if we are going down the wrong path.
+- Flag any file (especially composition roots like `init.ts`/`main.ts` or view files like `content.ts`) that is accumulating unrelated responsibilities; break out a named module and update the nearest `README.md` directory map.
+- Flag domain logic placed in UI or host packages (zero UI imports) and consumers that accept a wider object than they actually read — move the logic to its owning package and narrow the input type.
+- Keep filenames aligned with their directory convention (nouns vs verbs), comments in plain English, and names free of UI verbs in domain code, invented jargon not in CONCEPTS.md, or hardcoded product names in generic helpers.
 
 ## Tests
 
 - Tests stay fast: check the run's slowest tests. A unit test over 100ms needs a stated reason; a slow refusal or validation usually means the work happens before the check. Projects set a low per-test timeout so a slow test fails every time instead of now and then.
+- Flag tests that boot more machinery than the unit under test needs, duplicate test harnesses across files, or introduce bespoke test fakes instead of the module's single Nullables `layerNull`/`createNull`.
 
 ## Before you report work as done
 

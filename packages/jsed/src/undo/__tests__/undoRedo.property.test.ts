@@ -569,7 +569,7 @@ test('undo and redo restore document content and focus through mixed edits', tes
         '<p><em>one</em> <code>one</code></p>',
         ['delete', 'enterEditing', 'undo', 'insertAfterLetter']
       ],
-      // Moving an empty IMPLICIT_LINE past a sibling changes only its position (seed 22).
+      // moveElement refuses an IMPLICIT_LINE, so moving the empty one is a no-op (seed 22).
       ['<ul><li></li></ul>', ['appendInside', 'moveUp', 'moveElementAfterNext', 'insertBefore']]
     ])
   );

@@ -6,10 +6,14 @@ import { removeArtifacts } from '../../../../lib/ops/document.js';
 import { makeRoot } from '../../../../test/util.js';
 
 /** An editor in edit mode on the first seat of the focused FOCUSABLE. */
-function startEditing(html: string) {
+function startEditing(html: string, uniqueAttributes?: readonly string[]) {
   const doc = makeRoot(html);
   const editor = new Editor(
-    EditorState.createNull({ document: doc, userInput: Controller.createNull().input })
+    EditorState.createNull({
+      document: doc,
+      userInput: Controller.createNull().input,
+      uniqueAttributes
+    })
   );
   editor.start();
   editor.handleEnter();
@@ -150,5 +154,129 @@ describe('Wrap inside a link', () => {
 
     // assert
     expect(ctx.content()).toBe(`<p><a href="#"><${tagName}>aa</${tagName}></a></p>`);
+  });
+});
+
+describe('Wrap with attributes', () => {
+  test.each([
+    ['word', '<p>aa</p>', 0, '<p><a data-idable-ref="u1">aa</a></p>'],
+    ['selection', '<p>aa bb</p>', 1, '<p><a data-idable-ref="u1">aa bb</a></p>']
+  ])('%s', (_case, html, extend, after) => {
+    // arrange
+    const ctx = startEditing(html);
+    for (let i = 0; i < extend; i++) ctx.editor.extendNext();
+
+    // act
+    ctx.editor.getCursor()!.wrap('a', { 'data-idable-ref': 'u1' });
+
+    // assert
+    expect(ctx.content()).toBe(after);
+    expectReplay(ctx, html, after);
+  });
+
+  test.each([
+    ['word', '<p>aa</p>', 0],
+    ['selection', '<p>aa bb</p>', 1]
+  ])('unsafe attribute, %s', (_case, html, extend) => {
+    // arrange
+    const ctx = startEditing(html);
+    for (let i = 0; i < extend; i++) ctx.editor.extendNext();
+    const before = ctx.root.innerHTML;
+
+    // act
+    const wrapped = ctx.editor.getCursor()!.wrap('a', { href: 'javascript:x()' });
+
+    // assert
+    expect(wrapped).toBeFalsy();
+    expect(ctx.root.innerHTML).toBe(before);
+    expect(ctx.editor.canUndo()).toBe(false);
+  });
+});
+
+describe('Wrap several elements with attributes', () => {
+  test.each([
+    ['id', { id: 'x' }],
+    ['upper case id', { ID: 'x' }],
+    ['host unique attribute', { 'data-idable': 'x' }],
+    ['internal class', { class: 'jsed-deleted' }]
+  ])('refused: %s', (_case, attributes: Record<string, string>) => {
+    // arrange
+    const ctx = startEditing('<p>one <em>two three</em></p>', ['data-idable']);
+    ctx.editor.extendNext();
+    const cursor = ctx.editor.getCursor()!;
+    const before = ctx.root.innerHTML;
+
+    // act
+    const can = cursor.canWrap('strong', { attributes });
+    const wrapped = cursor.wrap('strong', attributes);
+
+    // assert
+    expect(can).toBe(false);
+    expect(wrapped).toBeFalsy();
+    expect(ctx.root.innerHTML).toBe(before);
+    expect(ctx.editor.canUndo()).toBe(false);
+  });
+
+  test('refused without a tag', () => {
+    // arrange
+    const ctx = startEditing('<p>one <em>two three</em></p>');
+    ctx.editor.extendNext();
+
+    // act
+    const result = ctx.editor.getCursor()!.canWrap(undefined, { attributes: { id: 'x' } });
+
+    // assert
+    expect(result).toBe(false);
+  });
+
+  test.each([
+    ['shared attribute', '<p>one <em>two three</em></p>', { title: 'x' }, 2],
+    ['unique attribute, one element', '<p>aa bb</p>', { id: 'x' }, 1]
+  ])('allowed: %s', (_case, html, attributes: Record<string, string>, count) => {
+    // arrange
+    const ctx = startEditing(html);
+    ctx.editor.extendNext();
+    const cursor = ctx.editor.getCursor()!;
+
+    // act
+    const can = cursor.canWrap('strong', { attributes });
+    cursor.wrap('strong', attributes);
+
+    // assert
+    expect(can).toBe(true);
+    expect(ctx.root.querySelectorAll('strong')).toHaveLength(count);
+  });
+});
+
+describe('canWrap single element', () => {
+  test.each([
+    ['word', '<p>aa</p>', 0, true],
+    ['selection in one parent', '<p>aa bb</p>', 1, true],
+    ['word in link', '<p><a href="#">aa</a></p>', 0, false],
+    ['selection in link', '<p><a href="#">aa bb</a></p>', 1, false],
+    ['crosses inline boundary', '<p>one <em>two three</em></p>', 1, false],
+    ['crosses blocks', '<p>aa</p><p>bb</p>', 1, false]
+  ])('%s', (_case, html, extend, expected) => {
+    // arrange
+    const ctx = startEditing(html);
+    for (let i = 0; i < extend; i++) ctx.editor.extendNext();
+
+    // act
+    const result = ctx.editor.getCursor()!.canWrap('a', { singleElement: true });
+
+    // assert
+    expect(result).toBe(expected);
+  });
+
+  test('crossing selection, without the option', () => {
+    // arrange
+    const ctx = startEditing('<p>one <em>two three</em></p>');
+    ctx.editor.extendNext();
+
+    // act
+    const result = ctx.editor.getCursor()!.canWrap('a');
+
+    // assert
+    expect(result).toBe(true);
   });
 });

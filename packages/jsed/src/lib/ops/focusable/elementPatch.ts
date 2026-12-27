@@ -1,7 +1,8 @@
 import { err, ok, type Result } from 'neverthrow';
-import { checkPatchContent, checkPatchAttributes } from './lib/patchSafety.js';
+import { checkPatchContent } from './lib/patchSafety.js';
 import { retainRoot } from './retention.js';
 import { isIgnorableNode } from '../../core/taxonomy.js';
+import { checkAttributes, isInternalClass } from '../../core/checkAttributes.js';
 
 /**
  * A declarative update to one existing element.
@@ -79,7 +80,7 @@ export function checkElementPatch(
   element: HTMLElement,
   input: ElementPatch
 ): Result<void, PatchError> {
-  if (!checkPatchAttributes(element, input.attributes))
+  if (!checkAttributes(element, input.attributes))
     return err({ type: 'patch-refused', field: 'attributes' });
   if (
     input.children !== undefined &&
@@ -89,10 +90,13 @@ export function checkElementPatch(
   const previousAttributes = Object.fromEntries(
     Object.keys(input.attributes ?? {}).map((name) => [name, element.getAttribute(name)])
   );
-  if (!checkPatchAttributes(element, previousAttributes))
+  if (!checkAttributes(element, previousAttributes))
     return err({ type: 'patch-refused', field: 'attributes' });
   const tokens = [...(input.classes?.add ?? []), ...(input.classes?.remove ?? [])];
-  if (tokens.some((token) => !token || /\s/.test(token)))
+  if (
+    tokens.some((token) => !token || /\s/.test(token)) ||
+    input.classes?.add?.some(isInternalClass)
+  )
     return err({ type: 'patch-refused', field: 'classes' });
   return ok(undefined);
 }

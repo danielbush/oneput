@@ -40,6 +40,40 @@ export function isAnchorOnlyWrapper(wrapper: HTMLElement): boolean {
   return !Array.from(wrapper.children).some((c) => isLineSibling(c) && !isAnchor(c));
 }
 
+/**
+ * Can every authored part of a SELECTION get the same `attributes`? A
+ * UNIQUE_ATTRIBUTE cannot go on more than one element.
+ */
+export function canShareAttributes(
+  wrappers: readonly HTMLElement[],
+  attributes: Readonly<Record<string, string>> | undefined,
+  uniqueAttributes: readonly string[]
+): boolean {
+  if (wrappers.filter((wrapper) => !isAnchorOnlyWrapper(wrapper)).length <= 1) {
+    return true;
+  }
+  const unique = new Set(uniqueAttributes.map((name) => name.toLowerCase()));
+  return !Object.keys(attributes ?? {}).some((name) => unique.has(name.toLowerCase()));
+}
+
+/**
+ * Can every authored part of a SELECTION take the wrapper? False when there is
+ * nothing authored, so a wrap is all or nothing.
+ */
+export function canConvertWrappers(
+  wrappers: readonly HTMLElement[],
+  tagName: string,
+  attributes: Readonly<Record<string, string>> | undefined,
+  uniqueAttributes: readonly string[]
+): boolean {
+  const authored = wrappers.filter((wrapper) => !isAnchorOnlyWrapper(wrapper));
+  return (
+    authored.length > 0 &&
+    canShareAttributes(wrappers, attributes, uniqueAttributes) &&
+    authored.every((wrapper) => canWrapNodeWith(wrapper, tagName, attributes))
+  );
+}
+
 export function removeSelectionWrapper(wrapper: HTMLElement): void {
   wrapper.replaceWith(...Array.from(wrapper.childNodes));
 }
@@ -206,13 +240,20 @@ export type ConvertWrapper = {
  * Convert selection WRAPPER into a FOCUSABLE. No-op when the tag cannot wrap its
  * content — see {@link canWrapNodeWith}.
  */
-export function convertWrapper(wrapper: HTMLElement, tagName: string): ConvertWrapper | void {
-  if (!wrapper.parentElement || !canWrapNodeWith(wrapper, tagName)) {
+export function convertWrapper(
+  wrapper: HTMLElement,
+  tagName: string,
+  attributes?: Readonly<Record<string, string>>
+): ConvertWrapper | void {
+  if (!wrapper.parentElement || !canWrapNodeWith(wrapper, tagName, attributes)) {
     return;
   }
 
   const childNodes = Array.from(wrapper.childNodes);
   const container = wrapper.ownerDocument.createElement(tagName);
+  for (const [name, value] of Object.entries(attributes ?? {})) {
+    container.setAttribute(name, value);
+  }
   wrapper.before(container);
   container.append(...childNodes);
   wrapper.remove();

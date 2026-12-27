@@ -111,3 +111,22 @@ describe('canWrapNodeWith', () => {
     expect(result).toBe(expected);
   });
 });
+
+describe('canWrapNodeWith attributes', () => {
+  test.each([
+    ['data', { 'data-ref': 'u1' }, true],
+    ['safe url', { href: '#x' }, true],
+    ['handler', { onclick: 'x()' }, false],
+    ['script url', { href: 'javascript:x()' }, false],
+    ['bad name', { 'a b': 'x' }, false]
+  ])('%s', (_case, attributes, expected) => {
+    // arrange
+    const node = document.createElement('span');
+
+    // act
+    const result = canWrapNodeWith(node, 'a', attributes);
+
+    // assert
+    expect(result).toBe(expected);
+  });
+});

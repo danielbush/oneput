@@ -1,6 +1,6 @@
 import type { JsedDocument } from '../../types.js';
 import { PHRASING_CONTENT } from './dom-rules/html-content.js';
-import { checkAttributes } from './checkAttributes.js';
+import { checkAttributes } from './attributes.js';
 
 export { getAllowableChildTags } from './dom-rules/html-content.js';
 export type { ElementInsertOption, ElementSpec } from './dom-rules/element-templates.js';

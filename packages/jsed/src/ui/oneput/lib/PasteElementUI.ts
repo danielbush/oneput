@@ -1,8 +1,10 @@
 import type { Controller, AppObject, Menu } from '@oneput/oneput';
+import { stdMenuItem } from '@oneput/oneput/shared/ui/menuItems/stdMenuItem.js';
 import type { OneputActionProvider } from '@oneput/oneput/shared/actions/OneputActionProvider.js';
 import type { Editor } from '../../../editor/Editor.js';
 import { JsedAction } from '../JsedAction.js';
 import type { JsedActionProvider } from '../JsedActionProvider.js';
+import { icons } from './icons.js';
 import type { JsedLayoutParams } from './JsedUILayout.js';
 
 export class PasteElementUI implements AppObject {
@@ -55,9 +57,18 @@ export class PasteElementUI implements AppObject {
     this.editor.focusOps.cancelPaste();
   };
 
+  private cancel = () => {
+    this.ctl.app.exit();
+  };
+
   actions = () => ({
     ...this.oneputProvider.getActions(),
-    ...this.provider.getActions()
+    ...this.provider.getActions(),
+    // Escape cancels even with the menu open, thus no `when`.
+    CANCEL_PASTE: {
+      action: this.cancel,
+      binding: { description: 'Cancel operation', bindings: ['Escape'] }
+    }
   });
 
   menu = () => {
@@ -68,9 +79,14 @@ export class PasteElementUI implements AppObject {
         ...this.provider.getMenuItems([
           JsedAction.PASTE_BEFORE,
           JsedAction.PASTE_AFTER,
-          JsedAction.PASTE_APPEND,
-          JsedAction.CANCEL_VIA_EXIT
-        ])
+          JsedAction.PASTE_APPEND
+        ]),
+        stdMenuItem({
+          id: 'EXIT',
+          textContent: 'Cancel',
+          left: (b) => [b.icon(icons.CircleX)],
+          action: this.cancel
+        })
       ]
     } satisfies Menu;
   };

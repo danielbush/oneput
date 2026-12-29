@@ -61,7 +61,7 @@ export interface AppActionProvider<
  * const provider = JsedActionProvider.create(ctl, editor).filter([
  *   JsedAction.PASTE_BEFORE,
  *   JsedAction.PASTE_AFTER,
- *   JsedAction.CANCEL_VIA_EXIT
+ *   JsedAction.PASTE_APPEND
  * ]);
  *
  * actions = () => provider.getActions();
@@ -70,7 +70,7 @@ export interface AppActionProvider<
  *   items: provider.getMenuItems([
  *     JsedAction.PASTE_BEFORE,
  *     JsedAction.PASTE_AFTER,
- *     JsedAction.CANCEL_VIA_EXIT
+ *     JsedAction.PASTE_APPEND
  *   ])
  * });
  * ```

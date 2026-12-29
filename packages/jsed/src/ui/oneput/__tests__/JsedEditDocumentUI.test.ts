@@ -368,4 +368,44 @@ describe('JsedEditDocumentUI', () => {
     expect(document.root.children[1]).toBe(p2);
     expect(editor.nav.getFocus()).toBe(p2);
   });
+
+  it('leaves edit mode on Escape when the menu is closed', async () => {
+    // arrange
+    const document = makeRoot('<p id="p1">foo bar</p>');
+    const ctl = hostController();
+    const editorUI = JsedUI.createNull(ctl, { document });
+    const editor = editorUI.editor;
+    ctl.simulateStart(() => editorUI);
+    editor.nav.REQUEST_FOCUS(byId(document, 'p1'));
+    editor.moveNext();
+    const appChanges = ctl.trackAppChanges();
+
+    // act
+    await ctl.simulateKey('Escape');
+
+    // assert
+    expect(editor.isEditing()).toBe(false);
+    expect(appChanges.data).toEqual([]);
+  });
+
+  it('only closes the menu on Escape when the menu is open', async () => {
+    // arrange
+    const document = makeRoot('<p id="p1">foo bar</p>');
+    const ctl = hostController();
+    const editorUI = JsedUI.createNull(ctl, { document });
+    const editor = editorUI.editor;
+    ctl.simulateStart(() => editorUI);
+    editor.nav.REQUEST_FOCUS(byId(document, 'p1'));
+    editor.moveNext();
+    await ctl.simulateOpenMenu();
+    const appChanges = ctl.trackAppChanges();
+
+    // act
+    await ctl.simulateKey('Escape');
+
+    // assert
+    expect(ctl.menu.isMenuOpen).toBe(false);
+    expect(editor.isEditing()).toBe(true);
+    expect(appChanges.data).toEqual([]);
+  });
 });

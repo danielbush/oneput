@@ -110,23 +110,6 @@ function getEntries(ctx: JsedActionProviderContext): ProviderEntries {
           left: (b) => [b.icon(icons.X)],
           action
         })
-    },
-
-    [JsedAction.CANCEL_VIA_EXIT]: {
-      description: 'Cancel operation',
-      action: () => {
-        ctl.app.exit();
-      },
-      binding: {
-        bindings: ['Escape']
-      },
-      menuItem: ({ action }) =>
-        stdMenuItem({
-          id: 'EXIT',
-          textContent: 'Cancel',
-          left: (b) => [b.icon(icons.CircleX)],
-          action
-        })
     }
   };
 
@@ -135,7 +118,6 @@ function getEntries(ctx: JsedActionProviderContext): ProviderEntries {
     return {
       [JsedAction.SOFT_EXIT]: exits[JsedAction.SOFT_EXIT],
       [JsedAction.EXIT_EDITOR]: exits[JsedAction.EXIT_EDITOR],
-      [JsedAction.CANCEL_VIA_EXIT]: exits[JsedAction.CANCEL_VIA_EXIT],
       ...navigation(ctx),
       ...misc(ctx)
     };
@@ -442,8 +424,7 @@ function copyPaste(ctx: JsedActionProviderContext): ProviderEntries {
           JsedAction.PREVIOUS,
           JsedAction.PASTE_BEFORE,
           JsedAction.PASTE_AFTER,
-          JsedAction.PASTE_APPEND,
-          JsedAction.CANCEL_VIA_EXIT
+          JsedAction.PASTE_APPEND
         ]),
         cut,
         oneputProvider: OneputActionProvider.create(ctl).filter([OneputAction.FOCUS_INPUT])

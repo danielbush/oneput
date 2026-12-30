@@ -4,8 +4,8 @@
  * The badge is `position: fixed` and positioned by hand from the target's
  * bounding rect. Because nothing in the browser keeps it glued, this class owns
  * the machinery that compensates: an IntersectionObserver to drop the badge when
- * the target leaves the viewport, and scroll handlers to hide it mid-scroll and
- * restore it once scrolling ends.
+ * the target leaves the viewport, and a scroll/resize handler to hide it while the
+ * view is moving and restore it once that has been idle.
  *
  * {@link CSSFloatingTagIndicator} needs none of that, which is why it lives here
  * rather than in {@link FocusIndicator}.
@@ -23,6 +23,9 @@ type ObserverFactory = (
   callback: IntersectionObserverCallback,
   options?: IntersectionObserverInit
 ) => MinimalObserver;
+
+/** How long scrolling or resizing must pause before the badge comes back. */
+const SCROLL_IDLE_MS = 100;
 
 /**
  * For embedded stubs.
@@ -61,18 +64,20 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
   #cachedSize: { w: number; h: number } | null = null;
   #cachedLabel: string | null = null;
 
+  /** Non-null while the debounce is pending. */
+  #scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Debounced rather than `scrollend`, which older Safari / iOS WKWebView
+  // versions (< 26) lack; the same idle timer also handles window resize.
   #scrollHandler = () => {
     this.#hide();
-  };
-
-  #scrollEndHandler = () => {
-    if (this.#showIndicator && this.#element && this.#isVisible) {
-      // TODO: scrollIntoView is not handled by scroll listeners so we add a
-      // timeout.  Without this, the indicator may appear in the wrong place.
-      setTimeout(() => {
+    this.#clearScrollIdleTimer();
+    this.#scrollIdleTimer = setTimeout(() => {
+      this.#scrollIdleTimer = null;
+      if (this.#showIndicator && this.#isVisible) {
         this.#render();
-      }, 100);
-    }
+      }
+    }, SCROLL_IDLE_MS);
   };
 
   constructor(
@@ -81,10 +86,7 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
     private createObserver: ObserverFactory
   ) {
     document.addEventListener('scroll', this.#scrollHandler, { capture: true, passive: true });
-    document.addEventListener('scrollend', this.#scrollEndHandler, {
-      capture: true,
-      passive: true
-    });
+    window.addEventListener('resize', this.#scrollHandler, { passive: true });
   }
 
   /** The badge span. Exposed for tests. */
@@ -94,6 +96,7 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
 
   setTarget(el: HTMLElement | null): void {
     if (!el) {
+      this.#clearScrollIdleTimer();
       this.#element = null;
       this.#observer?.disconnect();
       this.#observer = null;
@@ -120,16 +123,24 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
     if (bool) {
       this.#render();
     } else {
+      this.#clearScrollIdleTimer();
       this.#remove();
     }
   }
 
   destroy(): void {
+    this.#clearScrollIdleTimer();
     document.removeEventListener('scroll', this.#scrollHandler, true);
-    document.removeEventListener('scrollend', this.#scrollEndHandler, true);
+    window.removeEventListener('resize', this.#scrollHandler);
     this.#observer?.disconnect();
     this.#observer = null;
     this.#remove();
+  }
+
+  #clearScrollIdleTimer(): void {
+    if (this.#scrollIdleTimer === null) return;
+    clearTimeout(this.#scrollIdleTimer);
+    this.#scrollIdleTimer = null;
   }
 
   #setupObserver(el: HTMLElement): void {
@@ -155,6 +166,8 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
    * when the label changes.
    */
   #render(): void {
+    if (this.#scrollIdleTimer !== null) return;
+
     const target = this.#element;
     if (!target) return;
 

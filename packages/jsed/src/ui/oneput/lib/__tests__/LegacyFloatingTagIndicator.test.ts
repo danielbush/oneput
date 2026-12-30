@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, test, expect, vi, afterEach } from 'vitest';
 import { LegacyFloatingTagIndicator } from '../indicators/LegacyFloatingTagIndicator.js';
 
 class NullObserver {
@@ -170,6 +170,137 @@ describe('LegacyFloatingTagIndicator', () => {
       const t = parseTransform(indicator.element?.style?.transform);
       expect(t.rightAligned).toBe(false);
       expect(t.x).toBe(5); // anchored to target.left
+    });
+  });
+
+  describe('scrolling', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test('hides, then re-shows once idle', () => {
+      // arrange
+      vi.useFakeTimers();
+      const indicator = makeIndicator('DIV', {});
+      indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 50, right: 400 }));
+      indicator.showIndicator(true);
+
+      // act & assert
+      document.dispatchEvent(new Event('scroll'));
+      expect(indicator.element?.style.display).toBe('none');
+      vi.advanceTimersByTime(60);
+      document.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(60);
+      expect(indicator.element?.style.display).toBe('none');
+      vi.advanceTimersByTime(40);
+      expect(indicator.element?.style.display).toBe('');
+
+      indicator.destroy();
+    });
+
+    test('resize hides, then re-positions once idle', () => {
+      // arrange
+      vi.useFakeTimers();
+      const rect = { top: 200, bottom: 300, left: 50, right: 400 };
+      const target = fakeElement('DIV', rect);
+      target.getBoundingClientRect = () => ({ ...rect }) as DOMRect;
+      const indicator = makeIndicator('DIV', {});
+      indicator.setTarget(target);
+      indicator.showIndicator(true);
+
+      // act & assert
+      rect.right = 300;
+      window.dispatchEvent(new Event('resize'));
+      expect(indicator.element?.style.display).toBe('none');
+      vi.advanceTimersByTime(100);
+      expect(indicator.element?.style.display).toBe('');
+      expect(parseTransform(indicator.element?.style.transform).x).toBe(300);
+
+      indicator.destroy();
+    });
+
+    test('re-entering the viewport mid-scroll waits for idle', () => {
+      // arrange
+      vi.useFakeTimers();
+      let intersect = (_isIntersecting: boolean) => {};
+      const indicator = new LegacyFloatingTagIndicator(
+        { getHeight: () => 768 },
+        patchedCreateElement(),
+        (callback) => {
+          intersect = (isIntersecting) =>
+            callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
+          return new NullObserver();
+        }
+      );
+      indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 50, right: 400 }));
+      indicator.showIndicator(true);
+      document.dispatchEvent(new Event('scroll'));
+      intersect(false);
+
+      // act & assert
+      intersect(true);
+      expect(indicator.element).toBeNull();
+      vi.advanceTimersByTime(100);
+      expect(indicator.element).not.toBeNull();
+
+      indicator.destroy();
+    });
+
+    test('new target mid-scroll waits for idle', () => {
+      // arrange
+      vi.useFakeTimers();
+      const indicator = makeIndicator('DIV', {});
+      indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 50, right: 400 }));
+      indicator.showIndicator(true);
+      document.dispatchEvent(new Event('scroll'));
+
+      // act & assert
+      indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 50, right: 600 }));
+      expect(indicator.element?.style.display).toBe('none');
+      vi.advanceTimersByTime(100);
+      expect(indicator.element?.style.display).toBe('');
+      expect(parseTransform(indicator.element?.style.transform).x).toBe(600);
+
+      indicator.destroy();
+    });
+
+    test('nested scroller', () => {
+      // arrange
+      const scroller = document.body.appendChild(document.createElement('div'));
+      const indicator = makeIndicator('DIV', {});
+      indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 50, right: 400 }));
+      indicator.showIndicator(true);
+
+      // act
+      scroller.dispatchEvent(new Event('scroll'));
+
+      // assert
+      expect(indicator.element?.style.display).toBe('none');
+      indicator.destroy();
+      scroller.remove();
+    });
+
+    test.each([
+      ['destroy', (i: LegacyFloatingTagIndicator) => i.destroy()],
+      ['hide', (i: LegacyFloatingTagIndicator) => i.showIndicator(false)],
+      ['detach', (i: LegacyFloatingTagIndicator) => i.setTarget(null)]
+    ])('%s clears the timer', (_, stop) => {
+      // arrange
+      vi.useFakeTimers();
+      const indicator = makeIndicator('DIV', {});
+      indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 50, right: 400 }));
+      indicator.showIndicator(true);
+      document.dispatchEvent(new Event('scroll'));
+
+      // Earlier indicators still listen for scroll, so count the difference.
+      const pending = vi.getTimerCount();
+
+      // act
+      stop(indicator);
+
+      // assert
+      expect(vi.getTimerCount()).toBe(pending - 1);
+      indicator.destroy();
     });
   });
 });

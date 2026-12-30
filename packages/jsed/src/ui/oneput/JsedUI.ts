@@ -211,8 +211,8 @@ export class JsedUI implements AppObject<unknown, JsedLayoutParams> {
           JsedAction.REMOVE_ANCHOR_AFTER_FOCUS
         ])
 
-        // FocusIndicator is mothballed, so its two toggles are off the menu.
-        // The provider entries survive — add them back here to switch it on.
+        // The FocusIndicator is on by default; its two toggles are off the menu.
+        // The provider entries survive — add them back here to offer a choice.
         // - ENABLE_LEGACY_ELEMENT_INDICATOR
         // - ENABLE_ELEMENT_INDICATOR
       ]

@@ -113,7 +113,7 @@ Navigation manages the user's structural position in the hypertext tree. It owns
 - **REQUEST_FOCUS** — focus a specific element (e.g. from a click or touch)
 - **FOCUS** — set focus directly and update SIB_HIGHLIGHT
 
-Navigation also owns the visual tag-name badge that follows the focused element, handling scroll and visibility changes.
+`FocusIndicator` draws the tag-name badge that follows the focused element, handling scroll and visibility changes.
 
 Navigation does not know about TOKEN's. It only sees the FOCUSABLE tree. When the user tries to navigate, navigation reports that intent back to the editing session. The editing session decides whether to keep moving structurally, enter editing, leave editing, or treat the request as a focus change inside the active CURSOR_LINE.
 

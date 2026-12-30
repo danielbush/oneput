@@ -87,6 +87,23 @@ function parseTransform(transform: string | undefined): {
 }
 
 describe('LegacyFloatingTagIndicator', () => {
+  test('create() without IntersectionObserver', () => {
+    // arrange
+    const original = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = undefined as unknown as typeof IntersectionObserver;
+    try {
+      // act & assert
+      expect(() => {
+        const indicator = LegacyFloatingTagIndicator.create();
+        // The observer is only built once there is a target.
+        indicator.setTarget(document.createElement('div'));
+        indicator.destroy();
+      }).not.toThrow();
+    } finally {
+      globalThis.IntersectionObserver = original;
+    }
+  });
+
   describe('positioning', () => {
     it('sits above and right-aligned to a small element with space above', () => {
       // arrange

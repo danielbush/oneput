@@ -28,7 +28,7 @@ type ObserverFactory = (
 const SCROLL_IDLE_MS = 100;
 
 /**
- * For embedded stubs.
+ * For embedded stubs and environments without IntersectionObserver.
  */
 class NullObserver implements MinimalObserver {
   observe() {}
@@ -40,7 +40,11 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
     return new LegacyFloatingTagIndicator(
       { getHeight: () => window.innerHeight },
       (tagName) => document.createElement(tagName),
-      (callback, options) => new IntersectionObserver(callback, options)
+      // Some environments, such as jsdom, have no IntersectionObserver.
+      (callback, options) =>
+        typeof IntersectionObserver === 'function'
+          ? new IntersectionObserver(callback, options)
+          : new NullObserver()
     );
   }
 

@@ -17,6 +17,15 @@ export const PHRASING_CONTENT = [
   'cite'
 ];
 
+// Phrasing elements that are not offered as wrappers.
+const OTHER_PHRASING_CONTENT = [
+  ...['area', 'audio', 'bdi', 'bdo', 'br', 'button', 'canvas', 'data', 'datalist', 'del'],
+  ...['embed', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'link', 'map', 'mark', 'math'],
+  ...['meter', 'meta', 'noscript', 'object', 'output', 'picture', 'progress', 'q', 'ruby'],
+  ...['samp', 'script', 'select', 'slot', 'small', 'svg', 'template', 'textarea', 'time'],
+  ...['u', 'var', 'video', 'wbr']
+];
+
 export const FLOW_CONTENT = [
   'div',
   'p',
@@ -85,6 +94,25 @@ const ALLOWED_CHILD_TAGS: { [tagName: string]: string[] } = {
 
 export function isLeaf(tagName: string): boolean {
   return LEAF.includes(tagName);
+}
+
+const LISTED_TAGS = [
+  ...FLOW_CONTENT,
+  ...PHRASING_CONTENT,
+  ...['li', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
+];
+
+/**
+ * Can `parentTag` hold existing content: an element with `childTag`, or text if
+ * omitted? Unlisted elements need flow content unless they are phrasing.
+ */
+export function canHoldContent(parentTag: string, childTag?: string): boolean {
+  const allowed = getAllowableChildTags(parentTag);
+  if (childTag && LISTED_TAGS.includes(childTag)) {
+    return allowed.includes(childTag);
+  }
+  const isPhrasing = !childTag || OTHER_PHRASING_CONTENT.includes(childTag);
+  return allowed.includes(isPhrasing ? 'span' : 'div');
 }
 
 /**

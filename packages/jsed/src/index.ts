@@ -1,6 +1,7 @@
 export { JSED_APP_ROOT_ID } from './lib/core/taxonomy.js';
 export * as taxonomy from './lib/core/taxonomy.js';
 export type { JsedFocusRequestEvent, JsedFocusEvent } from './types.js';
+export type { ElementInsertOption, ElementSpec } from './lib/core/dom-rules.js';
 export { authoredAttributes } from './lib/core/attributes.js';
 export { JsedDocument } from './JsedDocument.js';
 export { Editor } from './editor/Editor.js';

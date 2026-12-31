@@ -6,7 +6,12 @@ import {
   JSED_IMPLICIT_CLASS,
   JSED_MARCHING_ANTS_CLASS
 } from '../../../core/taxonomy.js';
-import { convertElement, redoConvertElement, undoConvertElement } from '../convert.js';
+import {
+  convertElement,
+  getConversionCandidates,
+  redoConvertElement,
+  undoConvertElement
+} from '../convert.js';
 import { moveAttributes, stripAttributes } from '../../attributes.js';
 
 describe('convertElement', () => {
@@ -67,6 +72,19 @@ describe('convertElement', () => {
     expect(root.innerHTML).toBe(html);
   });
 
+  test.each(['script', 'IFRAME', 'a b', ''])('refused tag %j: null, DOM untouched', (tagName) => {
+    // arrange
+    const root = makeRoot('<div id="d">a</div>').root;
+    const html = root.innerHTML;
+
+    // act
+    const op = convertElement(root.querySelector<HTMLElement>('#d')!, tagName);
+
+    // assert
+    expect(op).toBeNull();
+    expect(root.innerHTML).toBe(html);
+  });
+
   test('clobbering form', () => {
     // arrange
     const { root } = makeRoot('<form id="f" title="t"><input id="i"></form><div></div>');
@@ -91,5 +109,19 @@ describe('convertElement', () => {
 
     // assert
     expect(root.innerHTML).toBe('<form><input></form><div title="t"></div>');
+  });
+});
+
+describe('getConversionCandidates', () => {
+  test.each(['root', 'outside root', 'no element'])('%s: none', (name) => {
+    // arrange
+    const { root } = makeRoot('<p>a</p>');
+    const el = { root, 'outside root': document.body, 'no element': null }[name]!;
+
+    // act
+    const result = getConversionCandidates(el, root);
+
+    // assert
+    expect(result).toEqual([]);
   });
 });

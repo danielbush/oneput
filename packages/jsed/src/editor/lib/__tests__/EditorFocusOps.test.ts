@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import {
   byId,
   em,
@@ -238,7 +238,7 @@ describe('after a delete leaves a DELETE_MARKER', () => {
     const inserted = editor.focusOps.insertNewAfter(option.spec);
 
     // assert
-    expect(tags).toEqual(expect.arrayContaining(['tbody', 'tr']));
+    expect(tags).toEqual(['tbody', 'tfoot']);
     expect(inserted).toBe(true);
 
     editor.destroy();
@@ -304,6 +304,46 @@ describe('after a delete leaves a DELETE_MARKER', () => {
 });
 
 describe('convert (orchestration)', () => {
+  test.each([
+    ['focusable', true],
+    ['root', false],
+    ['editing', false],
+    ['read-only', false]
+  ])('canConvert: %s', (name, expected) => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'foo'));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(name === 'root' ? doc.root : byId(doc, 'p1'));
+    if (name === 'editing') editor.enterEditing();
+    if (name === 'read-only') editor.setReadOnly(true);
+
+    // act
+    const result = editor.focusOps.canConvert();
+
+    // assert
+    expect(result).toBe(expected);
+    editor.destroy();
+  });
+
+  test('refused tag returns false and records nothing', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'foo'));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(byId(doc, 'p1'));
+    const before = doc.root.innerHTML;
+
+    // act
+    const converted = editor.focusOps.convert('script');
+
+    // assert
+    expect(converted).toBe(false);
+    expect(doc.root.innerHTML).toBe(before);
+    expect(editor.canUndo()).toBe(false);
+    editor.destroy();
+  });
+
   it('records on the UndoRecorder so undo/redo work through the facade', () => {
     // arrange
     const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));

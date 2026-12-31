@@ -90,7 +90,7 @@ describe('document boundaries', () => {
 
       // act & assert
       expect(() => createElement({ tagName })).toThrow();
-      expect(() => convert(target, tagName)).toThrow();
+      expect(convert(target, tagName)).toBeNull();
       expect(target.outerHTML).toBe('<p id="target">Keep</p>');
       expect(doc.root.firstChild).toBe(target);
     }

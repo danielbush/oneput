@@ -72,7 +72,10 @@ function isValidTableChildSequence(tagNames: string[]): boolean {
     }
   }
 
-  return theadCount <= 1 && tfootCount <= 1;
+  const tags = tagNames.map((tagName) => tagName.toLowerCase());
+  const mixesRowsAndBodies = tags.includes('tr') && tags.includes('tbody');
+
+  return theadCount <= 1 && tfootCount <= 1 && !mixesRowsAndBodies;
 }
 
 /**
@@ -107,6 +110,27 @@ function getAllowableTableChildInsertTags(
     candidateTags.splice(insertionIndex, 0, candidate);
     return isValidTableChildSequence(candidateTags);
   });
+}
+
+const getTagName = Object.getOwnPropertyDescriptor(Element.prototype, 'tagName')!.get!;
+
+/** Return the tags `target` can be replaced with in its slot, its own included. */
+export function getAllowableReplacementTags(target: HTMLElement): string[] {
+  const parent = target.parentElement;
+  if (!parent) {
+    return [];
+  }
+  const parentTag = (getTagName.call(parent) as string).toLowerCase();
+  const allowed = getAllowableChildTags(parentTag);
+  if (parentTag !== 'table') {
+    return allowed;
+  }
+  const children = getElementChildren(parent);
+  return allowed.filter((candidate) =>
+    isValidTableChildSequence(
+      children.map((child) => (child === target ? candidate : (getTagName.call(child) as string)))
+    )
+  );
 }
 
 export function getAllowableInsertBeforeTags(target: HTMLElement): string[] {

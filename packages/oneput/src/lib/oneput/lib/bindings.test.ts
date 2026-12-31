@@ -506,4 +506,38 @@ describe('KeyEventBindings.actionConflicts', () => {
     // assert
     expect(conflicts).toEqual([]);
   });
+
+  it('does not crash or report conflict when a chord precedes its prefix key', () => {
+    // arrange
+    const bindings = KeyEventBindings.create(
+      createBindingMap({
+        COPY_EMPTY: { description: 'Copy to empty after', bindings: ['Control+c a'] },
+        COPY: { description: 'Copy', bindings: ['Control+c'] }
+      }),
+      false
+    );
+
+    // act
+    const conflicts = bindings.actionConflicts;
+
+    // assert
+    expect(conflicts).toEqual([]);
+  });
+
+  it('does not report conflict when a prefix key precedes a chord', () => {
+    // arrange
+    const bindings = KeyEventBindings.create(
+      createBindingMap({
+        COPY: { description: 'Copy', bindings: ['Control+c'] },
+        COPY_EMPTY: { description: 'Copy to empty after', bindings: ['Control+c a'] }
+      }),
+      false
+    );
+
+    // act
+    const conflicts = bindings.actionConflicts;
+
+    // assert
+    expect(conflicts).toEqual([]);
+  });
 });

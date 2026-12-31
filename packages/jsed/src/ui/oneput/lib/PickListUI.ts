@@ -59,21 +59,12 @@ export class PickListUI implements AppObject {
     this.ctl.input.focus();
   };
 
-  onResume = () => {
-    this.exit(); // from ManualEntryUI
+  onMenuOpenChange = ({ open }: { open: boolean }) => {
+    if (!open) this.ctl.app.exit();
   };
 
-  actions = {
-    closeMenu: {
-      action: () => {
-        this.exit();
-      }
-    },
-    back: {
-      action: () => {
-        this.exit();
-      }
-    }
+  onResume = () => {
+    this.exit(); // from ManualEntryUI
   };
 
   private exit = () => {

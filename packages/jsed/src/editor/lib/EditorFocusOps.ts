@@ -236,10 +236,11 @@ export class EditorFocusOps {
   }
 
   canConvert(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.isEditing() || this.state.readOnly) {
       return false;
     }
-    return !!this.state.nav.getFocus();
+    const focus = this.state.nav.getFocus();
+    return Boolean(focus && focus !== this.state.document.root);
   }
 
   convert(tagName: string): boolean {

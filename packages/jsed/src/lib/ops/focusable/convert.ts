@@ -17,9 +17,9 @@ export type ConvertElement = {
   newElement: HTMLElement;
 };
 
-/** Returns `null`, leaving the DOM alone, if the document policy refuses `el`'s attributes on the new tag. */
+/** Returns `null`, leaving the DOM alone, if the document policy refuses the new tag or `el`'s attributes on it. */
 export function convertElement(el: HTMLElement, toTagName: string): ConvertElement | null {
-  if (!isDocumentTagAllowed(toTagName)) throw new Error('Active document tag refused');
+  if (!isDocumentTagAllowed(toTagName)) return null;
   const ownerDocument = Object.getOwnPropertyDescriptor(Node.prototype, 'ownerDocument')!.get!;
   const newElement = (ownerDocument.call(el) as Document).createElement(toTagName);
   copyAuthoredAttributes(el, newElement);
@@ -67,10 +67,7 @@ export function convert(el: HTMLElement, toTagName: string): HTMLElement | null 
 }
 
 export function getConversionCandidates(el: HTMLElement | null, root: HTMLElement): string[] {
-  if (!el) {
-    return [];
-  }
-  if (!root.contains(el)) {
+  if (!el || el === root || !root.contains(el)) {
     return [];
   }
   return domRules.getConversionCandidates(el);

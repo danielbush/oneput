@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest';
+import { makeRawRoot } from '../../../test/util.js';
 import {
   canWrapNodeWith,
   getAllowableChildOptions,
   getAllowableInsertAfterTags,
   getAllowableInsertAfterOptions,
-  getAllowableInsertBeforeTags
+  getAllowableInsertBeforeTags,
+  getConversionCandidates
 } from '../dom-rules';
 
 function ids(items: Array<{ id: string }>): string[] {
@@ -59,7 +61,7 @@ describe('element insert options', () => {
   test('tbody can insert table footer after it', () => {
     const tbody = tableChild('tbody');
 
-    expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody', 'tfoot', 'tr']);
+    expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody', 'tfoot']);
     expect(ids(getAllowableInsertAfterOptions(tbody))).toContain('tfoot');
   });
 
@@ -69,20 +71,20 @@ describe('element insert options', () => {
     tbody.after(document.createElement('template'));
 
     // act & assert
-    expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody', 'tfoot', 'tr']);
+    expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody', 'tfoot']);
   });
 
   test('tbody can insert table header before it when missing', () => {
     const tbody = tableChild('tbody');
 
-    expect(getAllowableInsertBeforeTags(tbody)).toEqual(['thead', 'tbody', 'tr']);
+    expect(getAllowableInsertBeforeTags(tbody)).toEqual(['thead', 'tbody']);
   });
 
   test('tbody does not offer duplicate table header or footer', () => {
     const tbody = tableChild('thead', 'tbody', 'tfoot');
 
-    expect(getAllowableInsertBeforeTags(tbody)).toEqual(['tbody', 'tr']);
-    expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody', 'tr']);
+    expect(getAllowableInsertBeforeTags(tbody)).toEqual(['tbody']);
+    expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody']);
   });
 });
 
@@ -128,5 +130,156 @@ describe('canWrapNodeWith attributes', () => {
 
     // assert
     expect(result).toBe(expected);
+  });
+});
+
+describe('getConversionCandidates', () => {
+  function target(html: string): HTMLElement {
+    return makeRawRoot(html).querySelector<HTMLElement>('[data-t]')!;
+  }
+
+  test.each([
+    ['block', '<p data-t>a</p>', ['div', 'section', 'h2', 'span'], ['p', 'ul', 'table', 'br']],
+    ['implicit line', '<span data-t class="jsed-implicit-line">a</span>', ['p', 'h1'], ['span']],
+    ['inline', '<p><em data-t>a</em></p>', ['strong', 'code'], ['em', 'p', 'div', 'br', 'img']],
+    ['block child', '<div data-t><p>a</p></div>', ['section'], ['p', 'h1', 'span']],
+    ['unlisted child', '<div data-t>a<br><kbd>b</kbd></div>', ['p', 'h1'], ['ul']],
+    ['void block child', '<div data-t><hr></div>', ['section'], ['p', 'h1', 'span']],
+    ['anchor only', '<p data-t><span class="jsed-anchor-token"></span></p>', ['pre'], []],
+    [
+      'selection wrapper',
+      '<p data-t><span class="jsed-selection"><code>a</code></span></p>',
+      ['pre'],
+      []
+    ],
+    ['list', '<ul data-t><li>a</li></ul>', ['ol'], ['p', 'div']],
+    ['cell', '<table><tbody><tr><td data-t>a</td></tr></tbody></table>', ['th'], ['p']],
+    ['contains link', '<p><span data-t><a href="#x">a</a></span></p>', ['em'], ['a']],
+    ['inside link', '<p><a href="#x"><em data-t>a</em></a></p>', ['strong'], ['a']]
+  ])('%s', (_case, html, included, excluded) => {
+    // arrange
+    const el = target(html);
+
+    // act
+    const result = getConversionCandidates(el);
+
+    // assert
+    expect(result).toEqual(expect.arrayContaining(included));
+    expect(result.filter((tag) => excluded.includes(tag))).toEqual([]);
+  });
+
+  test('common blocks first', () => {
+    // arrange
+    const el = target('<span data-t>a</span>');
+
+    // act
+    const result = getConversionCandidates(el);
+
+    // assert
+    expect(result.slice(0, 3)).toEqual(['p', 'div', 'section']);
+  });
+
+  test.each([
+    ['li', '<ul><li data-t>a</li></ul>'],
+    ['detached', '']
+  ])('none: %s', (_case, html) => {
+    // arrange
+    const el = html ? target(html) : document.createElement('p');
+
+    // act
+    const result = getConversionCandidates(el);
+
+    // assert
+    expect(result).toEqual([]);
+  });
+
+  test.each([
+    ['tbody beside tbody', 'tbody', 'tr'],
+    ['tr beside tr', 'tr', 'tbody']
+  ])('table: %s', (_case, rowTag, excluded) => {
+    // arrange — build direct children so HTML parsing doesn't inject an implicit <tbody>.
+    const table = document.createElement('table');
+    const first = document.createElement(rowTag);
+    const second = document.createElement(rowTag);
+    table.append(first, second);
+
+    // act
+    const result = getConversionCandidates(first);
+
+    // assert
+    expect(result).not.toContain(excluded);
+  });
+
+  test('refused attributes: <img src="data:..."> offers no conversions', () => {
+    // arrange
+    const el = target('<p><img data-t src="data:image/png;base64,AAAA"></p>');
+
+    // act
+    const result = getConversionCandidates(el);
+
+    // assert
+    expect(result).toEqual([]);
+  });
+
+  test('shadowed closest and tagName on parent form', () => {
+    // arrange
+    const form = target('<form data-t><p>text</p></form>');
+    Object.defineProperty(form, 'closest', { value: document.createElement('input') });
+    Object.defineProperty(form, 'tagName', { value: document.createElement('input') });
+    const p = form.querySelector<HTMLElement>('p')!;
+
+    // act
+    const result = getConversionCandidates(p);
+
+    // assert
+    expect(result).toEqual([]);
+  });
+
+  test('nbsp counts as real text', () => {
+    // arrange
+    const el = target('<p data-t>&nbsp;</p>');
+
+    // act
+    const result = getConversionCandidates(el);
+
+    // assert
+    expect(result).not.toContain('ul');
+    expect(result).not.toContain('table');
+  });
+
+  test('transparent link with block child excludes phrasing parents', () => {
+    // arrange
+    const el = target('<div data-t><a href="#"><div>x</div></a></div>');
+
+    // act
+    const result = getConversionCandidates(el);
+
+    // assert
+    expect(result).not.toContain('p');
+    expect(result).toContain('section');
+  });
+
+  test('shadowed querySelector', () => {
+    // arrange
+    const el = target('<form data-t></form>');
+    Object.defineProperty(el, 'querySelector', { value: document.createElement('input') });
+
+    // act
+    const result = getConversionCandidates(el);
+
+    // assert
+    expect(result).toContain('div');
+  });
+
+  test('table section keeps order', () => {
+    // arrange
+    const el = target('<table><thead></thead><tbody data-t></tbody></table>');
+
+    // act
+    const result = getConversionCandidates(el);
+
+    // assert
+    expect(result).toContain('tfoot');
+    expect(result).not.toContain('thead');
   });
 });

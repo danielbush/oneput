@@ -2,7 +2,7 @@
  * Sibling helpers - elements share the same parentNode.
  */
 
-import { isAnchor, isIgnorable, isSpaceNode, isToken } from './taxonomy.js';
+import { isAnchor, isIgnorable, isSpaceNode, isToken, isSelectionWrapper } from './taxonomy.js';
 
 type Visit = (node: Node) => boolean;
 
@@ -84,6 +84,22 @@ export function getNextNodeSibling(el: Node): Node | null {
  */
 export function getElementChildren(parent: Element): Element[] {
   return Array.from(parent.children).filter((child) => !isIgnorable(child));
+}
+
+/**
+ * Child nodes of `parent` as authored: skips IGNORABLE's and ANCHOR's, and looks
+ * through SELECTION_WRAPPER's.
+ */
+export function getAuthoredChildNodes(parent: Element): ChildNode[] {
+  // An authored <form>'s named controls can shadow `childNodes`.
+  const childNodes = Object.getOwnPropertyDescriptor(Node.prototype, 'childNodes')!.get!;
+  return Array.from(childNodes.call(parent) as NodeListOf<ChildNode>).flatMap((child) => {
+    if (isIgnorable(child) || isAnchor(child)) return [];
+    if (child instanceof Element && (isSelectionWrapper(child) || isToken(child))) {
+      return getAuthoredChildNodes(child);
+    }
+    return [child];
+  });
 }
 
 /**

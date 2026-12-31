@@ -243,9 +243,33 @@ export class MenuController {
       this.pendingOpenFocusId = undefined;
       this.batchMenuNotifications(() => {
         this.ctl.currentProps.menuOpen = true;
+        const generation = this.ctl.app.currentGeneration;
+        const inputBefore = this.ctl.input.getInputValue();
         // Resolve the rows and focus before callbacks can observe the open menu.
         this.refreshMenu({ focusId }, 'open');
+        const focusBeforeEmit = this.pendingMenuItemFocus;
         this.ctl.events.emit({ type: 'menu-open-change', payload: true });
+        // A menu-open listener (e.g. an editor suspending) may clear or change
+        // the shared input after refreshMenu filtered on it; refilter in this batch.
+        if (
+          this.ctl.app.currentGeneration === generation &&
+          this.inputChannel.mode === 'filter' &&
+          this.inputChannel.filterEnabled &&
+          this.heldFilter === undefined &&
+          this.ctl.input.getInputValue() !== inputBefore
+        ) {
+          const listenerFocusId =
+            this.pendingMenuItemFocus !== focusBeforeEmit
+              ? this.pendingMenuItemFocus?.menuItem?.id
+              : undefined;
+          this.setDisplayed({ cause: 'open', focusId: listenerFocusId ?? focusId });
+          if (this.pendingMenuItemFocus) {
+            this.pendingMenuItemFocus =
+              this.pendingMenuItemFocus.menuItem === this.currentMenu.focusedMenuItem
+                ? { ...this.pendingMenuItemFocus, index: this.currentMenu.focusedMenuItemIndex }
+                : undefined;
+          }
+        }
       });
     });
   };

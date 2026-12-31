@@ -158,7 +158,10 @@ function isEqualKe(keyEvent1: KeyEvent, keyEvent2: KeyEvent) {
 }
 
 function isEqual(binding1: KeyEvent[], binding2: KeyEvent[]) {
-  return binding1.every((keyEvent, index) => isEqualKe(keyEvent, binding2[index]));
+  return (
+    binding1.length === binding2.length &&
+    binding1.every((keyEvent, index) => isEqualKe(keyEvent, binding2[index]))
+  );
 }
 
 export function toDisplayString(k: KeyEvent): string {

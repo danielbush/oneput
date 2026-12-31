@@ -1092,4 +1092,120 @@ describe('MenuController', () => {
       expect(ctl.currentProps.menuItemFocus).toEqual([2, false]);
     });
   });
+
+  describe('openMenu input sync', () => {
+    test('openMenu: input cleared in menu-open-change - refilters with cleared input', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: false });
+      ctl.menu.setDefaultFilter(WordFilter.create().filter);
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('wrap', 'Wrap selection'), item('stop', 'Stop editing')]
+        })
+      });
+      void ctl.input.setInputValue('cursor text');
+      ctl.events.on('menu-open-change', (open) => {
+        if (open) void ctl.input.setInputValue('');
+      });
+
+      // act
+      const opened = waitForMenuUpdate(ctl, 'open');
+      ctl.menu.openMenu();
+      await opened;
+
+      // assert
+      expect(ctl.currentProps.menuItems?.map((i) => i.id)).toEqual(['wrap', 'stop']);
+      expect(ctl.menu.focusedMenuItem?.id).toBe('wrap');
+    });
+
+    test('openMenu: input cleared in menu-open-change with focusId - focuses requested item', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: false });
+      ctl.menu.setDefaultFilter(WordFilter.create().filter);
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('wrap', 'Wrap selection'), item('stop', 'Stop editing')]
+        })
+      });
+      void ctl.input.setInputValue('cursor text');
+      ctl.events.on('menu-open-change', (open) => {
+        if (open) void ctl.input.setInputValue('');
+      });
+
+      // act
+      const opened = waitForMenuUpdate(ctl, 'open');
+      ctl.menu.openMenu({ focusId: 'stop' });
+      await opened;
+
+      // assert
+      expect(ctl.currentProps.menuItems?.map((i) => i.id)).toEqual(['wrap', 'stop']);
+      expect(ctl.menu.focusedMenuItem?.id).toBe('stop');
+    });
+
+    test('openMenu: input narrowed to zero matches in menu-open-change - no stale focus event', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: false });
+      ctl.menu.setDefaultFilter(WordFilter.create().filter);
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('wrap', 'Wrap selection'), item('stop', 'Stop editing')]
+        })
+      });
+      const focused: Array<string | undefined> = [];
+      ctl.events.on('menu-item-focus', ({ menuItem }) => focused.push(menuItem?.id));
+      ctl.events.on('menu-open-change', (open) => {
+        if (open) void ctl.input.setInputValue('zzzz');
+      });
+
+      // act
+      const opened = waitForMenuUpdate(ctl, 'open');
+      ctl.menu.openMenu();
+      await opened;
+
+      // assert
+      expect(ctl.currentProps.menuItems).toEqual([]);
+      expect(ctl.menu.focusedMenuItem).toBeUndefined();
+      expect(focused).toEqual([]);
+    });
+
+    test('openMenu: listener clears input and focuses an item - preserves listener focus', async () => {
+      // arrange
+      const ctl = Controller.createNull({ menuOpen: false });
+      ctl.menu.setDefaultFilter(WordFilter.create().filter);
+      ctl.app.run({
+        menu: () => ({
+          id: 'main',
+          focusBehaviour: 'first',
+          items: [item('wrap', 'Wrap selection'), item('stop', 'Stop editing')]
+        })
+      });
+      void ctl.input.setInputValue('stop');
+      const focused: Array<{ id: string | undefined; index: number }> = [];
+      ctl.events.on('menu-item-focus', ({ menuItem, index }) =>
+        focused.push({ id: menuItem?.id, index })
+      );
+      ctl.events.on('menu-open-change', (open) => {
+        if (open) {
+          void ctl.input.setInputValue('');
+          ctl.menu.openMenu({ focusId: 'stop' });
+        }
+      });
+
+      // act
+      const opened = waitForMenuUpdate(ctl, 'open');
+      ctl.menu.openMenu();
+      await opened;
+
+      // assert
+      expect(ctl.currentProps.menuItems?.map((i) => i.id)).toEqual(['wrap', 'stop']);
+      expect(ctl.menu.focusedMenuItem?.id).toBe('stop');
+      expect(focused).toEqual([{ id: 'stop', index: 1 }]);
+    });
+  });
 });

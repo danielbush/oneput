@@ -1,4 +1,8 @@
+import { Controller } from '@oneput/oneput';
 import { describe, expect, test } from 'vitest';
+import { Editor } from '../../editor/Editor.js';
+import { EditorState as EditorStateImpl } from '../../editor/lib/EditorState.js';
+import { removeArtifacts } from '../../lib/ops/document.js';
 import {
   byId,
   div,
@@ -731,6 +735,51 @@ describe('delete', () => {
       '[deleted-space]',
       'three'
     ]);
+  });
+});
+
+describe('delete a SELECTION across a <br>', () => {
+  test.each([
+    // A browser displays <br> inline, which gives it an ANCHOR to step over.
+    ['block <br>', '<br>', 1],
+    ['inline <br>', `<br style="${inlineStyle.style}">`, 2]
+  ])('%s', (_, br, extensions) => {
+    // arrange
+    const doc = makeRoot(p('a', br, 'b'));
+    const editor = new Editor(
+      EditorStateImpl.createNull({ document: doc, userInput: Controller.createNull().input })
+    );
+    editor.start();
+    editor.handleEnter();
+    const cursor = editor.getCursor()!;
+    for (let i = 0; i < extensions; i++) cursor.extendNext();
+    const original = doc.root.querySelector('br')!;
+    const text = () => {
+      const clone = doc.root.cloneNode(true) as HTMLElement;
+      removeArtifacts(clone);
+      return clone.textContent;
+    };
+
+    // act
+    cursor.delete();
+
+    // assert
+    expect(doc.root.querySelector('br')).toBeNull();
+    expect(text()).toBe('');
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(doc.root.querySelector('br')).toBe(original);
+    expect(text()).toBe('ab');
+
+    // act
+    editor.redo();
+
+    // assert
+    expect(doc.root.querySelector('br')).toBeNull();
+    expect(text()).toBe('');
   });
 });
 

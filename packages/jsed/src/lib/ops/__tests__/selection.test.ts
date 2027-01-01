@@ -1,13 +1,17 @@
 import { describe, expect, test } from 'vitest';
 import { isDeletedElement, JSED_SELECTION_CLASS } from '../../core/taxonomy.js';
 import {
+  a,
   em,
   identifyChildren,
+  img,
   inlineStyleHack,
+  inlineStyleHackVal,
   makeRawRoot,
   p,
   s,
   sel,
+  span,
   strong,
   t
 } from '../../../test/util.js';
@@ -251,6 +255,86 @@ describe('undo / redo removeWrappers', () => {
     expectSameNodes(redone.nodes, after.nodes);
     expect(undoneAgain.html).toBe(undone.html);
     expectSameNodes(undoneAgain.nodes, undone.nodes);
+  });
+});
+
+describe('removeWrappers INLINE_OPAQUE and void elements', () => {
+  const inline = { style: inlineStyleHackVal };
+  const katex = span({ class: 'katex', ...inline }, 'x');
+  const image = img({ alt: 'i', ...inline });
+
+  test.each([
+    ['img between words', p(t('x'), s(), sel(t('a'), s(), image, s(), t('b')), s(), t('y')), 'x y'],
+    ['br between words', p(t('x'), s(), sel(t('a'), s(), '<br>', s(), t('b')), s(), t('y')), 'x y'],
+    ['INLINE_OPAQUE between words', p(sel(t('a'), s(), katex, s(), t('b')), s(), t('y')), 'y'],
+    ['img alone', p(t('x'), s(), sel(image), s(), t('y')), 'x y'],
+    ['flush br', p(t('x'), sel('<br>'), t('y')), 'xy'],
+    ['INLINE_OPAQUE first', p(t('x'), s(), sel(katex, s(), t('a')), s(), t('y')), 'x y'],
+    ['INLINE_OPAQUE last', p(t('x'), s(), sel(t('a'), s(), katex), s(), t('y')), 'x y'],
+    ['adjacent pair', p(t('x'), s(), sel(image, katex), s(), t('y')), 'x y'],
+    ['ANCHORs around img', p(sel(a(), image, a()), t('y')), 'y']
+  ])('%s', (_, html, expected) => {
+    // arrange
+    const root = makeRawRoot(html);
+    const content = () => {
+      const clone = root.cloneNode(true) as HTMLElement;
+      removeArtifacts(clone);
+      return {
+        text: clone.textContent,
+        opaques: clone.querySelectorAll('img, br, .katex').length
+      };
+    };
+    const nodes = Array.from(root.querySelectorAll('img, br, .katex'));
+    const text = root.textContent;
+
+    // act
+    const op = removeWrappers([getWrapper(root)]);
+
+    // assert
+    expect(content()).toEqual({ text: expected, opaques: 0 });
+
+    // act
+    undoRemoveWrappers(op);
+
+    // assert
+    expect(root.textContent).toBe(text);
+    const restored = Array.from(root.querySelectorAll('img, br, .katex'));
+    expect(restored).toHaveLength(nodes.length);
+    restored.forEach((node, i) => expect(node).toBe(nodes[i]));
+
+    // act
+    redoRemoveWrappers(op);
+
+    // assert
+    expect(content()).toEqual({ text: expected, opaques: 0 });
+  });
+
+  test('img between two wrappers', () => {
+    // arrange
+    const root = makeRawRoot(
+      p(sel(t('a'), s()), image, s(), em(inlineStyleHack, sel(t('b'))), s(), t('c'))
+    );
+    const wrappers = Array.from(root.querySelectorAll<HTMLElement>(`.${JSED_SELECTION_CLASS}`));
+    const original = root.querySelector('img')!;
+
+    // act
+    const op = removeWrappers(wrappers, root);
+
+    // assert
+    expect(root.querySelector('img')).toBeNull();
+
+    // act
+    undoRemoveWrappers(op);
+
+    // assert
+    expect(root.querySelector('img')).toBe(original);
+    expect(root.textContent).toBe('a  b c');
+
+    // act
+    redoRemoveWrappers(op);
+
+    // assert
+    expect(root.querySelector('img')).toBeNull();
   });
 });
 

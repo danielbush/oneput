@@ -1,5 +1,13 @@
 import { JSED_SELECTION_CLASS } from '../core/taxonomy.js';
-import { isAnchor, isLineSibling, isToken } from '../core/taxonomy.js';
+import {
+  isAnchor,
+  isIgnorable,
+  isInlineOpaque,
+  isInlineOpaqueOrVoid,
+  isOpaque,
+  isToken
+} from '../core/taxonomy.js';
+import { findNextNode } from '../core/walk2.js';
 import { canWrapNodeWith } from '../core/dom-rules.js';
 import { getNextLineSibling, getPreviousLineSibling } from '../core/line.js';
 import { createElementDeleteMarker } from './focusable/retention.js';
@@ -19,6 +27,12 @@ import {
 } from './space.js';
 import { redoRemove, remove, undoRemove, type RemoveTokenAll } from '../ops/token.js';
 import { normalize } from './normalize.js';
+import {
+  redoRemoveInlineOpaque,
+  removeInlineOpaque,
+  undoRemoveInlineOpaque,
+  type RemoveInlineOpaque
+} from './inlineOpaque.js';
 import { NormalizationChanges, type NormalizationReplay } from './NormalizationChanges.js';
 
 /**
@@ -34,10 +48,12 @@ export function containsSelection(el: HTMLElement): boolean {
 
 /**
  * True when a SELECTION_WRAPPER holds only ANCHORs, ie nothing authored. Transient markers
- * (eg `jsed-deleted-space`) are not LINE_SIBLINGs and are ignored.
+ * (eg `jsed-deleted-space`) are IGNORABLE and do not count.
  */
 export function isAnchorOnlyWrapper(wrapper: HTMLElement): boolean {
-  return !Array.from(wrapper.children).some((c) => isLineSibling(c) && !isAnchor(c));
+  return !Array.from(wrapper.children).some(
+    (c) => (isToken(c) && !isAnchor(c)) || isInlineOpaqueOrVoid(c)
+  );
 }
 
 /**
@@ -90,9 +106,10 @@ export function removeSelectionWrappers(el: HTMLElement): void {
 
 export type RemoveWrappers = {
   action: 'delete-selection';
-  /** SEPARATORs between two selected TOKENs, which go with them. */
+  /** SEPARATORs between two selected nodes, which go with them. */
   innerSeparators: RemoveSeparator[];
   removedTokens: RemoveTokenAll[];
+  removedInlineOpaques: RemoveInlineOpaque[];
   /** In forward order; an earlier one may end up inside a later one. */
   deletedElements: DeleteElement[];
   /** Normalization of the final post-delete shape, recorded once. */
@@ -102,40 +119,71 @@ export type RemoveWrappers = {
   lastMarker: HTMLElement | null;
 };
 
+/** The `<br>`, `<img>` and INLINE_OPAQUE elements strictly between two SELECTION_WRAPPERs. */
+function getOpaquesBetween(from: HTMLElement, to: HTMLElement): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  findNextNode(from, {
+    ceiling: from.getRootNode(),
+    shouldDescend: (node) => node !== from && !isOpaque(node) && !isIgnorable(node),
+    pre: (node) => {
+      if (node === to) return node;
+      const isBreakOrImage =
+        node instanceof HTMLBRElement || (node instanceof HTMLImageElement && !isIgnorable(node));
+      if (isBreakOrImage || isInlineOpaque(node)) {
+        found.push(node as HTMLElement);
+      }
+    }
+  });
+  return found;
+}
+
 /**
- * Perform remove on all LINE_SIBLING content in `wrappers` and unwrap them.
+ * Remove the TOKENs, INLINE_OPAQUEs and void elements in `wrappers` and unwrap them. A `<br>`,
+ * `<img>` or INLINE_OPAQUE between two wrappers goes too.
  *
- * Every temporary wrapper is gone before TOKEN's are removed or anything is
+ * Every temporary wrapper is gone before anything is removed or
  * normalized, so SEPARATOR cleanup sees both sides of the selection and recorded
  * ANCHOR positions never refer to a wrapper.
  */
 export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): RemoveWrappers {
   const parents: HTMLElement[] = [];
   const selected: HTMLElement[] = [];
-  for (const wrapper of wrappers) {
+  const betweenParents: HTMLElement[] = [];
+  for (const [i, wrapper] of wrappers.entries()) {
     const parent = wrapper.parentElement;
     if (!parent) {
       throw new Error(`removeWrappers: wrapper parentElement does not exist`);
     }
     parents.push(parent);
     for (const child of wrapper.childNodes) {
-      if (isToken(child)) {
+      if (isToken(child) || isInlineOpaqueOrVoid(child)) {
         selected.push(child as HTMLElement);
       }
     }
+    const nextWrapper = wrappers[i + 1];
+    if (nextWrapper) {
+      for (const between of getOpaquesBetween(wrapper, nextWrapper)) {
+        selected.push(between);
+        betweenParents.push(between.parentElement!);
+      }
+    }
   }
-  // Unwrap first so token removal sees the SEPARATORs on both sides of the selection.
+  // Partition now: a removed TOKEN is IGNORABLE and no longer answers `isToken`.
+  const tokens = selected.filter(isToken);
+  const opaques = selected.filter(isInlineOpaqueOrVoid);
+  // Unwrap first so removal sees the SEPARATORs on both sides of the selection.
   for (const wrapper of wrappers) {
     removeSelectionWrapper(wrapper);
   }
-  // Token `remove` keeps one gap between its neighbours, so gaps inside the
+  // Removal keeps one gap between its neighbours, so gaps inside the
   // selection go first or one of them is left behind.
   const innerSeparators = selected
     .slice(1)
     .flatMap((next, i) => getSeparatorsBetween(selected[i], next))
     .map(removeSeparator);
-  // The outer whitespace is handled by token `remove`.
-  const removedTokens = selected.map((token) => remove(token, false));
+  // The outer whitespace is handled by each removal.
+  const removedTokens = tokens.map((token) => remove(token, false));
+  const removedInlineOpaques = opaques.map((opaque) => removeInlineOpaque(opaque, false));
 
   const deletedElements: DeleteElement[] = [];
   const isDeleted = (el: HTMLElement) => deletedElements.some((d) => d.element.contains(el));
@@ -161,7 +209,7 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
 
   // Normalize once, now that the DOM has its final shape.
   const toNormalize = new Set<HTMLElement>();
-  for (const parent of parents) {
+  for (const parent of [...parents, ...betweenParents]) {
     if (!isDeleted(parent)) {
       toNormalize.add(parent);
     }
@@ -190,6 +238,7 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
     action: 'delete-selection',
     innerSeparators,
     removedTokens,
+    removedInlineOpaques,
     deletedElements,
     changes,
     firstMarker: parents.length ? markerFor(parents[0]) : null,
@@ -206,6 +255,9 @@ export function undoRemoveWrappers(op: RemoveWrappers) {
   for (const d of [...op.deletedElements].reverse()) {
     undoDeleteElement(d);
   }
+  for (const removed of [...op.removedInlineOpaques].reverse()) {
+    undoRemoveInlineOpaque(removed);
+  }
   for (const tok of [...op.removedTokens].reverse()) {
     undoRemove(tok);
   }
@@ -220,6 +272,9 @@ export function redoRemoveWrappers(op: RemoveWrappers) {
   }
   for (const tok of op.removedTokens) {
     redoRemove(tok);
+  }
+  for (const removed of op.removedInlineOpaques) {
+    redoRemoveInlineOpaque(removed);
   }
   for (const d of op.deletedElements) {
     redoDeleteElement(d);

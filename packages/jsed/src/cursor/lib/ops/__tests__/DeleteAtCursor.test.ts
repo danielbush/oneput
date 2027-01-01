@@ -16,6 +16,7 @@ import {
   em,
   identify,
   identifyChildren,
+  img,
   inlineStyleHackVal,
   makeRoot,
   p,
@@ -24,6 +25,8 @@ import {
 } from '../../../../test/util.js';
 import { CursorState } from '../../CursorState.js';
 import { DeleteAtCursor } from '../DeleteAtCursor.js';
+
+const katex = '<span class="katex" style="display:inline;">x²</span>';
 
 function createState(doc: JsedDocument, seat: HTMLElement) {
   return new CursorState(
@@ -283,20 +286,96 @@ describe('DeleteAtCursor.run', () => {
     expect(identifyChildren(doc.root)).toEqual(['[anchor]']);
   });
 
-  test('delete OPAQUE - no-op', () => {
+  test.each([
+    [
+      'INLINE_OPAQUE - between words',
+      p(t('aaa'), s(), katex, s(), t('bbb')),
+      'aaa',
+      ['aaa', '[nodeType=3:" "]', '[deleted-element]', '[deleted-space]', 'bbb']
+    ],
+    [
+      'INLINE_OPAQUE - first',
+      p(katex, s(), t('bbb')),
+      'bbb',
+      ['[deleted-element]', '[deleted-space]', 'bbb']
+    ],
+    ['INLINE_OPAQUE - only content', p(katex), '[anchor]', ['[anchor]', '[deleted-element]']],
+    [
+      'opaque img',
+      p(t('aaa'), s(), img({ class: 'jsed-opaque', style: inlineStyleHackVal })),
+      'aaa',
+      ['aaa', '[deleted-space]', '[deleted-element]']
+    ]
+  ])('delete %s', (_, html, seated, expected) => {
     // arrange
-    const doc = makeRoot(
-      p(t('aaa'), s(), '<span class="katex" style="display:inline;">x²</span>', s(), t('bbb'))
-    );
-    const opaque = doc.root.querySelector('.katex') as HTMLElement;
+    const doc = makeRoot(html);
+    const line = doc.root.firstChild as HTMLElement;
+    const opaque = line.querySelector('.katex, img') as HTMLElement;
+    const before = identifyChildren(line);
     const state = createState(doc, opaque);
 
     // act
-    const record = DeleteAtCursor.run(state);
+    const record = DeleteAtCursor.run(state)!;
 
     // assert
-    expect(record).toBeUndefined();
-    expect(identify(state.getPlace())).toBe('[opaque:span]');
+    expect(identify(state.getPlace())).toBe(seated);
+    expect(identifyChildren(line)).toEqual(expected);
+
+    // act
+    record.undo(editorState(state));
+
+    // assert
+    expect(state.getPlace()).toBe(opaque);
+    expect(identifyChildren(line)).toEqual(before);
+
+    // act
+    record.redo(editorState(state));
+
+    // assert
+    expect(identify(state.getPlace())).toBe(seated);
+    expect(identifyChildren(line)).toEqual(expected);
+  });
+});
+
+describe('DeleteAtCursor on an isolated INLINE_OPAQUE', () => {
+  test('leaves a single ANCHOR', () => {
+    // arrange
+    const doc = makeRoot(p(`<span class="jsed-opaque" style="${inlineStyleHackVal}">x</span>`));
+    const editor = new Editor(
+      EditorStateImpl.createNull({ document: doc, userInput: Controller.createNull().input })
+    );
+    editor.start();
+    editor.handleEnter();
+    const cursor = editor.getCursor()!;
+    cursor.moveNext();
+    const line = doc.root.firstChild as HTMLElement;
+    const opaque = cursor.getPlace();
+    const [first, last] = line.querySelectorAll<HTMLElement>(`.${JSED_ANCHOR_CLASS}`);
+    const before = Array.from(line.children);
+
+    // act
+    cursor.delete();
+
+    // assert
+    expect(Array.from(line.querySelectorAll(`.${JSED_ANCHOR_CLASS}`))).toEqual([first]);
+    expect(opaque.isConnected).toBe(false);
+    expect(cursor.getPlace()).toBe(first);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(Array.from(line.children)).toEqual(before);
+    expect(before).toEqual([first, opaque, last]);
+    expect(cursor.getPlace()).toBe(opaque);
+
+    // act
+    editor.redo();
+
+    // assert
+    expect(Array.from(line.querySelectorAll(`.${JSED_ANCHOR_CLASS}`))).toEqual([first]);
+    expect(opaque.isConnected).toBe(false);
+    expect(cursor.getPlace()).toBe(first);
   });
 });
 

@@ -1,13 +1,8 @@
-import type {
-  EditorElementChangeEvent,
-  EditorState,
-  EditorTextChangeEvent
-} from './EditorState.js';
+import type { EditorState } from './EditorState.js';
 import * as insert from '../../lib/ops/focusable/insert.js';
 import { PasteElement } from './ops/PasteElement.js';
 import { canDelete, getConversionCandidates, isLeaf } from '../../lib/core/dom-rules.js';
-import { isInlineFlow, JSED_MARCHING_ANTS_CLASS } from '../../lib/core/taxonomy.js';
-import { removeMarchingAnts } from '../../lib/ops/marchingAnts.js';
+import { isInlineFlow } from '../../lib/core/taxonomy.js';
 import { EditorFocusSpaceOps } from './EditorFocusSpaceOps.js';
 import { InsertAfter } from './ops/InsertAfter.js';
 import { InsertElementAfter } from './ops/InsertElementAfter.js';
@@ -46,7 +41,7 @@ export class EditorFocusOps {
   }
 
   destroy(): void {
-    this.clearClipboard();
+    this.state.clipboard.destroy();
   }
 
   /**
@@ -289,20 +284,9 @@ export class EditorFocusOps {
 
   // #region cut/paste focus
 
-  private cutElement: HTMLElement | null = null;
-  private isCopy: boolean = false;
-  private clipboardVersion = 0;
-  private unsubscribeEvents?: () => void;
-
   /** Strip the marching-ants marker and clear any pending cut/copy target. */
   clearClipboard(): void {
-    this.unwatchClipboard();
-    if (!this.cutElement) {
-      return;
-    }
-    removeMarchingAnts(this.cutElement);
-    this.cutElement = null;
-    this.state.eventsEmitter.emitClipboardChange(false);
+    this.state.clipboard.clear();
   }
 
   private markClipboard(isCopy: boolean): boolean {
@@ -310,96 +294,8 @@ export class EditorFocusOps {
     if (!focus || !this.canCopy()) {
       return false;
     }
-    this.clearClipboard();
-    this.clipboardVersion++;
-    this.isCopy = isCopy;
-    this.cutElement = focus;
-    this.cutElement.classList.add(JSED_MARCHING_ANTS_CLASS);
-    this.watchClipboard();
-    this.state.eventsEmitter.emitClipboardChange(true);
+    this.state.clipboard.set({ kind: 'element', source: focus, isCopy });
     return true;
-  }
-
-  /** Cancel the pending cut/copy if its target is later changed. */
-  private watchClipboard(): void {
-    this.unsubscribeEvents = this.state.eventsEmitter.subscribe({
-      onTextChange: (event) => this.onTextChange(event),
-      onElementChange: (event) => this.onElementChange(event)
-    });
-  }
-
-  private unwatchClipboard(): void {
-    this.unsubscribeEvents?.();
-    this.unsubscribeEvents = undefined;
-  }
-
-  private onTextChange(event: EditorTextChangeEvent): void {
-    if (!this.cutElement) {
-      return;
-    }
-    if (!this.state.document.root.contains(this.cutElement)) {
-      this.clearClipboard();
-      return;
-    }
-    switch (event.type) {
-      case 'token-text-change':
-      case 'separator-change':
-        if (this.cutElement.contains(event.token)) {
-          this.clearClipboard();
-        }
-        return;
-      case 'anchor-change': {
-        const target = event.change === 'removed' ? this.state.nav.getFocus() : event.anchor;
-        if (target && this.cutElement.contains(target)) {
-          this.clearClipboard();
-        }
-        return;
-      }
-      case 'whitespace-change': {
-        const target = this.state.cursor?.getPlace() ?? this.state.nav.getFocus();
-        if (target && this.cutElement.contains(target)) {
-          this.clearClipboard();
-        }
-        return;
-      }
-    }
-  }
-
-  private onElementChange(event: EditorElementChangeEvent): void {
-    if (!this.cutElement) {
-      return;
-    }
-    if (!this.state.document.root.contains(this.cutElement)) {
-      this.clearClipboard();
-      return;
-    }
-    switch (event.type) {
-      case 'focusable-inserted':
-        if (
-          this.cutElement.contains(event.element) ||
-          (event.splitFrom && this.cutElement.contains(event.splitFrom))
-        ) {
-          this.clearClipboard();
-        }
-        return;
-      case 'focusable-removed':
-        if (
-          event.element === this.cutElement ||
-          event.element.contains(this.cutElement) ||
-          this.cutElement.contains(event.parent)
-        ) {
-          this.clearClipboard();
-        }
-        return;
-      case 'focusable-patched':
-        if (this.cutElement.contains(event.element)) {
-          this.clearClipboard();
-        }
-        return;
-      case 'history-applied':
-        this.clearClipboard();
-        return;
-    }
   }
 
   canCopy = (): boolean => {
@@ -412,11 +308,12 @@ export class EditorFocusOps {
   canCut = this.canCopy;
 
   canPaste(): boolean {
+    const entry = this.state.clipboard.entry;
     return (
       !this.state.isEditing() &&
       !this.state.readOnly &&
-      !!this.cutElement &&
-      this.state.document.root.contains(this.cutElement) &&
+      !!entry &&
+      this.state.document.root.contains(entry.source) &&
       !!this.state.nav.getFocus()
     );
   }
@@ -446,38 +343,16 @@ export class EditorFocusOps {
     if (!this.canPaste()) {
       return false;
     }
-    const source = this.cutElement!;
     const target = this.state.nav.getFocus()!;
-    const isCopy = this.isCopy;
-    const version = this.clipboardVersion;
-
-    // The paste's own insert must not count as a change to the cut/copy target.
-    this.unwatchClipboard();
-    let result: PasteElement | undefined;
-    try {
-      result = this._run(() => PasteElement.run(this.state, source, target, position, isCopy));
-    } finally {
-      if (!result && this.clipboardVersion === version && this.cutElement) {
-        this.watchClipboard();
-      }
-    }
-    if (!result) {
-      return false;
-    }
-    // A listener may have cut/copied during the paste (even the same element).
-    if (this.clipboardVersion === version) {
-      this.clearClipboard();
-    }
-    return true;
+    const result = this.state.clipboard.paste(this.state.clipboard.entry!, ({ source, isCopy }) =>
+      this._run(() => PasteElement.run(this.state, source, target, position, isCopy))
+    );
+    return !!result;
   }
 
   /** Return false when there was nothing to cancel. */
   cancelPaste(): boolean {
-    if (!this.cutElement) {
-      return false;
-    }
-    this.clearClipboard();
-    return true;
+    return this.state.clipboard.clear();
   }
 
   // #endregion

@@ -11,6 +11,7 @@
   - they call into src/lib/ops and the tripartite structure
 - src/editor/lib/
   - state objects and related constructs
+  - EditorClipboard - pending cut/copy, cancelled if its source changes
   - intermediate ops objects that might group src/editor/lib/ops
   - ops structure
     - "at FOCUS" ops

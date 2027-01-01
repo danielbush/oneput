@@ -4,6 +4,7 @@ import { Cursor } from '../../cursor/Cursor.js';
 import { Tokenizer, type StaleTokensError } from '../../lib/ops/Tokenizer.js';
 import type { JsedDocument } from '../../types.js';
 import type { UserInput } from '../../input/UserInput.js';
+import { EditorClipboard } from './EditorClipboard.js';
 import { EditorFocusOps } from './EditorFocusOps.js';
 import { EditorCursorOps } from './EditorCursorOps.js';
 import { FocusIndicator } from '../../ui/index.js';
@@ -164,6 +165,7 @@ export class EditorState {
     public uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES,
     public eventsEmitter = EditorEventsEmitter.create(),
     public controller = EditorController.create(this),
+    public clipboard = EditorClipboard.create(this),
     public focusOps = EditorFocusOps.create(this),
     public cursorOps = EditorCursorOps.create(this),
     public ops = EditorEventHandler.create(this)

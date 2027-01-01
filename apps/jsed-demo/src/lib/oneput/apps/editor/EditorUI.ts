@@ -3,8 +3,8 @@ import { OneputAction } from '@oneput/oneput/shared/actions/OneputAction.js';
 import { OneputActionProvider } from '@oneput/oneput/shared/actions/OneputActionProvider.js';
 import { Editor, jsedKeyBindings, NavCrumbs, type JsedDocument } from '@oneput/jsed';
 import { Layout, type LayoutSettings } from '../../layout.js';
-import { editorCommands } from '../../commands/editor/index.js';
-import { implicitLineCommands, tagCommands } from '../tagPicker/commands.js';
+import { implicitLineMenuRows, tagPickerMenuRows } from '../tagPicker/menuRow.js';
+import { editorMenuRows } from './menu.js';
 
 /** The screen for editing one document. */
 export class EditorUI implements AppObject {
@@ -86,9 +86,9 @@ export class EditorUI implements AppObject {
     id: 'EditDocument',
     focusBehaviour: 'last-action,first' as const,
     items: [
-      ...implicitLineCommands(this.ctl, this.editor),
-      ...editorCommands(this.ctl, this.editor),
-      ...tagCommands(this.ctl, this.editor)
+      ...implicitLineMenuRows(this.ctl, this.editor),
+      ...editorMenuRows(this.ctl, this.editor),
+      ...tagPickerMenuRows(this.ctl, this.editor)
     ]
   });
 

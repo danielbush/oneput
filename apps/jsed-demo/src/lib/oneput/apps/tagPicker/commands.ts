@@ -1,7 +1,7 @@
 import type { Controller } from '@oneput/oneput';
 import { stdMenuItem } from '@oneput/oneput/shared/ui/menuItems/stdMenuItem.js';
 import { taxonomy, type Editor, type ElementInsertOption } from '@oneput/jsed';
-import { icons } from './icons.js';
+import { icons } from '../../shared/icons.js';
 import { TagPicker, type TagChoice } from './tagPicker.js';
 
 function isOnImplicitLine(editor: Editor): boolean {

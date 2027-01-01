@@ -1,7 +1,7 @@
 import type { Controller } from '@oneput/oneput';
 import { stdMenuItem } from '@oneput/oneput/shared/ui/menuItems/stdMenuItem.js';
 import type { Editor } from '@oneput/jsed';
-import { icons } from './icons.js';
+import { icons } from '../../shared/icons.js';
 
 /** Menu rows for editing, removing and moving elements. */
 export function editorCommands(ctl: Controller, editor: Editor) {

@@ -1,9 +1,9 @@
 import type { Controller, AppObject } from '@oneput/oneput';
 import { stdMenuItem } from '@oneput/oneput/shared/ui/menuItems/stdMenuItem.js';
 import { JsedDocument } from '@oneput/jsed';
-import { Layout } from './_layout.js';
-import { EditorUI } from './EditorUI.js';
-import { icons } from './icons.js';
+import { Layout } from '../../layout.js';
+import { EditorUI } from '../editor/EditorUI.js';
+import { icons } from '../../shared/icons.js';
 
 export class Root implements AppObject {
   static create(ctl: Controller) {

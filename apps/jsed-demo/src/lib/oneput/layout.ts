@@ -4,7 +4,7 @@ import {
   type StandardLayoutIcons,
   type StandardLayoutParams
 } from '@oneput/oneput/shared/ui/layout/StandardLayout.js';
-import { icons } from './icons.js';
+import { icons } from './shared/icons.js';
 
 /** StandardLayout slots (roles) mapped to this app's icons. */
 const layoutIcons: StandardLayoutIcons = {

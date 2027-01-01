@@ -2,9 +2,9 @@ import type { AppActions, AppObject, Controller } from '@oneput/oneput';
 import { OneputAction } from '@oneput/oneput/shared/actions/OneputAction.js';
 import { OneputActionProvider } from '@oneput/oneput/shared/actions/OneputActionProvider.js';
 import { Editor, jsedKeyBindings, NavCrumbs, type JsedDocument } from '@oneput/jsed';
-import { Layout, type LayoutSettings } from './_layout.js';
-import { editorCommands } from './commands.js';
-import { implicitLineCommands, tagCommands } from './tagCommands.js';
+import { Layout, type LayoutSettings } from '../../layout.js';
+import { editorCommands } from '../../commands/editor/index.js';
+import { implicitLineCommands, tagCommands } from '../tagPicker/commands.js';
 
 /** The screen for editing one document. */
 export class EditorUI implements AppObject {

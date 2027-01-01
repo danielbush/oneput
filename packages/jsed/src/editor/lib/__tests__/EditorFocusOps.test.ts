@@ -8,7 +8,11 @@ import {
   inlineStyleHack,
   makeRoot,
   p,
-  strong
+  strong,
+  table,
+  tbody,
+  td,
+  tr
 } from '../../../test/util.js';
 import { Editor } from '../../Editor.js';
 import type { JsedDocument } from '../../../JsedDocument.js';
@@ -361,6 +365,30 @@ describe('convert (orchestration)', () => {
     editor.destroy();
   });
 
+  test.each([
+    ['td -> div', 'div', false, false],
+    ['td -> th', 'th', false, true],
+    ['read-only', 'th', true, false]
+  ])('convert: %s', (_name, tagName, readOnly, expected) => {
+    // arrange
+    const doc = makeRoot(table(tbody(tr(td({ id: 'c' }, 'one')))));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const cell = byId(doc, 'c');
+    editor.nav.FOCUS(cell);
+    editor.setReadOnly(readOnly);
+
+    // act
+    const converted = editor.focusOps.convert(tagName);
+
+    // assert
+    expect(converted).toBe(expected);
+    expect(cell.isConnected).toBe(!expected);
+    expect(byId(doc, 'c').localName).toBe(expected ? tagName : 'td');
+    expect(editor.canUndo()).toBe(expected);
+    editor.destroy();
+  });
+
   it('records on the UndoRecorder so undo/redo work through the facade', () => {
     // arrange
     const doc = makeRoot(frag(p({ id: 'p1' }, 'foo'), p({ id: 'p2' }, 'bar')));
@@ -667,7 +695,7 @@ describe('cut/paste in place (orchestration)', () => {
 describe('cut/paste detached source (orchestration)', () => {
   it('pasteBefore returns false and leaves DOM and history unchanged after convert detaches cut element', () => {
     // arrange
-    const doc = makeRoot('<blockquote id="bq"><p id="p1"></p></blockquote>');
+    const doc = makeRoot('<div id="d"><p id="p1"></p></div>');
     const editor = createNullEditor(doc);
     editor.start();
     const cutTarget = byId(doc, 'p1');
@@ -993,7 +1021,7 @@ describe('unique attributes (orchestration)', () => {
     // arrange
     const { doc, editor } = start('<p id="p1" data-idable="u1">foo</p>');
     const original = byId(doc, 'p1');
-    editor.nav.REQUEST_FOCUS(original);
+    editor.nav.FOCUS(original);
     editor.focusOps.copy();
 
     // act

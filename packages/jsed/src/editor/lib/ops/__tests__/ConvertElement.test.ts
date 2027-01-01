@@ -8,6 +8,10 @@ import {
   makeRoot,
   p,
   section,
+  table,
+  tbody,
+  td,
+  tr,
   ul
 } from '../../../../test/util.js';
 import { EditorState, type EditorElementChangeEvent } from '../../EditorState.js';
@@ -163,6 +167,43 @@ describe('ConvertElement.run', () => {
     // assert
     const markers = '[deleted-element]';
     expect(identifyChildren(parent).filter((id) => id !== markers)).toEqual(before);
+    state.destroy();
+  });
+
+  test.each([
+    ['td -> div', 'div', false],
+    ['td -> th', 'th', true]
+  ])('%s', (_name, tagName, converts) => {
+    // arrange
+    const doc = makeRoot(table(tbody(tr(td({ id: 'c' }, 'one')))));
+    const state = start(doc);
+    const cell = byId(doc, 'c');
+    state.nav.FOCUS(cell);
+
+    // act
+    const record = ConvertElement.run(state, tagName);
+
+    // assert
+    expect(!!record).toBe(converts);
+    expect(byId(doc, 'c').localName).toBe(converts ? 'th' : 'td');
+    expect(cell.isConnected).toBe(!converts);
+    state.destroy();
+  });
+
+  test('editing is a no-op', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'one'));
+    const state = start(doc);
+    const original = byId(doc, 'p1');
+    state.nav.FOCUS(original);
+    state.enterEditing();
+
+    // act
+    const record = ConvertElement.run(state, 'h2');
+
+    // assert
+    expect(record).toBeUndefined();
+    expect(original.isConnected).toBe(true);
     state.destroy();
   });
 });

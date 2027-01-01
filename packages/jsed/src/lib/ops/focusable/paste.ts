@@ -4,14 +4,14 @@ import { sanitiseDocumentNodes } from '@oneput/safe-html';
  * cut/copy/paste. Remove active content before insertion without parsing.
  *
  * Each op has a `pasteCopy*` twin that clones first, so the same source can be
- * pasted repeatedly. None of these consult DOM_RULES; the caller decides what is
- * legal to paste where.
+ * pasted repeatedly. Apart from refusing to paste within a void element, these
+ * don't consult DOM_RULES; the caller decides what is legal to paste where.
  *
  * `copyEmptyNext`/`copyEmptyPrevious` are the "new empty one like this" case:
  * clone the target's shell without its content, and ANCHOR it so it is
  * immediately editable.
  */
-import { canCreateWithAnchor } from '../../core/dom-rules.js';
+import { canCreateWithAnchor, isLeaf } from '../../core/dom-rules.js';
 import { isInlineFlow } from '../../core/taxonomy.js';
 import { DEFAULT_UNIQUE_ATTRIBUTES } from '../../core/uniqueAttributes.js';
 import { anchorize } from '../anchor.js';
@@ -58,7 +58,8 @@ export function pasteCopyAfter(
 }
 
 export function pasteWithin(pasted: HTMLElement, within: HTMLElement): HTMLElement | null {
-  if (!sanitiseDocumentNodes(pasted)) return null;
+  // A void element's children are dropped on serialization.
+  if (isLeaf(within.localName) || !sanitiseDocumentNodes(pasted)) return null;
   return within.insertAdjacentElement('beforeend', pasted) as HTMLElement | null;
 }
 
@@ -67,6 +68,7 @@ export function pasteCopyWithin(
   within: HTMLElement,
   uniqueAttributes: readonly string[] = DEFAULT_UNIQUE_ATTRIBUTES
 ): HTMLElement | null {
+  if (isLeaf(within.localName)) return null;
   const copy = cloneElement(pasted, uniqueAttributes);
   if (!sanitiseDocumentNodes(copy)) return null;
   return within.insertAdjacentElement('beforeend', copy) as HTMLElement | null;

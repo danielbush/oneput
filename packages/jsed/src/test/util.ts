@@ -51,7 +51,7 @@ export function makeRoot(
 }
 
 type Attr = { [key: string]: string };
-const SELF_CLOSING = new Set(['input']);
+const SELF_CLOSING = new Set(['input', 'hr', 'img']);
 
 function tag(tagName: string, attr: Attr, ...children: string[]): string {
   const attrStr = Object.entries(attr)
@@ -109,6 +109,8 @@ export const strong = makeTag('strong');
 export const section = makeTag('section');
 export const script = makeTag('script');
 export const input = makeTag('input');
+export const hr = makeTag('hr');
+export const img = makeTag('img');
 
 /**
  * Create a TOKEN fixture.

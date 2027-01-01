@@ -451,6 +451,11 @@ export class EditorFocusOps {
   }
 
   pasteAppend(): boolean {
+    // Refuse before clearing, so a refused paste keeps the clipboard.
+    const focus = this.state.nav.getFocus();
+    if (focus && isLeaf(focus.localName)) {
+      return false;
+    }
     const prep = this.prePaste();
     if (!prep) {
       return false;

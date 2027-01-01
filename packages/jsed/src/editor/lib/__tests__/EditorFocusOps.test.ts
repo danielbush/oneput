@@ -4,7 +4,9 @@ import {
   em,
   findTokenByText,
   frag,
+  hr,
   identifyChildren,
+  img,
   inlineStyleHack,
   makeRoot,
   p,
@@ -705,6 +707,43 @@ describe('cut/paste in place (orchestration)', () => {
     // assert
     expect(pasted).toBe(true);
     expect(editor.canUndo()).toBe(true);
+
+    editor.destroy();
+  });
+});
+
+describe('paste within a void element (orchestration)', () => {
+  test.each([
+    { op: 'cut', target: 'hr1' },
+    { op: 'copy', target: 'hr1' },
+    { op: 'cut', target: 'img1' },
+    { op: 'copy', target: 'img1' }
+  ] as const)('$op, pasteAppend into $target refused', ({ op, target }) => {
+    // arrange
+    const doc = makeRoot(
+      frag(p({ id: 'p1' }, 'foo'), hr({ id: 'hr1' }), img({ id: 'img1', src: 'a.png' }))
+    );
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(byId(doc, 'p1'));
+    editor.focusOps[op]();
+    editor.nav.FOCUS(byId(doc, target));
+    const before = editor.serialize();
+
+    // act
+    const pasted = editor.focusOps.pasteAppend();
+
+    // assert
+    expect(pasted).toBe(false);
+    expect(identifyChildren(doc.root)).toEqual([
+      '[element:p#p1]',
+      '[element:hr#hr1]',
+      '[element:img#img1]'
+    ]);
+    expect(byId(doc, target).childNodes).toHaveLength(0);
+    expect(editor.serialize()).toBe(before);
+    expect(byId(doc, 'p1').classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
+    expect(editor.canUndo()).toBe(false);
 
     editor.destroy();
   });

@@ -1,11 +1,17 @@
 import { describe, expect, test } from 'vitest';
-import { byId, div, makeRoot, p } from '../../../../test/util';
+import { byId, div, frag, hr, makeRoot, p } from '../../../../test/util';
 import {
   JSED_ANCHOR_CLASS,
   JSED_FOCUS_CLASS,
   JSED_MARCHING_ANTS_CLASS
 } from '../../../core/taxonomy';
-import { copyEmptyNext, copyEmptyPrevious, pasteCopyAfter } from '../paste';
+import {
+  copyEmptyNext,
+  copyEmptyPrevious,
+  pasteCopyAfter,
+  pasteCopyWithin,
+  pasteWithin
+} from '../paste';
 
 describe('copyEmptyNext', () => {
   test('copies an empty FOCUSABLE after target with an ANCHOR when tag supports anchors', () => {
@@ -123,5 +129,25 @@ describe('pasteCopyAfter', () => {
     const inner = (el: Element) => el.querySelector('template')!.content.querySelector('p')!;
     expect(inner(copy).getAttributeNames()).toEqual([]);
     expect(inner(source).getAttributeNames()).toEqual(['id', 'data-idable']);
+  });
+});
+
+describe('paste within a void element', () => {
+  test.each([
+    ['pasteWithin', pasteWithin],
+    ['pasteCopyWithin', pasteCopyWithin]
+  ] as const)('%s refused', (_name, paste) => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'source' }, 'content'), hr({ id: 'target' })));
+    const source = byId(doc, 'source');
+    const target = byId(doc, 'target');
+
+    // act
+    const pasted = paste(source, target);
+
+    // assert
+    expect(pasted).toBeNull();
+    expect(target.childNodes).toHaveLength(0);
+    expect(source.nextElementSibling).toBe(target);
   });
 });

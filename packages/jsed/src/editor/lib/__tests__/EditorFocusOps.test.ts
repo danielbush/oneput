@@ -347,6 +347,24 @@ describe('convert (orchestration)', () => {
     editor.destroy();
   });
 
+  test.each(['root', 'no focus', 'detached'])('getConversionCandidates: %s', (name) => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'foo'));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const target = byId(doc, 'p1');
+    editor.nav.FOCUS(name === 'root' ? doc.root : target);
+    if (name === 'no focus') editor.nav.clearFocus();
+    if (name === 'detached') target.remove();
+
+    // act
+    const result = editor.focusOps.getConversionCandidates();
+
+    // assert
+    expect(result).toEqual([]);
+    editor.destroy();
+  });
+
   test('refused tag returns false and records nothing', () => {
     // arrange
     const doc = makeRoot(p({ id: 'p1' }, 'foo'));

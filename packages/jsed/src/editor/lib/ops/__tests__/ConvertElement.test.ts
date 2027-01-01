@@ -116,6 +116,24 @@ describe('ConvertElement.run', () => {
     state.destroy();
   });
 
+  test('detached focus is a no-op', () => {
+    // arrange
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'one'), p({ id: 'p2' }, 'two')));
+    const state = start(doc);
+    const detached = byId(doc, 'p1');
+    state.nav.FOCUS(detached);
+    detached.remove();
+
+    // act
+    const record = ConvertElement.run(state, 'h2');
+
+    // assert
+    expect(record).toBeUndefined();
+    expect(detached.localName).toBe('p');
+    expect(state.nav.getFocus()).toBe(detached);
+    state.destroy();
+  });
+
   test('same tag is a no-op', () => {
     // arrange
     const doc = makeRoot(frag(p({ id: 'p1', class: 'x' }, 'one')));

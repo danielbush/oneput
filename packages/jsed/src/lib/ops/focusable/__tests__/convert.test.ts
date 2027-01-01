@@ -6,12 +6,7 @@ import {
   JSED_IMPLICIT_CLASS,
   JSED_MARCHING_ANTS_CLASS
 } from '../../../core/taxonomy.js';
-import {
-  convertElement,
-  getConversionCandidates,
-  redoConvertElement,
-  undoConvertElement
-} from '../convert.js';
+import { convertElement, redoConvertElement, undoConvertElement } from '../convert.js';
 import { moveAttributes, stripAttributes } from '../../attributes.js';
 
 describe('convertElement', () => {
@@ -109,19 +104,5 @@ describe('convertElement', () => {
 
     // assert
     expect(root.innerHTML).toBe('<form><input></form><div title="t"></div>');
-  });
-});
-
-describe('getConversionCandidates', () => {
-  test.each(['root', 'outside root', 'no element'])('%s: none', (name) => {
-    // arrange
-    const { root } = makeRoot('<p>a</p>');
-    const el = { root, 'outside root': document.body, 'no element': null }[name]!;
-
-    // act
-    const result = getConversionCandidates(el, root);
-
-    // assert
-    expect(result).toEqual([]);
   });
 });

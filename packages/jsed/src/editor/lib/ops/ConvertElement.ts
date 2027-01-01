@@ -1,11 +1,11 @@
 import type { EditorState } from '../EditorState.js';
 import {
   convertElement,
-  getConversionCandidates,
   redoConvertElement,
   undoConvertElement,
   type ConvertElement as ConvertOperation
 } from '../../../lib/ops/focusable/convert.js';
+import { getConversionCandidates } from '../../../lib/core/dom-rules.js';
 import { normalize } from '../../../lib/ops/normalize.js';
 import type { NormalizationReplay } from '../../../lib/ops/NormalizationChanges.js';
 import type { UndoRecord } from '../../../undo/index.js';
@@ -21,9 +21,9 @@ export class ConvertElement implements UndoRecord {
   static run(state: EditorState, tagName: string): ConvertElement | undefined {
     if (state.isEditing()) return;
     const focus = state.nav.getFocus();
-    if (!focus) return;
-    // Candidates exclude root, the current tag and tags that would be invalid HTML here.
-    const candidates = getConversionCandidates(focus, state.document.root);
+    if (!focus || focus === state.document.root || !state.document.root.contains(focus)) return;
+    // Candidates exclude the current tag and tags that would be invalid HTML here.
+    const candidates = getConversionCandidates(focus);
     if (!candidates.includes(tagName.toLowerCase())) return;
 
     const operation = convertElement(focus, tagName);

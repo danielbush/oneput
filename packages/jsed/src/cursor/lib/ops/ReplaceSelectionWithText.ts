@@ -11,7 +11,6 @@ import {
   type InsertTokenBefore
 } from '../../../lib/ops/token.js';
 import {
-  getSeparatorAfter,
   insertSeparatorAfter,
   redoInsertSeparator,
   undoInsertSeparator,
@@ -52,15 +51,9 @@ export class ReplaceSelectionWithText implements UndoRecord {
     if (!lastToken) {
       return;
     }
-    // The back wrapper can hold the SEPARATOR that follows the selection: the text needs its own.
-    const lastSelected = state.selection.getBack();
-    const backWrapper = lastSelected.parentElement!;
-    // Not when the selection ends outside the text's element: the SEPARATOR there survives.
-    const frontParent = frontWrapper.parentElement!;
-    const backParent = backWrapper.parentElement!;
-    const endsOutside = backParent !== frontParent && backParent.contains(frontParent);
-    const trailingSeparator =
-      !endsOutside && getSeparatorAfter(lastSelected) ? insertSeparatorAfter(lastToken) : undefined;
+    const trailingSeparator = state.selection.getTrailingSeparator()
+      ? insertSeparatorAfter(lastToken)
+      : undefined;
     const deleteSelection = DeleteSelection.force(state.selection, state);
     if (parts.length === 1) {
       state.place(lastToken, { inputCursorPosition: 'end' });

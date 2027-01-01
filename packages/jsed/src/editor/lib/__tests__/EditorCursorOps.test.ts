@@ -46,6 +46,51 @@ describe('copy and paste inline (orchestration)', () => {
     editor.destroy();
   });
 
+  test.each([
+    ['SELECTION', 'a a'],
+    ['CURSOR_PREPEND', 'a a b c'],
+    ['CURSOR_INSERT_BEFORE', 'a a b c'],
+    ['resting TOKEN', 'a b a c']
+  ] as const)('paste routing: %s', (routing, expected) => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a b c'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.cursorOps.copy();
+    editor.getCursor()!.place(findTokenByText(doc.root, 'b'));
+    if (routing === 'SELECTION') editor.extendNext();
+    else if (routing !== 'resting TOKEN') editor.getCursor()!.setInsertState(routing);
+
+    // act
+    const pasted = editor.cursorOps.paste();
+
+    // assert
+    expect(pasted).toBe(true);
+    expect(editor.serializeElement(byId(doc, 'p1'))._unsafeUnwrap()).toBe(expected);
+    editor.destroy();
+  });
+
+  test.each(['readOnly', 'not editing', 'no inline copy'])('pasteOver refused: %s', (reason) => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a b'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.cursorOps.copy();
+    editor.extendNext();
+    if (reason === 'readOnly') editor.setReadOnly(true);
+    if (reason === 'not editing') editor.exitEditing();
+    if (reason === 'no inline copy') editor.cursorOps.cancelPaste();
+    const selection = editor.getCursor()?.getSelection();
+    const before = byId(doc, 'p1').innerHTML;
+
+    // act
+    const pasted = editor.cursorOps.pasteOver();
+
+    // assert
+    expect(pasted).toBe(false);
+    expect(editor.getCursor()?.getSelection()).toBe(selection);
+    expect(byId(doc, 'p1').innerHTML).toBe(before);
+    editor.destroy();
+  });
+
   test('cancelPaste', () => {
     // arrange
     const { doc, editor } = setup(p({ id: 'p1' }, 'a b'));

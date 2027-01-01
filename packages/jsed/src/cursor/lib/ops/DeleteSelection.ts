@@ -4,6 +4,7 @@ import type { EditorState } from '../../../editor/index.js';
 import {
   redoRemoveWrappers,
   removeWrappers,
+  revertRemoveWrappers,
   undoRemoveWrappers,
   type RemoveWrappers
 } from '../../../lib/ops/selection.js';
@@ -88,6 +89,11 @@ export class DeleteSelection implements UndoRecord {
     },
     public removedWrappers: RemoveWrappers
   ) {}
+
+  /** Take back a delete that will not be recorded in history. The caller reseats the CURSOR. */
+  revert() {
+    revertRemoveWrappers(this.removedWrappers);
+  }
 
   undo(state: EditorState) {
     undoRemoveWrappers(this.removedWrappers);

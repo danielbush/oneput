@@ -1,4 +1,5 @@
 import type { EditorState } from './EditorState.js';
+import type { Cursor } from '../../cursor/Cursor.js';
 import * as space from '../../lib/ops/space.js';
 import { isAnchor } from '../../lib/core/taxonomy.js';
 import { extractInline } from '../../lib/ops/fragment.js';
@@ -131,11 +132,28 @@ export class EditorCursorOps {
   }
 
   pasteBefore(): boolean {
-    return this.paste('before');
+    return this.pasteEntry((cursor, content) => cursor.pasteInline(content, 'before'));
   }
 
   pasteAfter(): boolean {
-    return this.paste('after');
+    return this.pasteEntry((cursor, content) => cursor.pasteInline(content, 'after'));
+  }
+
+  /** Paste in place of the SELECTION, or of what is under the CURSOR. */
+  pasteOver(): boolean {
+    return this.pasteEntry((cursor, content) => cursor.pasteOverInline(content));
+  }
+
+  /** The paste shortcut: over a SELECTION, otherwise beside the CURSOR so nothing is overwritten. */
+  paste(): boolean {
+    const cursor = this.state.cursor;
+    if (cursor?.getSelection()) {
+      return this.pasteOver();
+    }
+    if (cursor?.isPrepend() || cursor?.isInsertingBefore()) {
+      return this.pasteBefore();
+    }
+    return this.pasteAfter();
   }
 
   /** Drop a pending inline copy. Return false when there was none. */
@@ -143,14 +161,14 @@ export class EditorCursorOps {
     return this.state.clipboard.entry?.kind === 'inline' && this.state.clipboard.clear();
   }
 
-  /** Paste the inline copy beside the CURSOR. The copy stays pending. */
-  private paste(position: 'before' | 'after'): boolean {
+  /** Paste the inline copy at the CURSOR. The copy stays pending. */
+  private pasteEntry(run: (cursor: Cursor, content: HTMLElement) => unknown): boolean {
     const entry = this.state.clipboard.entry;
     if (entry?.kind !== 'inline' || !this.canPaste()) {
       return false;
     }
     const cursor = this.state.cursor!;
-    if (!cursor.pasteInline(entry.content, position)) {
+    if (!run(cursor, entry.content)) {
       return false;
     }
     this.state.eventsEmitter.emitTextChange({

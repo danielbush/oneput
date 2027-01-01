@@ -109,6 +109,7 @@ const actionsArb = fc.array(
     'copyText',
     'pasteTextBefore',
     'pasteTextAfter',
+    'pasteTextOver',
     'moveElementAfterNext',
     'appendInside',
     'copyEmptyNext',
@@ -138,6 +139,8 @@ type Edit =
   | {
       kind: 'insert' | 'paste' | 'delete' | 'keep' | 'keepSpace' | 'cursor';
       selectionFront?: HTMLElement;
+      /** The edit can replace content with identical content. */
+      mayBeUnchanged?: boolean;
     }
   | {
       kind: 'typing';
@@ -498,6 +501,14 @@ test('undo and redo restore document content and focus through mixed edits', tes
             case 'pasteTextAfter':
               if (editor.cursorOps.pasteAfter()) edit = { kind: 'cursor' };
               break;
+            case 'pasteTextOver':
+              {
+                const selectionFront = cursor?.getSelection()?.getFront();
+                if (editor.cursorOps.pasteOver()) {
+                  edit = { kind: 'cursor', selectionFront, mayBeUnchanged: true };
+                }
+              }
+              break;
             case 'moveElementAfterNext':
               {
                 const focus = editor.nav.getFocus();
@@ -543,7 +554,9 @@ test('undo and redo restore document content and focus through mixed edits', tes
               after.html !== current.html ||
               after.elements.length !== current.elements.length ||
               after.elements.some((element, index) => element !== current.elements[index]);
-            expect(changed, action).toBe(true);
+            if (edit.kind === 'typing' || !edit.mayBeUnchanged) {
+              expect(changed, action).toBe(true);
+            }
             totalEdits++;
             const previous = history[position - 1];
             history.splice(position);
@@ -605,8 +618,61 @@ test('undo and redo restore document content and focus through mixed edits', tes
       [
         '<p><a href="#x">one two</a></p>',
         ['enterEditing', 'copyText', 'pasteTextAfter', 'cleanup', 'undo', 'cleanup', 'redo']
+      ],
+      // Pasting a TOKEN over itself records an edit without changing the content.
+      ['<p>one two</p>', ['enterEditing', 'copyText', 'pasteTextOver', 'undo', 'redo']],
+      // Paste over a SELECTION that leaves an element.
+      [
+        '<p><em>one two</em> three</p>',
+        [
+          'enterEditing',
+          // The CURSOR starts on the ANCHOR before <em>.
+          'moveNext',
+          'copyText',
+          'moveNext',
+          'extendNext',
+          'pasteTextOver',
+          'cleanup',
+          'undo',
+          'redo'
+        ]
       ]
     ])
   );
   expect(totalEdits).toBeGreaterThan(0);
+});
+
+test.each([
+  ['TOKEN', '<p>one two</p>', ['copy', 'moveNext'], '<p>one one</p>'],
+  [
+    'SELECTION that leaves an element',
+    '<p><em>one two</em> three</p>',
+    ['moveNext', 'copy', 'moveNext', 'extendNext'],
+    '<p><em>one one</em></p>'
+  ]
+] as const)('paste over changes the document: %s', (_, html, steps, expected) => {
+  // arrange: copy `one`, then move to what it replaces
+  const doc = makeRoot(html);
+  const editor = Editor.createNull({ document: doc, userInput: Controller.createNull().input });
+  editor.start();
+  editor.handleEnter();
+  for (const step of steps) {
+    if (step === 'copy') editor.cursorOps.copy();
+    else editor[step]();
+  }
+  const content = () =>
+    editor
+      .serializeElement(doc.root)
+      ._unsafeUnwrap()
+      .replace(/ class=""/g, '');
+  const before = content();
+
+  // act
+  const pasted = editor.cursorOps.pasteOver();
+
+  // assert
+  expect(pasted).toBe(true);
+  expect(content()).toContain(expected);
+  expect(content()).not.toBe(before);
+  editor.destroy();
 });

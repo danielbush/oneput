@@ -33,7 +33,7 @@ import {
   undoRemoveInlineOpaque,
   type RemoveInlineOpaque
 } from './inlineOpaque.js';
-import { NormalizationChanges, type NormalizationReplay } from './NormalizationChanges.js';
+import { NormalizationChanges } from './NormalizationChanges.js';
 
 /**
  * Does `el` contain any SELECTION_WRAPPER? Used by the detokenizer's
@@ -113,7 +113,7 @@ export type RemoveWrappers = {
   /** In forward order; an earlier one may end up inside a later one. */
   deletedElements: DeleteElement[];
   /** Normalization of the final post-delete shape, recorded once. */
-  changes: NormalizationReplay;
+  changes: NormalizationChanges;
   /** Connected things to find the previous/next LINE_SIBLING from. */
   firstMarker: HTMLElement | null;
   lastMarker: HTMLElement | null;
@@ -147,7 +147,8 @@ function getOpaquesBetween(from: HTMLElement, to: HTMLElement): HTMLElement[] {
  */
 export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): RemoveWrappers {
   const parents: HTMLElement[] = [];
-  const selected: HTMLElement[] = [];
+  const wrapped: ChildNode[][] = [];
+  const between: HTMLElement[][] = [];
   const betweenParents: HTMLElement[] = [];
   for (const [i, wrapper] of wrappers.entries()) {
     const parent = wrapper.parentElement;
@@ -155,26 +156,23 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
       throw new Error(`removeWrappers: wrapper parentElement does not exist`);
     }
     parents.push(parent);
-    for (const child of wrapper.childNodes) {
-      if (isToken(child) || isInlineOpaqueOrVoid(child)) {
-        selected.push(child as HTMLElement);
-      }
-    }
+    wrapped.push(Array.from(wrapper.childNodes));
     const nextWrapper = wrappers[i + 1];
-    if (nextWrapper) {
-      for (const between of getOpaquesBetween(wrapper, nextWrapper)) {
-        selected.push(between);
-        betweenParents.push(between.parentElement!);
-      }
-    }
+    between.push(nextWrapper ? getOpaquesBetween(wrapper, nextWrapper) : []);
+    betweenParents.push(...between[i].map((el) => el.parentElement!));
   }
-  // Partition now: a removed TOKEN is IGNORABLE and no longer answers `isToken`.
-  const tokens = selected.filter(isToken);
-  const opaques = selected.filter(isInlineOpaqueOrVoid);
-  // Unwrap first so removal sees the SEPARATORs on both sides of the selection.
+  // Unwrap before classifying, as CSS can stop matching an OPAQUE inside a wrapper, and before
+  // removing, so that removal sees the SEPARATORs on both sides of the selection.
   for (const wrapper of wrappers) {
     removeSelectionWrapper(wrapper);
   }
+  const selected = wrapped.flatMap((children, i) => [
+    ...(children.filter((child) => isToken(child) || isInlineOpaqueOrVoid(child)) as HTMLElement[]),
+    ...between[i]
+  ]);
+  // Partition now: a removed TOKEN is IGNORABLE and no longer answers `isToken`.
+  const tokens = selected.filter(isToken);
+  const opaques = selected.filter(isInlineOpaqueOrVoid);
   // Removal keeps one gap between its neighbours, so gaps inside the
   // selection go first or one of them is left behind.
   const innerSeparators = selected
@@ -252,6 +250,16 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
  */
 export function undoRemoveWrappers(op: RemoveWrappers) {
   op.changes.undo();
+  restoreRemoved(op);
+}
+
+/** Take back a removal that will not be recorded in history. */
+export function revertRemoveWrappers(op: RemoveWrappers) {
+  op.changes.revert();
+  restoreRemoved(op);
+}
+
+function restoreRemoved(op: RemoveWrappers) {
   for (const d of [...op.deletedElements].reverse()) {
     undoDeleteElement(d);
   }

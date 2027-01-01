@@ -10,6 +10,10 @@
 import { isLeaf } from './dom-rules/html-content.js';
 
 /**
+ * The focus CSS class for the LINE_SIBLING the CURSOR is on.
+ */
+export const JSED_TOKEN_FOCUS_CLASS = 'jsed-token-focus';
+/**
  * CSS class for SIB_HIGHLIGHT.
  */
 export const JSED_FOCUS_SIBLING = 'jsed-focus-sibling';

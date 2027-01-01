@@ -1,4 +1,10 @@
-import { isAnchor, isLineSibling, isToken, JSED_IGNORE_CLASS } from '../../lib/core/taxonomy.js';
+import {
+  isAnchor,
+  isLineSibling,
+  isToken,
+  JSED_IGNORE_CLASS,
+  JSED_TOKEN_FOCUS_CLASS
+} from '../../lib/core/taxonomy.js';
 import type { UserInputOpts, UserInputSelectionState } from '../../input/UserInput.js';
 import { isSameLine } from '../../lib/core/line.js';
 import { getSeparatorAfter, getSeparatorBefore } from '../../lib/ops/space.js';
@@ -30,11 +36,6 @@ export const JSED_CURSOR_GAP_CLASS = 'jsed-cursor-gap';
  * Independent of the four marker classes above.
  */
 export const CURSOR_CARET_CLASS = 'jsed-crs-caret';
-/**
- * The focus CSS class for TOKEN's.
- */
-export const JSED_CURSOR_CLASS = 'jsed-token-focus';
-
 /**
  * The four CURSOR_STATE marker labels. A `null` state means "no marker" —
  * the previous default `CURSOR_OVERWRITE` was just an alias for that and
@@ -120,7 +121,7 @@ export class CursorState {
     }
     this.removeAllClasses();
     this.seat = el;
-    this.addClasses(JSED_CURSOR_CLASS);
+    this.addClasses(JSED_TOKEN_FOCUS_CLASS);
     this.onCursorChange(el, opts);
   }
 

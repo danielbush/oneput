@@ -111,6 +111,7 @@ export const script = makeTag('script');
 export const input = makeTag('input');
 export const hr = makeTag('hr');
 export const img = makeTag('img');
+export const link = makeTag('a');
 
 /**
  * Create a TOKEN fixture.

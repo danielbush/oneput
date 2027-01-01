@@ -1,4 +1,4 @@
-import { JSED_FOCUS_CLASS, JSED_FOCUS_SIBLING } from '../core/taxonomy.js';
+import { JSED_FOCUS_CLASS, JSED_FOCUS_SIBLING, JSED_TOKEN_FOCUS_CLASS } from '../core/taxonomy.js';
 
 /** Add the active FOCUS marker to an element. */
 export function addFocus(element: HTMLElement): void {
@@ -23,11 +23,12 @@ export function removeSiblingFocus(element: HTMLElement): void {
 /** Remove FOCUS markers from all descendants of an element. */
 export function removeFocusAll(element: HTMLElement): void {
   const focused = element.querySelectorAll<HTMLElement>(
-    `.${JSED_FOCUS_CLASS}, .${JSED_FOCUS_SIBLING}`
+    `.${JSED_FOCUS_CLASS}, .${JSED_FOCUS_SIBLING}, .${JSED_TOKEN_FOCUS_CLASS}`
   );
   for (const child of focused) {
     removeFocus(child);
     removeSiblingFocus(child);
+    child.classList.remove(JSED_TOKEN_FOCUS_CLASS);
     if (child.classList.length === 0) {
       child.removeAttribute('class');
     }

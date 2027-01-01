@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { byId, frag, identifyChildren, makeRoot, p } from '../../../../test/util';
-import { insertNewAfter, redoInsertElementAfter, undoInsertElementAfter } from '../insert';
+import {
+  appendNew,
+  getAppendOptions,
+  insertNewAfter,
+  redoInsertElementAfter,
+  undoInsertElementAfter
+} from '../insert';
 
 describe('insertNewAfter / undoInsertElementAfter / redoInsertElementAfter', () => {
   test('inserts between siblings', () => {
@@ -84,5 +90,61 @@ describe('insertNewAfter / undoInsertElementAfter / redoInsertElementAfter', () 
     // assert
     expect(op.element).toBe(inserted);
     expect(identifyChildren(doc.root)).toEqual(['[element:p#p1]', '[deleted-element]']);
+  });
+});
+
+describe('appendNew / getAppendOptions: table', () => {
+  test.each([
+    ['tbody, thead refused', 'tbody', 'thead'],
+    ['tbody, tr refused', 'tbody', 'tr'],
+    ['thead, thead refused', 'thead', 'thead'],
+    ['tfoot, tbody refused', 'tfoot', 'tbody']
+  ])('%s', (_case, existing, tagName) => {
+    // arrange
+    const table = document.createElement('table');
+    table.append(document.createElement(existing));
+
+    // act
+    const op = appendNew(table, { tagName });
+
+    // assert
+    expect(op).toBeNull();
+    expect(identifyChildren(table)).toEqual([`[element:${existing}]`]);
+    expect(getAppendOptions(table).map((option) => option.spec.tagName)).not.toContain(tagName);
+  });
+
+  test('tfoot after tbody', () => {
+    // arrange
+    const table = document.createElement('table');
+    table.append(document.createElement('tbody'));
+
+    // act
+    const op = appendNew(table, { tagName: 'tfoot' });
+
+    // assert
+    expect(op?.element).toBe(table.lastElementChild);
+    expect(identifyChildren(table)).toEqual(['[element:tbody]', '[element:tfoot]']);
+  });
+
+  test('tfoot after caption, colgroup, and tbody', () => {
+    // arrange
+    const table = document.createElement('table');
+    table.append(
+      document.createElement('caption'),
+      document.createElement('colgroup'),
+      document.createElement('tbody')
+    );
+
+    // act
+    const op = appendNew(table, { tagName: 'tfoot' });
+
+    // assert
+    expect(op?.element).toBe(table.lastElementChild);
+    expect(identifyChildren(table)).toEqual([
+      '[element:caption]',
+      '[element:colgroup]',
+      '[element:tbody]',
+      '[element:tfoot]'
+    ]);
   });
 });

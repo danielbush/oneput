@@ -21,7 +21,7 @@ import {
 } from './retention.js';
 
 export function getAppendOptions(parent: HTMLElement): domRules.ElementInsertOption[] {
-  return domRules.getAllowableChildOptions(parent.tagName);
+  return domRules.getAllowableChildOptions(parent);
 }
 
 export type AppendElement = {
@@ -35,7 +35,7 @@ export type AppendElement = {
  * Append new child element spec to parent.
  */
 export function appendNew(parent: HTMLElement, spec: ElementSpec): AppendElement | null {
-  if (!domRules.getAllowableChildTags(parent.tagName).includes(spec.tagName.toLowerCase())) {
+  if (!domRules.getAllowableAppendTags(parent).includes(spec.tagName.toLowerCase())) {
     return null;
   }
 

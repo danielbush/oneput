@@ -3,7 +3,10 @@ import { byId, frag, identifyChildren, makeRoot, p } from '../../../../test/util
 import {
   appendNew,
   getAppendOptions,
+  getInsertAfterOptions,
+  getInsertBeforeOptions,
   insertNewAfter,
+  insertNewBefore,
   redoInsertElementAfter,
   undoInsertElementAfter
 } from '../insert';
@@ -146,5 +149,68 @@ describe('appendNew / getAppendOptions: table', () => {
       '[element:tbody]',
       '[element:tfoot]'
     ]);
+  });
+});
+
+describe('nested link', () => {
+  test.each([
+    ['insert before', insertNewBefore, getInsertBeforeOptions],
+    ['insert after', insertNewAfter, getInsertAfterOptions],
+    [
+      'append',
+      (spec: { tagName: string }, el: HTMLElement) => appendNew(el, spec),
+      getAppendOptions
+    ]
+  ])('%s', (_case, insert, getOptions) => {
+    // arrange
+    const link = document.createElement('a');
+    const em = link.appendChild(document.createElement('em'));
+
+    // act
+    const op = insert({ tagName: 'a' }, em);
+
+    // assert
+    expect(op).toBeNull();
+    expect(identifyChildren(link)).toEqual(['[element:em]']);
+    expect(identifyChildren(em)).toEqual([]);
+    expect(getOptions(em).map((option) => option.spec.tagName)).not.toContain('a');
+  });
+
+  test.each([
+    ['insert before', insertNewBefore],
+    ['insert after', insertNewAfter],
+    [
+      'append',
+      (spec: { tagName: string; children?: Array<{ tagName: string }> }, el: HTMLElement) =>
+        appendNew(el, spec)
+    ]
+  ])('nested link in child spec: %s', (_case, insert) => {
+    // arrange
+    const link = document.createElement('a');
+    const em = link.appendChild(document.createElement('em'));
+
+    // act
+    const op = insert({ tagName: 'span', children: [{ tagName: 'a' }] }, em);
+
+    // assert
+    expect(op).toBeNull();
+    expect(identifyChildren(link)).toEqual(['[element:em]']);
+    expect(identifyChildren(em)).toEqual([]);
+  });
+
+  test.each([
+    ['insert before', insertNewBefore],
+    ['insert after', insertNewAfter],
+    ['append', (spec: { tagName: string }, el: HTMLElement) => appendNew(el, spec)]
+  ])('outside link: %s', (_case, insert) => {
+    // arrange
+    const parent = document.createElement('p');
+    const em = parent.appendChild(document.createElement('em'));
+
+    // act
+    const op = insert({ tagName: 'a' }, em);
+
+    // assert
+    expect(op?.element.localName).toBe('a');
   });
 });

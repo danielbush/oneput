@@ -20,6 +20,19 @@ import {
   retainElementPosition
 } from './retention.js';
 
+function specContainsLink(spec: ElementSpec): boolean {
+  return (
+    spec.tagName.toLowerCase() === 'a' ||
+    Boolean(spec.children?.some((child) => specContainsLink(child)))
+  );
+}
+
+function wouldNestLink(container: Element | null, spec: ElementSpec): boolean {
+  return Boolean(
+    container && Element.prototype.closest.call(container, 'a') && specContainsLink(spec)
+  );
+}
+
 export function getAppendOptions(parent: HTMLElement): domRules.ElementInsertOption[] {
   return domRules.getAllowableChildOptions(parent);
 }
@@ -35,7 +48,10 @@ export type AppendElement = {
  * Append new child element spec to parent.
  */
 export function appendNew(parent: HTMLElement, spec: ElementSpec): AppendElement | null {
-  if (!domRules.getAllowableAppendTags(parent).includes(spec.tagName.toLowerCase())) {
+  if (
+    wouldNestLink(parent, spec) ||
+    !domRules.getAllowableAppendTags(parent).includes(spec.tagName.toLowerCase())
+  ) {
     return null;
   }
 
@@ -87,7 +103,10 @@ export type InsertElementAfter = {
 };
 
 export function insertNewAfter(spec: ElementSpec, target: HTMLElement): InsertElementAfter | null {
-  if (!domRules.getAllowableInsertAfterTags(target).includes(spec.tagName.toLowerCase())) {
+  if (
+    wouldNestLink(target.parentElement, spec) ||
+    !domRules.getAllowableInsertAfterTags(target).includes(spec.tagName.toLowerCase())
+  ) {
     return null;
   }
 
@@ -142,7 +161,10 @@ export function insertNewBefore(
   spec: ElementSpec,
   target: HTMLElement
 ): InsertElementBefore | null {
-  if (!domRules.getAllowableInsertBeforeTags(target).includes(spec.tagName.toLowerCase())) {
+  if (
+    wouldNestLink(target.parentElement, spec) ||
+    !domRules.getAllowableInsertBeforeTags(target).includes(spec.tagName.toLowerCase())
+  ) {
     return null;
   }
 

@@ -7,6 +7,7 @@ import {
   getAllowableInsertAfterTags,
   getAllowableInsertAfterOptions,
   getAllowableInsertBeforeTags,
+  getAllowableInsertBeforeOptions,
   getConversionCandidates,
   isLeaf
 } from '../dom-rules';
@@ -121,6 +122,67 @@ describe('getAllowableAppendTags: table', () => {
 
     // assert
     expect(result).toEqual(['tbody', 'tfoot']);
+  });
+});
+
+describe('nested link', () => {
+  test.each([
+    ['in link', ['p', 'a', 'em'], false],
+    ['deep in link', ['p', 'a', 'strong', 'em'], false],
+    ['outside link', ['p', 'em'], true]
+  ])('%s', (_case, path, allowed) => {
+    // arrange
+    let el: HTMLElement = document.createElement('div');
+    for (const name of path) {
+      el = el.appendChild(document.createElement(name));
+    }
+
+    // act
+    const results = [
+      getAllowableInsertBeforeTags(el),
+      getAllowableInsertAfterTags(el),
+      getAllowableAppendTags(el),
+      ids(getAllowableInsertBeforeOptions(el)),
+      ids(getAllowableInsertAfterOptions(el)),
+      ids(getAllowableChildOptions(el))
+    ];
+
+    // assert
+    expect(results.map((tags) => tags.includes('a'))).toEqual(Array(6).fill(allowed));
+  });
+
+  test('append into link', () => {
+    // arrange
+    const link = document.createElement('a');
+
+    // act
+    const result = getAllowableAppendTags(link);
+
+    // assert
+    expect(result).not.toContain('a');
+  });
+
+  test('beside link', () => {
+    // arrange
+    const link = childIn('p', 'a');
+
+    // act
+    const result = getAllowableInsertAfterTags(link);
+
+    // assert
+    expect(result).toContain('a');
+  });
+
+  test('shadowed closest', () => {
+    // arrange
+    const form = childIn('a', 'form');
+    Object.defineProperty(form, 'closest', { value: document.createElement('input') });
+
+    // act
+    const result = getAllowableAppendTags(form);
+
+    // assert
+    expect(result).not.toContain('a');
   });
 });
 

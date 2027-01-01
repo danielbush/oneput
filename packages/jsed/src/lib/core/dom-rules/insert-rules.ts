@@ -122,6 +122,11 @@ function getAllowableTableChildInsertTags(
 
 const getTagName = Object.getOwnPropertyDescriptor(Element.prototype, 'tagName')!.get!;
 
+/** Drop `a` from `tags` when `container` is or sits inside a link: HTML forbids nesting them. */
+function withoutNestedLink(tags: string[], container: Element): string[] {
+  return Element.prototype.closest.call(container, 'a') ? tags.filter((tag) => tag !== 'a') : tags;
+}
+
 /** Return the tags `target` can be replaced with in its slot, its own included. */
 export function getAllowableReplacementTags(target: HTMLElement): string[] {
   const parent = target.parentElement;
@@ -148,7 +153,7 @@ export function getAllowableInsertBeforeTags(target: HTMLElement): string[] {
   if (target.parentElement.tagName.toLowerCase() === 'table') {
     return getAllowableTableChildInsertTags(target, 'before');
   }
-  return getAllowableSiblings(target.tagName);
+  return withoutNestedLink(getAllowableSiblings(target.tagName), target.parentElement);
 }
 
 export function getAllowableInsertAfterTags(target: HTMLElement): string[] {
@@ -158,7 +163,7 @@ export function getAllowableInsertAfterTags(target: HTMLElement): string[] {
   if (target.parentElement.tagName.toLowerCase() === 'table') {
     return getAllowableTableChildInsertTags(target, 'after');
   }
-  return getAllowableSiblings(target.tagName);
+  return withoutNestedLink(getAllowableSiblings(target.tagName), target.parentElement);
 }
 
 export function getAllowableInsertBeforeOptions(target: HTMLElement): ElementInsertOption[] {
@@ -188,7 +193,7 @@ export function getAllowableAppendTags(parent: Element): string[] {
   const parentTag = (getTagName.call(parent) as string).toLowerCase();
   const allowed = getAllowableChildTags(parentTag);
   if (parentTag !== 'table') {
-    return allowed;
+    return withoutNestedLink(allowed, parent);
   }
   const existingTags = getAuthoredChildNodes(parent)
     .filter((node) => node instanceof Element)

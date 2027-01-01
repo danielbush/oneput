@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { makeRawRoot } from '../../../test/util.js';
 import {
   canWrapNodeWith,
+  conformInlinePaste,
   getAllowableAppendTags,
   getAllowableChildOptions,
   getAllowableInsertAfterTags,
@@ -228,6 +229,20 @@ describe('canWrapNodeWith attributes', () => {
 
     // assert
     expect(result).toBe(expected);
+  });
+});
+
+describe('conformInlinePaste', () => {
+  test('inline div into p', () => {
+    // arrange
+    const parent = makeRawRoot('<p></p>').querySelector('p')!;
+    const run = makeRawRoot('<div style="display:inline">X</div>');
+
+    // act
+    const conformed = conformInlinePaste(run, parent);
+
+    // assert
+    expect(conformed).toBe(false);
   });
 });
 

@@ -29,32 +29,41 @@ function retainAnchorPosition(anchor: HTMLElement) {
   };
 }
 
+type Change = NormalizationReplay & {
+  /** Undo for good, leaving no DOM_RETENTION markers behind. */
+  revert(): void;
+};
+
 /** Retains the nodes and positions changed by normalization so history can replay them. */
 export class NormalizationChanges implements NormalizationReplay {
-  private readonly changes: NormalizationReplay[] = [];
+  private readonly changes: Change[] = [];
 
   insertAnchor(anchor: HTMLElement, position: Position): void {
     position.parent.insertBefore(anchor, position.before);
     const { remove, restore } = retainAnchorPosition(anchor);
-    this.changes.push({ undo: remove, redo: restore });
+    this.changes.push({ undo: remove, redo: restore, revert: () => anchor.remove() });
   }
 
   removeAnchor(anchor: HTMLElement): void {
     const { remove, restore } = retainAnchorPosition(anchor);
     remove();
-    this.changes.push({ undo: restore, redo: remove });
+    this.changes.push({ undo: restore, redo: remove, revert: restore });
   }
 
   /** Keep the same wrapper and its content range across tokenization and replay. */
   recordImplicitLineWrap(wrapper: HTMLElement): void {
     const start = createElementDeleteMarker(wrapper.ownerDocument);
     const end = createElementDeleteMarker(wrapper.ownerDocument);
+    const unwrap = () => {
+      while (wrapper.firstChild) wrapper.before(wrapper.firstChild);
+      wrapper.remove();
+    };
     this.changes.push({
+      revert: unwrap,
       undo() {
         wrapper.before(start);
         wrapper.after(end);
-        while (wrapper.firstChild) wrapper.before(wrapper.firstChild);
-        wrapper.remove();
+        unwrap();
       },
       redo() {
         start.before(wrapper);
@@ -70,6 +79,13 @@ export class NormalizationChanges implements NormalizationReplay {
   undo(): void {
     for (const change of [...this.changes].reverse()) {
       change.undo();
+    }
+  }
+
+  /** Take back a normalization that will not be recorded in history. */
+  revert(): void {
+    for (const change of [...this.changes].reverse()) {
+      change.revert();
     }
   }
 

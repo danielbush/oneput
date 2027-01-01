@@ -312,7 +312,7 @@ export class EditorFocusOps {
     return (
       !this.state.isEditing() &&
       !this.state.readOnly &&
-      !!entry &&
+      entry?.kind === 'element' &&
       this.state.document.root.contains(entry.source) &&
       !!this.state.nav.getFocus()
     );
@@ -340,11 +340,12 @@ export class EditorFocusOps {
 
   /** Paste the pending cut/copy at FOCUS; a refused paste keeps it pending. */
   private paste(position: 'before' | 'after' | 'within'): boolean {
-    if (!this.canPaste()) {
+    const entry = this.state.clipboard.entry;
+    if (entry?.kind !== 'element' || !this.canPaste()) {
       return false;
     }
     const target = this.state.nav.getFocus()!;
-    const result = this.state.clipboard.paste(this.state.clipboard.entry!, ({ source, isCopy }) =>
+    const result = this.state.clipboard.paste(entry, ({ source, isCopy }) =>
       this._run(() => PasteElement.run(this.state, source, target, position, isCopy))
     );
     return !!result;

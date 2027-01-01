@@ -6,12 +6,21 @@ import type {
 import { JSED_MARCHING_ANTS_CLASS } from '../../lib/core/taxonomy.js';
 import { removeMarchingAnts } from '../../lib/ops/marchingAnts.js';
 
-export type ClipboardEntry = { kind: 'element'; source: HTMLElement; isCopy: boolean };
+export type ElementClipboardEntry = { kind: 'element'; source: HTMLElement; isCopy: boolean };
+export type ClipboardEntry =
+  | ElementClipboardEntry
+  /** A detached inline run, as `extractInline` makes it. */
+  | { kind: 'inline'; content: HTMLElement };
 
 /** What the EditorClipboard reads from its EditorState. */
 type ClipboardHost = Pick<EditorState, 'document' | 'nav' | 'cursor' | 'eventsEmitter'>;
 
-/** Holds the pending cut/copy, and cancels it if its source is changed before pasting. */
+/**
+ * Holds the pending cut/copy.
+ *
+ * An element entry points into the document: it is marked, pasted once, and cancelled if its source
+ * changes first. An inline entry is a detached copy: it stays until replaced or cleared.
+ */
 export class EditorClipboard {
   static create(host: ClipboardHost) {
     return new EditorClipboard(host);
@@ -27,13 +36,15 @@ export class EditorClipboard {
     return this.pending;
   }
 
-  /** Replace the pending entry and mark its source with marching ants. */
+  /** Replace the pending entry. An element entry's source gets marching ants. */
   set(entry: ClipboardEntry): void {
     this.clear();
     this.version++;
     this.pending = entry;
-    entry.source.classList.add(JSED_MARCHING_ANTS_CLASS);
-    this.watch();
+    if (entry.kind === 'element') {
+      entry.source.classList.add(JSED_MARCHING_ANTS_CLASS);
+      this.watch();
+    }
     this.host.eventsEmitter.emitClipboardChange(true);
   }
 
@@ -43,17 +54,22 @@ export class EditorClipboard {
     if (!this.pending) {
       return false;
     }
-    removeMarchingAnts(this.pending.source);
+    if (this.pending.kind === 'element') {
+      removeMarchingAnts(this.pending.source);
+    }
     this.pending = null;
     this.host.eventsEmitter.emitClipboardChange(false);
     return true;
   }
 
   /**
-   * Run a paste of `entry`, clearing it on success. `run` returns undefined to
+   * Run a paste of an element `entry`, clearing it on success. `run` returns undefined to
    * refuse, which keeps the entry pending.
    */
-  paste<R>(entry: ClipboardEntry, run: (entry: ClipboardEntry) => R | undefined): R | undefined {
+  paste<R>(
+    entry: ElementClipboardEntry,
+    run: (entry: ElementClipboardEntry) => R | undefined
+  ): R | undefined {
     const version = this.version;
 
     // The paste's own insert must not count as a change to the cut/copy target.
@@ -77,6 +93,11 @@ export class EditorClipboard {
     this.clear();
   }
 
+  /** The document element a pending element entry points at. */
+  private get source(): HTMLElement | undefined {
+    return this.pending?.kind === 'element' ? this.pending.source : undefined;
+  }
+
   private watch(): void {
     this.unsubscribeEvents = this.host.eventsEmitter.subscribe({
       onTextChange: (event) => this.onTextChange(event),
@@ -90,7 +111,7 @@ export class EditorClipboard {
   }
 
   private onTextChange(event: EditorTextChangeEvent): void {
-    const source = this.pending?.source;
+    const source = this.source;
     if (!source) {
       return;
     }
@@ -123,7 +144,7 @@ export class EditorClipboard {
   }
 
   private onElementChange(event: EditorElementChangeEvent): void {
-    const source = this.pending?.source;
+    const source = this.source;
     if (!source) {
       return;
     }

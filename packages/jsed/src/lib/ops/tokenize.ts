@@ -82,6 +82,15 @@ function tokenizeLineRec(line: Node, splitter: Splitter): HTMLElement | null {
   return first;
 }
 
+/**
+ * Tokenize content that is not yet in the document, so that the text nodes of a live LINE are left
+ * alone.
+ */
+export function tokenizeDetached(root: HTMLElement, splitter: Splitter = nullSplitter): void {
+  root.normalize();
+  tokenizeLineRec(root, splitter);
+}
+
 /** A run of live TOKENs and their SEPARATORs, and the plain Text node that stands in for it. */
 export type ParkedRun = {
   text: Text;

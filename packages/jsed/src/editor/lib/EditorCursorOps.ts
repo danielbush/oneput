@@ -1,5 +1,7 @@
 import type { EditorState } from './EditorState.js';
 import * as space from '../../lib/ops/space.js';
+import { isAnchor } from '../../lib/core/taxonomy.js';
+import { extractInline } from '../../lib/ops/fragment.js';
 
 /**
  * Ops perfomed "at" the CURSOR.
@@ -96,4 +98,67 @@ export class EditorCursorOps {
     }
     return false;
   }
+
+  // #region copy/paste inline
+
+  /** The authored LINE_SIBLINGs of the SELECTION, or the one under the CURSOR. */
+  private getCopyTargets(): HTMLElement[] {
+    const cursor = this.state.cursor;
+    if (!cursor) {
+      return [];
+    }
+    const siblings = cursor.getSelection()?.getLineSiblings() ?? [cursor.getPlace()];
+    return siblings.filter((el) => !isAnchor(el));
+  }
+
+  canCopy(): boolean {
+    return this.getCopyTargets().length > 0;
+  }
+
+  copy(): boolean {
+    const content = extractInline(this.getCopyTargets(), this.state.uniqueAttributes);
+    if (!content) {
+      return false;
+    }
+    this.state.clipboard.set({ kind: 'inline', content });
+    return true;
+  }
+
+  canPaste(): boolean {
+    return (
+      !this.state.readOnly && !!this.state.cursor && this.state.clipboard.entry?.kind === 'inline'
+    );
+  }
+
+  pasteBefore(): boolean {
+    return this.paste('before');
+  }
+
+  pasteAfter(): boolean {
+    return this.paste('after');
+  }
+
+  /** Drop a pending inline copy. Return false when there was none. */
+  cancelPaste(): boolean {
+    return this.state.clipboard.entry?.kind === 'inline' && this.state.clipboard.clear();
+  }
+
+  /** Paste the inline copy beside the CURSOR. The copy stays pending. */
+  private paste(position: 'before' | 'after'): boolean {
+    const entry = this.state.clipboard.entry;
+    if (entry?.kind !== 'inline' || !this.canPaste()) {
+      return false;
+    }
+    const cursor = this.state.cursor!;
+    if (!cursor.pasteInline(entry.content, position)) {
+      return false;
+    }
+    this.state.eventsEmitter.emitTextChange({
+      type: 'token-text-change',
+      token: cursor.getPlace()
+    });
+    return true;
+  }
+
+  // #endregion
 }

@@ -1,4 +1,4 @@
-import { JSED_SELECTION_CLASS } from '../../lib/core/taxonomy.js';
+import { isLineSibling, JSED_SELECTION_CLASS } from '../../lib/core/taxonomy.js';
 import type { CursorState } from './CursorState.js';
 import { isAnchorOnlyWrapper } from '../../lib/ops/selection.js';
 import { getSeparatorAfter, getSeparatorBefore } from '../../lib/ops/space.js';
@@ -242,6 +242,13 @@ export class CursorSelection {
    */
   containsOnlyAnchors(): boolean {
     return this.wrappers.every(isAnchorOnlyWrapper);
+  }
+
+  /** The selected LINE_SIBLINGs in document order. */
+  getLineSiblings(): HTMLElement[] {
+    return this.wrappers.flatMap((wrapper) =>
+      (Array.from(wrapper.children) as HTMLElement[]).filter(isLineSibling)
+    );
   }
 
   /** The SELECTION_WRAPPERs in document order. */

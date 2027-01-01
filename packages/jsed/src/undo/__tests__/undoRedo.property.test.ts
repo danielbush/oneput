@@ -49,7 +49,8 @@ const inlineArb = fc.oneof(
   fc.constantFrom('<img alt="x">', '<br>'),
   fc
     .tuple(fc.constantFrom('em', 'strong', 'code'), textArb)
-    .map(([tag, text]) => `<${tag}>${text}</${tag}>`)
+    .map(([tag, text]) => `<${tag}>${text}</${tag}>`),
+  textArb.map((text) => `<a href="#x">${text}</a>`)
 );
 const lineArb = fc.array(inlineArb, { maxLength: 2 }).map((parts) => parts.join(' '));
 const blockArb = fc
@@ -105,6 +106,9 @@ const actionsArb = fc.array(
     'pasteBefore',
     'pasteAfter',
     'pasteAppend',
+    'copyText',
+    'pasteTextBefore',
+    'pasteTextAfter',
     'moveElementAfterNext',
     'appendInside',
     'copyEmptyNext',
@@ -160,7 +164,7 @@ let inlineStyle: HTMLStyleElement;
 beforeAll(() => {
   // See INLINE_COMPUTED_STYLE for happy-dom's missing inline defaults.
   inlineStyle = document.createElement('style');
-  inlineStyle.textContent = 'em, strong, img, br { display: inline; }';
+  inlineStyle.textContent = 'a, em, strong, img, br { display: inline; }';
   document.head.append(inlineStyle);
 });
 afterAll(() => inlineStyle.remove());
@@ -193,7 +197,7 @@ test('undo and redo restore document content and focus through mixed edits', tes
             focus,
             elements: [
               ...doc.root.querySelectorAll<HTMLElement>(
-                `p, h2, ul, li, em, strong, code, img, br, blockquote, .${JSED_IMPLICIT_CLASS}`
+                `p, h2, ul, li, a, em, strong, code, img, br, blockquote, .${JSED_IMPLICIT_CLASS}`
               )
             ]
           };
@@ -485,6 +489,15 @@ test('undo and redo restore document content and focus through mixed edits', tes
               // Cut-paste undo moves the element back (repairFocus keeps connected focus); redo focuses it.
               if (!cursor && editor.focusOps[action]()) edit = { kind: 'paste' };
               break;
+            case 'copyText':
+              editor.cursorOps.copy();
+              break;
+            case 'pasteTextBefore':
+              if (editor.cursorOps.pasteBefore()) edit = { kind: 'cursor' };
+              break;
+            case 'pasteTextAfter':
+              if (editor.cursorOps.pasteAfter()) edit = { kind: 'cursor' };
+              break;
             case 'moveElementAfterNext':
               {
                 const focus = editor.nav.getFocus();
@@ -521,6 +534,8 @@ test('undo and redo restore document content and focus through mixed edits', tes
           }
 
           const after = snapshot();
+          // HTML forbids a link inside a link.
+          expect(doc.root.querySelectorAll('a a'), action).toHaveLength(0);
           if (edit) {
             // A move can swap identical elements, and removeArtifacts strips empty IMPLICIT_LINEs,
             // so compare element identity and order to see those live changes.
@@ -585,7 +600,12 @@ test('undo and redo restore document content and focus through mixed edits', tes
       ['<ul><li></li></ul>', ['appendInside', 'moveUp', 'moveElementAfterNext', 'insertBefore']],
       // Unwrap with FOCUS on a void element.
       ['<p><img alt="x"></p>', ['moveDown', 'moveNext', 'unwrap']],
-      ['<p><br></p>', ['moveDown', 'moveNext', 'unwrap']]
+      ['<p><br></p>', ['moveDown', 'moveNext', 'unwrap']],
+      // A link pasted into a link is unwrapped.
+      [
+        '<p><a href="#x">one two</a></p>',
+        ['enterEditing', 'copyText', 'pasteTextAfter', 'cleanup', 'undo', 'cleanup', 'redo']
+      ]
     ])
   );
   expect(totalEdits).toBeGreaterThan(0);

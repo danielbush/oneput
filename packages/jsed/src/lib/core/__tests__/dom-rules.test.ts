@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { makeRawRoot } from '../../../test/util.js';
 import {
   canWrapNodeWith,
+  getAllowableAppendTags,
   getAllowableChildOptions,
   getAllowableInsertAfterTags,
   getAllowableInsertAfterOptions,
@@ -32,19 +33,19 @@ function tableChild(...tagNames: string[]): HTMLElement {
 
 describe('element insert options', () => {
   test('thead appends heading rows', () => {
-    expect(ids(getAllowableChildOptions('thead'))).toEqual(['tr-heading']);
+    expect(ids(getAllowableChildOptions(document.createElement('thead')))).toEqual(['tr-heading']);
   });
 
   test('tbody appends cell rows', () => {
-    expect(ids(getAllowableChildOptions('tbody'))).toEqual(['tr-cell']);
+    expect(ids(getAllowableChildOptions(document.createElement('tbody')))).toEqual(['tr-cell']);
   });
 
   test('tfoot appends cell rows', () => {
-    expect(ids(getAllowableChildOptions('tfoot'))).toEqual(['tr-cell']);
+    expect(ids(getAllowableChildOptions(document.createElement('tfoot')))).toEqual(['tr-cell']);
   });
 
   test('phrasing parent append includes bare leaf options', () => {
-    expect(ids(getAllowableChildOptions('span'))).toContain('br');
+    expect(ids(getAllowableChildOptions(document.createElement('span')))).toContain('br');
   });
 
   test('tr sibling inside thead uses heading rows', () => {
@@ -86,6 +87,40 @@ describe('element insert options', () => {
 
     expect(getAllowableInsertBeforeTags(tbody)).toEqual(['tbody']);
     expect(getAllowableInsertAfterTags(tbody)).toEqual(['tbody']);
+  });
+});
+
+describe('getAllowableAppendTags: table', () => {
+  test.each([
+    ['empty', [], ['thead', 'tbody', 'tfoot', 'tr']],
+    ['thead', ['thead'], ['tbody', 'tfoot', 'tr']],
+    ['tbody', ['tbody'], ['tbody', 'tfoot']],
+    ['tr', ['tr'], ['tfoot', 'tr']],
+    ['tfoot', ['tfoot'], []]
+  ])('%s', (_case, childTags, expected) => {
+    // arrange
+    const table = document.createElement('table');
+    table.append(...childTags.map((tag) => document.createElement(tag)));
+
+    // act
+    const result = getAllowableAppendTags(table);
+
+    // assert
+    expect(result).toEqual(expected);
+  });
+
+  test('anchor and ignorable skipped', () => {
+    // arrange
+    const table = document.createElement('table');
+    const anchor = document.createElement('span');
+    anchor.className = 'jsed-anchor-token';
+    table.append(document.createElement('tbody'), anchor, document.createElement('template'));
+
+    // act
+    const result = getAllowableAppendTags(table);
+
+    // assert
+    expect(result).toEqual(['tbody', 'tfoot']);
   });
 });
 

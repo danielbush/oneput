@@ -1,4 +1,4 @@
-import { getElementChildren } from '../sibling.js';
+import { getAuthoredChildNodes, getElementChildren } from '../sibling.js';
 import { FLOW_CONTENT, getAllowableChildTags, PHRASING_CONTENT } from './html-content.js';
 import { getElementInsertOptionsForTags, type ElementInsertOption } from './element-templates.js';
 
@@ -30,12 +30,16 @@ function getAllowableSiblings(tagName: string): string[] {
 }
 
 type InsertDirection = 'before' | 'after';
-type TableChildGroup = 'head' | 'body' | 'foot';
+type TableChildGroup = 'caption' | 'colgroup' | 'head' | 'body' | 'foot';
 
-const TABLE_CHILD_GROUP_ORDER: TableChildGroup[] = ['head', 'body', 'foot'];
+const TABLE_CHILD_GROUP_ORDER: TableChildGroup[] = ['caption', 'colgroup', 'head', 'body', 'foot'];
 
 function getTableChildGroup(tagName: string): TableChildGroup | null {
   switch (tagName.toLowerCase()) {
+    case 'caption':
+      return 'caption';
+    case 'colgroup':
+      return 'colgroup';
     case 'thead':
       return 'head';
     case 'tbody':
@@ -50,6 +54,7 @@ function getTableChildGroup(tagName: string): TableChildGroup | null {
 
 function isValidTableChildSequence(tagNames: string[]): boolean {
   let previousGroupIndex = -1;
+  let captionCount = 0;
   let theadCount = 0;
   let tfootCount = 0;
 
@@ -64,6 +69,9 @@ function isValidTableChildSequence(tagNames: string[]): boolean {
       return false;
     }
     previousGroupIndex = groupIndex;
+    if (normalized === 'caption') {
+      captionCount++;
+    }
     if (normalized === 'thead') {
       theadCount++;
     }
@@ -75,7 +83,7 @@ function isValidTableChildSequence(tagNames: string[]): boolean {
   const tags = tagNames.map((tagName) => tagName.toLowerCase());
   const mixesRowsAndBodies = tags.includes('tr') && tags.includes('tbody');
 
-  return theadCount <= 1 && tfootCount <= 1 && !mixesRowsAndBodies;
+  return captionCount <= 1 && theadCount <= 1 && tfootCount <= 1 && !mixesRowsAndBodies;
 }
 
 /**
@@ -175,6 +183,23 @@ export function getAllowableInsertAfterOptions(target: HTMLElement): ElementInse
   );
 }
 
-export function getAllowableChildOptions(tagName: string): ElementInsertOption[] {
-  return getElementInsertOptionsForTags(getAllowableChildTags(tagName), 'appendInside', tagName);
+/** Return the tags that can be appended as the last child of `parent`. */
+export function getAllowableAppendTags(parent: Element): string[] {
+  const parentTag = (getTagName.call(parent) as string).toLowerCase();
+  const allowed = getAllowableChildTags(parentTag);
+  if (parentTag !== 'table') {
+    return allowed;
+  }
+  const existingTags = getAuthoredChildNodes(parent)
+    .filter((node) => node instanceof Element)
+    .map((child) => child.localName);
+  return allowed.filter((candidate) => isValidTableChildSequence([...existingTags, candidate]));
+}
+
+export function getAllowableChildOptions(parent: Element): ElementInsertOption[] {
+  return getElementInsertOptionsForTags(
+    getAllowableAppendTags(parent),
+    'appendInside',
+    getTagName.call(parent) as string
+  );
 }

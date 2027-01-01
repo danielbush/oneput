@@ -157,6 +157,18 @@ export class CursorState {
     return true;
   }
 
+  /** Returns a function that restores `selection` and its head after its removal is reverted. */
+  holdSelection(selection: CursorSelection): () => void {
+    const head = this.seat;
+    const rewrap = selection.hold();
+    return () => {
+      // Seat before wrapping: CSS can stop matching an OPAQUE inside a wrapper.
+      this.place(head);
+      rewrap();
+      this.selection = selection;
+    };
+  }
+
   convertSelection(): HTMLElement[] {
     if (!this.selection) return [];
     const wrappers = this.selection.convert();

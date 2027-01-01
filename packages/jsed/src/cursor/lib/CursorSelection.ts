@@ -226,6 +226,17 @@ export class CursorSelection {
       : this.anchor.parentElement!;
   }
 
+  /** The SEPARATOR that text put before the front needs a copy of once the SELECTION is deleted. */
+  getTrailingSeparator(): Text | null {
+    // The back wrapper can hold the SEPARATOR that follows the selection.
+    const back = this.getBack();
+    // Not when the selection ends outside the front's element: the SEPARATOR there survives.
+    const frontParent = this.getFrontWrapper().parentElement!;
+    const backParent = back.parentElement!.parentElement!;
+    const endsOutside = backParent !== frontParent && backParent.contains(frontParent);
+    return endsOutside ? null : getSeparatorAfter(back);
+  }
+
   /**
    * Unwrap every SELECTION_WRAPPER in place, leaving TOKEN's and
    * spacing text nodes untouched.
@@ -254,6 +265,19 @@ export class CursorSelection {
   /** The SELECTION_WRAPPERs in document order. */
   getWrappers(): readonly HTMLElement[] {
     return this.wrappers;
+  }
+
+  /** Returns a function that puts the wrappers back after a removal of them is reverted. */
+  hold(): () => void {
+    const wrappers = [...this.wrappers];
+    const contents = wrappers.map((wrapper) => Array.from(wrapper.childNodes));
+    return () => {
+      wrappers.forEach((wrapper, i) => {
+        contents[i][0].before(wrapper);
+        wrapper.append(...contents[i]);
+      });
+      this.wrappers = wrappers;
+    };
   }
 
   /**

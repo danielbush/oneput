@@ -1,5 +1,5 @@
 import type { Controller } from '@oneput/oneput';
-import { Root } from './Root.js';
+import { Root } from './apps/root/Root.js';
 import { WordFilter } from '@oneput/oneput/shared/filters/WordFilter.js';
 import { DynamicPlaceholder } from '@oneput/oneput/shared/ui/DynamicPlaceholder.js';
 

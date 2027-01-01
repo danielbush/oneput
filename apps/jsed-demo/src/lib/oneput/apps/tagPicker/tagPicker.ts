@@ -1,7 +1,7 @@
 import type { AppObject, Controller } from '@oneput/oneput';
 import { stdMenuItem } from '@oneput/oneput/shared/ui/menuItems/stdMenuItem.js';
-import type { LayoutSettings } from './_layout.js';
-import { icons } from './icons.js';
+import type { LayoutSettings } from '../../layout.js';
+import { icons } from '../../shared/icons.js';
 
 export type TagChoice = {
   id: string;

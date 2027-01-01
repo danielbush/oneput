@@ -28,8 +28,8 @@
   },
   "include": [
     "src/**/*.ts",
-    "../../apps/jsed-demo/src/lib/oneput/app/Root.ts",
-    "../../apps/jsed-demo/src/lib/oneput/app/_layout.ts"
+    "../../apps/jsed-demo/src/lib/oneput/apps/root/Root.ts",
+    "../../apps/jsed-demo/src/lib/oneput/layout.ts"
   ]
   // "exclude": ["src/**/*.test.ts"]
 }

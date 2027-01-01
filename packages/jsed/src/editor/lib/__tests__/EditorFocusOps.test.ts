@@ -184,6 +184,23 @@ describe('delete (orchestration)', () => {
 
     editor.destroy();
   });
+
+  test('read-only: canDelete is false and delete is a no-op', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'a'));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const p1 = byId(doc, 'p1');
+    editor.nav.FOCUS(p1);
+    editor.setReadOnly(true);
+
+    // act + assert
+    expect(editor.focusOps.canDelete()).toBe(false);
+    expect(editor.focusOps.delete()).toBe(false);
+    expect(doc.root.contains(p1)).toBe(true);
+    expect(editor.canUndo()).toBe(false);
+    editor.destroy();
+  });
 });
 
 describe('patchElement (orchestration)', () => {
@@ -378,6 +395,43 @@ describe('convert (orchestration)', () => {
 });
 
 describe('unwrap (orchestration)', () => {
+  test.each(['img', 'br'])('void %s: canUnwrap false, unwrap no-op', (tag) => {
+    // arrange
+    const doc = makeRoot(`<p id="p1">a <${tag} id="v" style="${inlineStyleHack.style}"> c</p>`);
+    const el = byId(doc, 'v');
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(el);
+
+    // act
+    const can = editor.focusOps.canUnwrap();
+    const unwrapped = editor.focusOps.unwrap();
+
+    // assert
+    expect(can).toBe(false);
+    expect(unwrapped).toBe(false);
+    expect(el.isConnected).toBe(true);
+    expect(editor.canUndo()).toBe(false);
+    editor.destroy();
+  });
+
+  test('read-only: canUnwrap is false and unwrap is a no-op', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, em({ id: 'e', ...inlineStyleHack }, 'b')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    const el = byId(doc, 'e');
+    editor.nav.FOCUS(el);
+    editor.setReadOnly(true);
+
+    // act + assert
+    expect(editor.focusOps.canUnwrap()).toBe(false);
+    expect(editor.focusOps.unwrap()).toBe(false);
+    expect(doc.root.contains(el)).toBe(true);
+    expect(editor.canUndo()).toBe(false);
+    editor.destroy();
+  });
+
   it('records on the UndoRecorder so undo/redo work through the facade', () => {
     // arrange
     const doc = makeRoot(

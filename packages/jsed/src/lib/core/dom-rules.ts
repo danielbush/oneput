@@ -6,7 +6,7 @@ import { getAuthoredChildNodes } from './sibling.js';
 import { isTextNode } from './taxonomy.js';
 import { checkAttributes, isInternalClass } from './attributes.js';
 
-export { getAllowableChildTags } from './dom-rules/html-content.js';
+export { getAllowableChildTags, isLeaf } from './dom-rules/html-content.js';
 export type { ElementInsertOption, ElementSpec } from './dom-rules/element-templates.js';
 export {
   getAllowableChildOptions,

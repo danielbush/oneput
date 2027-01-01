@@ -6,7 +6,7 @@ import type {
 import * as insert from '../../lib/ops/focusable/insert.js';
 import * as paste from '../../lib/ops/focusable/paste.js';
 import { PasteElement } from './ops/PasteElement.js';
-import { canDelete } from '../../lib/core/dom-rules.js';
+import { canDelete, isLeaf } from '../../lib/core/dom-rules.js';
 import { getConversionCandidates } from '../../lib/ops/focusable/convert.js';
 import { isInlineFlow, JSED_MARCHING_ANTS_CLASS } from '../../lib/core/taxonomy.js';
 import { removeMarchingAnts } from '../../lib/ops/marchingAnts.js';
@@ -199,7 +199,7 @@ export class EditorFocusOps {
   // #region delete
 
   canDelete(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.isEditing() || this.state.readOnly) {
       return false;
     }
     const focus = this.state.nav.getFocus();
@@ -207,6 +207,9 @@ export class EditorFocusOps {
   }
 
   delete(): boolean {
+    if (this.state.readOnly) {
+      return false;
+    }
     return !!this._run(() => Delete.run(this.state));
   }
 
@@ -215,14 +218,17 @@ export class EditorFocusOps {
   // #region wrap
 
   canUnwrap(): boolean {
-    if (this.state.isEditing()) {
+    if (this.state.isEditing() || this.state.readOnly) {
       return false;
     }
     const focus = this.state.nav.getFocus();
-    return isInlineFlow(focus);
+    return !!focus && isInlineFlow(focus) && !isLeaf(focus.localName);
   }
 
   unwrap(): boolean {
+    if (this.state.readOnly) {
+      return false;
+    }
     return !!this._run(() => UnwrapElement.run(this.state));
   }
 

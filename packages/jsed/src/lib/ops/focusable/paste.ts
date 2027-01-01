@@ -17,13 +17,15 @@ import { DEFAULT_UNIQUE_ATTRIBUTES } from '../../core/uniqueAttributes.js';
 import { anchorize } from '../anchor.js';
 import { stripAttributes } from '../attributes.js';
 import { removeFocus } from '../focus.js';
+import { removeMarchingAnts } from '../marchingAnts.js';
 import { cloneShell } from './cloneShell.js';
 
-/** Deep-clone an element for pasting as a new copy, without the named attributes. */
+/** Deep-clone an element for pasting as a new copy, without the named attributes or marching ants. */
 export function cloneElement(element: HTMLElement, strip: readonly string[]): HTMLElement {
   // Called through the prototype because a <form>'s named controls can shadow it.
   const copy = Node.prototype.cloneNode.call(element, true) as HTMLElement;
   stripAttributes(copy, strip);
+  removeMarchingAnts(copy);
   return copy;
 }
 

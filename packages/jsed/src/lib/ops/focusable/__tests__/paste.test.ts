@@ -115,6 +115,19 @@ describe('pasteCopyAfter', () => {
     expect(source.querySelector('em')!.getAttribute('data-idable')).toBe('u2');
   });
 
+  test('strips marching ants from the copy only', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1', class: JSED_MARCHING_ANTS_CLASS }, 'a'));
+    const source = byId(doc, 'p1');
+
+    // act
+    const copy = pasteCopyAfter(source, source)!;
+
+    // assert
+    expect(copy.hasAttribute('class')).toBe(false);
+    expect(source.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
+  });
+
   test('strips unique attributes inside template content', () => {
     // arrange
     const doc = makeRoot(

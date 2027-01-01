@@ -108,8 +108,8 @@ Coverage as of the current slice:
 | `pasteBefore`       | ❌ not yet | ❌ none                                  | —                           | —                                     |
 | `pasteAfter`        | ❌ not yet | ❌ none                                  | —                           | —                                     |
 | `pasteAppend`       | ❌ not yet | ❌ none                                  | —                           | —                                     |
-| `copyEmptyNext`     | ❌ not yet | ❌ none                                  | —                           | —                                     |
-| `copyEmptyPrevious` | ❌ not yet | ❌ none                                  | —                           | —                                     |
+| `copyEmptyNext`     | ✅         | ✅ `CopyEmpty.test`                      | ✅                          | ✅                                    |
+| `copyEmptyPrevious` | ✅         | ✅ `CopyEmpty.test`                      | ✅                          | ✅                                    |
 
 `deleteElement`/`undoDeleteElement`/`redoDeleteElement` have no direct low-level
 test, even though `DeleteAtCursor` has relied on them for a while.

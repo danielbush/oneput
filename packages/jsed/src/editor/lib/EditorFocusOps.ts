@@ -4,7 +4,6 @@ import type {
   EditorTextChangeEvent
 } from './EditorState.js';
 import * as insert from '../../lib/ops/focusable/insert.js';
-import * as paste from '../../lib/ops/focusable/paste.js';
 import { PasteElement } from './ops/PasteElement.js';
 import { canDelete, isLeaf } from '../../lib/core/dom-rules.js';
 import { getConversionCandidates } from '../../lib/ops/focusable/convert.js';
@@ -26,6 +25,7 @@ import { EditorFocusAnchorOps } from './EditorFocusAnchorOps.js';
 import type { ElementInsertOption, ElementSpec } from '../../lib/core/dom-rules.js';
 import type { MovePlacement } from '../../lib/ops/focusable/move.js';
 import { PatchElement } from './ops/PatchElement.js';
+import { CopyEmpty } from './ops/CopyEmpty.js';
 import type { ElementPatch } from '../../lib/ops/focusable/elementPatch.js';
 
 /**
@@ -258,6 +258,32 @@ export class EditorFocusOps {
 
   // #endregion
 
+  // #region copy empty
+
+  canCopyEmpty(): boolean {
+    if (this.state.isEditing() || this.state.readOnly) {
+      return false;
+    }
+    const focus = this.state.nav.getFocus();
+    return !!focus && focus !== this.state.document.root && !isInlineFlow(focus);
+  }
+
+  copyEmptyNext(): boolean {
+    if (this.state.readOnly) {
+      return false;
+    }
+    return !!this._run(() => CopyEmpty.run(this.state, 'after'));
+  }
+
+  copyEmptyPrevious(): boolean {
+    if (this.state.readOnly) {
+      return false;
+    }
+    return !!this._run(() => CopyEmpty.run(this.state, 'before'));
+  }
+
+  // #endregion
+
   // #region cut/paste focus
 
   private cutElement: HTMLElement | null = null;
@@ -376,7 +402,6 @@ export class EditorFocusOps {
     return !!this.state.nav.getFocus();
   };
   canCut = this.canCopy;
-  canCopyEmpty = this.canCopy;
 
   cut(): boolean {
     return this.markClipboard(false);
@@ -417,30 +442,6 @@ export class EditorFocusOps {
   cancelPaste(): boolean {
     this.clearClipboard();
     return true;
-  }
-
-  copyEmptyNext(): boolean {
-    const focus = this.state.nav.getFocus();
-    if (!focus) {
-      return false;
-    }
-    const empty = paste.copyEmptyNext(focus, this.state.uniqueAttributes);
-    if (empty) {
-      this.state.nav.FOCUS(empty);
-    }
-    return false;
-  }
-
-  copyEmptyPrevious(): boolean {
-    const focus = this.state.nav.getFocus();
-    if (!focus) {
-      return false;
-    }
-    const empty = paste.copyEmptyPrevious(focus, this.state.uniqueAttributes);
-    if (empty) {
-      this.state.nav.FOCUS(empty);
-    }
-    return false;
   }
 
   // #endregion

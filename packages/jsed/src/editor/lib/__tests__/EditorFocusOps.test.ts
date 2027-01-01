@@ -1132,3 +1132,74 @@ describe('unique attributes (orchestration)', () => {
     editor.destroy();
   });
 });
+
+describe('copyEmpty (orchestration)', () => {
+  it.each([
+    { method: 'copyEmptyNext', order: ['[element:p#p1]', '[element:p]'] },
+    { method: 'copyEmptyPrevious', order: ['[element:p]', '[element:p#p1]'] }
+  ] as const)('$method records and announces undo and redo', ({ method, order }) => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'foo'));
+    const editor = createNullEditor(doc);
+    editor.start();
+    let documentChanges = 0;
+    const elementChanges: string[] = [];
+    editor.state.eventsEmitter.subscribe({
+      onDocumentChange: () => documentChanges++,
+      onElementChange: (event) => elementChanges.push(event.type)
+    });
+
+    // act
+    const copied = editor.focusOps[method]();
+
+    // assert
+    expect(copied).toBe(true);
+    expect(identifyChildren(doc.root)).toEqual(order);
+    expect(elementChanges).toEqual(['focusable-inserted']);
+    expect(documentChanges).toBe(1);
+
+    // act
+    editor.undo();
+
+    // assert
+    expect(identifyChildren(doc.root)).toContain('[deleted-element]');
+    expect(editor.nav.getFocus()).toBe(byId(doc, 'p1'));
+    expect(elementChanges).toEqual(['focusable-inserted', 'history-applied']);
+    expect(documentChanges).toBe(2);
+
+    // act
+    editor.redo();
+
+    // assert
+    expect(identifyChildren(doc.root)).toEqual(order);
+    expect(elementChanges).toEqual(['focusable-inserted', 'history-applied', 'history-applied']);
+    expect(documentChanges).toBe(3);
+    editor.destroy();
+  });
+
+  test.each(['root', 'editing', 'read-only', 'inline'])('refused: %s', (name) => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, em({ id: 'e1', ...inlineStyleHack }, 'foo')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(
+      name === 'root' ? doc.root : name === 'inline' ? byId(doc, 'e1') : byId(doc, 'p1')
+    );
+    if (name === 'editing') editor.enterEditing();
+    if (name === 'read-only') editor.setReadOnly(true);
+    let documentChanges = 0;
+    editor.state.eventsEmitter.subscribe({ onDocumentChange: () => documentChanges++ });
+
+    // act
+    const can = editor.focusOps.canCopyEmpty();
+    const next = editor.focusOps.copyEmptyNext();
+    const previous = editor.focusOps.copyEmptyPrevious();
+
+    // assert
+    expect([can, next, previous]).toEqual([false, false, false]);
+    expect(identifyChildren(doc.root)).toEqual(['[element:p#p1]']);
+    expect(documentChanges).toBe(0);
+    expect(editor.canUndo()).toBe(false);
+    editor.destroy();
+  });
+});

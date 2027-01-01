@@ -107,6 +107,8 @@ const actionsArb = fc.array(
     'pasteAppend',
     'moveElementAfterNext',
     'appendInside',
+    'copyEmptyNext',
+    'copyEmptyPrevious',
     'cleanup',
     'undo',
     'redo'
@@ -500,6 +502,10 @@ test('undo and redo restore document content and focus through mixed edits', tes
               break;
             case 'appendInside':
               if (!cursor && editor.focusOps.appendNew({ tagName: 'p' })) edit = { kind: 'insert' };
+              break;
+            case 'copyEmptyNext':
+            case 'copyEmptyPrevious':
+              if (editor.focusOps[action]()) edit = { kind: 'insert' };
               break;
             case 'cleanup':
               {

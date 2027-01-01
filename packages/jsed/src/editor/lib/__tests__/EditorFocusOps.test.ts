@@ -1221,3 +1221,209 @@ describe('copyEmpty (orchestration)', () => {
     editor.destroy();
   });
 });
+
+describe('clipboard guards', () => {
+  const setup = () => {
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'a'), p({ id: 'p2' }, 'b')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(byId(doc, 'p1'));
+    return { doc, editor };
+  };
+  type TestEditor = ReturnType<typeof setup>['editor'];
+  const block = {
+    editing: (editor: TestEditor) => editor.enterEditing(),
+    'read-only': (editor: TestEditor) => editor.setReadOnly(true)
+  };
+
+  describe.each(['editing', 'read-only'] as const)('%s', (mode) => {
+    test.each([
+      ['canCut', 'cut'],
+      ['canCopy', 'copy']
+    ] as const)('%s, %s refused', (can, op) => {
+      // arrange
+      const { doc, editor } = setup();
+      block[mode](editor);
+
+      // act
+      const allowed = editor.focusOps[can]();
+      const done = editor.focusOps[op]();
+
+      // assert
+      expect(allowed).toBe(false);
+      expect(done).toBe(false);
+      expect(byId(doc, 'p1').classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+      editor.destroy();
+    });
+
+    test.each(['pasteBefore', 'pasteAfter', 'pasteAppend'] as const)(
+      '%s refused, clipboard kept',
+      (paste) => {
+        // arrange
+        const { doc, editor } = setup();
+        editor.focusOps.copy();
+        editor.nav.FOCUS(byId(doc, 'p2'));
+        block[mode](editor);
+        const before = doc.root.innerHTML;
+
+        // act
+        const pasted = editor.focusOps[paste]();
+
+        // assert
+        expect(pasted).toBe(false);
+        expect(doc.root.innerHTML).toBe(before);
+        expect(byId(doc, 'p1').classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
+        editor.destroy();
+      }
+    );
+
+    test('canPaste false', () => {
+      // arrange
+      const { editor } = setup();
+      editor.focusOps.copy();
+
+      // act
+      block[mode](editor);
+
+      // assert
+      expect(editor.focusOps.canPaste()).toBe(false);
+      editor.destroy();
+    });
+  });
+
+  test.each(['cut', 'copy'] as const)('%s refused on root', (op) => {
+    // arrange
+    const { doc, editor } = setup();
+    editor.nav.FOCUS(doc.root);
+
+    // act
+    const done = editor.focusOps[op]();
+
+    // assert
+    expect(editor.focusOps.canCut()).toBe(false);
+    expect(editor.focusOps.canCopy()).toBe(false);
+    expect(done).toBe(false);
+    editor.destroy();
+  });
+});
+
+describe('clipboard lifecycle', () => {
+  const setup = () => {
+    const doc = makeRoot(frag(p({ id: 'p1' }, 'a'), p({ id: 'p2' }, 'b')));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.nav.FOCUS(byId(doc, 'p1'));
+    const changes: boolean[] = [];
+    editor.state.eventsEmitter.subscribe({
+      onClipboardChange: (hasClipboard) => changes.push(hasClipboard)
+    });
+    return { doc, editor, changes };
+  };
+  type Setup = ReturnType<typeof setup>;
+
+  test('empty', () => {
+    // arrange
+    const { editor, changes } = setup();
+
+    // act
+    const cancelled = editor.focusOps.cancelPaste();
+
+    // assert
+    expect(cancelled).toBe(false);
+    expect(editor.focusOps.canPaste()).toBe(false);
+    expect(changes).toEqual([]);
+    editor.destroy();
+  });
+
+  test.each(['cut', 'copy'] as const)('%s fills', (op) => {
+    // arrange
+    const { editor, changes } = setup();
+
+    // act
+    editor.focusOps[op]();
+
+    // assert
+    expect(editor.focusOps.canPaste()).toBe(true);
+    expect(changes).toEqual([true]);
+    editor.destroy();
+  });
+
+  test.each([
+    ['paste', ({ editor }: Setup) => editor.focusOps.pasteAfter()],
+    ['cancelPaste', ({ editor }: Setup) => editor.focusOps.cancelPaste()],
+    ['mutation', ({ editor }: Setup) => editor.focusOps.delete()]
+  ])('%s empties once', (_name, empty) => {
+    // arrange
+    const context = setup();
+    const { doc, editor, changes } = context;
+    editor.focusOps.cut();
+    if (_name === 'paste') editor.nav.FOCUS(byId(doc, 'p2'));
+
+    // act
+    const result = empty(context);
+    editor.focusOps.clearClipboard();
+
+    // assert
+    expect(result).toBe(true);
+    expect(editor.focusOps.canPaste()).toBe(false);
+    expect(changes).toEqual([true, false]);
+    editor.destroy();
+  });
+
+  test('second copy', () => {
+    // arrange
+    const { doc, editor, changes } = setup();
+    editor.focusOps.copy();
+    editor.nav.FOCUS(byId(doc, 'p2'));
+
+    // act
+    editor.focusOps.copy();
+
+    // assert
+    expect(changes).toEqual([true, false, true]);
+    editor.destroy();
+  });
+
+  test('detached copied element: canPaste false and paste refused', () => {
+    // arrange
+    const { doc, editor } = setup();
+    const p1 = byId(doc, 'p1');
+    const p2 = byId(doc, 'p2');
+    editor.focusOps.copy();
+    p1.remove();
+    editor.nav.FOCUS(p2);
+
+    // act + assert
+    expect(editor.focusOps.canPaste()).toBe(false);
+    expect(editor.focusOps.pasteAfter()).toBe(false);
+    expect(doc.root.querySelectorAll('p')).toHaveLength(1);
+    editor.destroy();
+  });
+
+  test('reentrant listener starting cut during copy-paste keeps copy mode', () => {
+    // arrange
+    const { doc, editor } = setup();
+    const p1 = byId(doc, 'p1');
+    const p2 = byId(doc, 'p2');
+    editor.focusOps.copy();
+    editor.nav.FOCUS(p2);
+    let triggered = false;
+    editor.eventsEmitter.subscribe({
+      onClipboardChange: (hasClipboard) => {
+        if (!hasClipboard && !triggered) {
+          triggered = true;
+          editor.focusOps.cut();
+        }
+      }
+    });
+
+    // act
+    const pasted = editor.focusOps.pasteAfter();
+
+    // assert
+    expect(pasted).toBe(true);
+    expect(doc.root.contains(p1)).toBe(true);
+    expect(doc.root.querySelectorAll('p')).toHaveLength(3);
+    editor.destroy();
+  });
+});

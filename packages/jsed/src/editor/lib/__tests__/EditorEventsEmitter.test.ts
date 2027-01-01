@@ -2,6 +2,42 @@ import { describe, expect, test } from 'vitest';
 import { EditorEventsEmitter } from '../EditorEventsEmitter.js';
 
 describe('EditorEventsEmitter', () => {
+  describe('onClipboardChange', () => {
+    test.each([true, false])('receives %s', (hasClipboard) => {
+      // arrange
+      const emitter = EditorEventsEmitter.create();
+      const received: boolean[] = [];
+      let documentChanges = 0;
+      emitter.subscribe({
+        onClipboardChange: (value) => received.push(value),
+        onDocumentChange: () => (documentChanges += 1)
+      });
+
+      // act
+      emitter.emitClipboardChange(hasClipboard);
+
+      // assert
+      expect(received).toEqual([hasClipboard]);
+      expect(documentChanges).toBe(0);
+    });
+
+    test('stops after unsubscribe', () => {
+      // arrange
+      const emitter = EditorEventsEmitter.create();
+      const received: boolean[] = [];
+      const unsubscribe = emitter.subscribe({
+        onClipboardChange: (value) => received.push(value)
+      });
+
+      // act
+      unsubscribe();
+      emitter.emitClipboardChange(true);
+
+      // assert
+      expect(received).toEqual([]);
+    });
+  });
+
   describe('onDocumentChange', () => {
     test('fires on a text change', () => {
       // arrange

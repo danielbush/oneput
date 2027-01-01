@@ -1,22 +1,15 @@
 import type { Controller, AppObject } from '@oneput/oneput';
 import { stdMenuItem } from '@oneput/oneput/shared/ui/menuItems/stdMenuItem.js';
-import { Layout, type LayoutSettings } from './_layout.js';
-import { JsedDocument, JsedUI } from '@oneput/jsed';
-import { icons } from '@oneput/jsed';
+import { JsedDocument } from '@oneput/jsed';
+import { Layout } from './_layout.js';
+import { EditorUI } from './EditorUI.js';
+import { icons } from './icons.js';
 
 export class Root implements AppObject {
   static create(ctl: Controller) {
     return new Root(ctl, {
       JsedDocument: (root) => JsedDocument.create(root),
-      JsedEditDocumentUI: ({ document }: { document: JsedDocument }) =>
-        JsedUI.create(ctl, {
-          document,
-          hooks: {
-            onActivate: () => {
-              ctl.ui.update<LayoutSettings>({ params: { menuTitle: 'Editing' } });
-            }
-          }
-        })
+      EditorUI: ({ document }) => EditorUI.create(ctl, { document })
     });
   }
 
@@ -24,7 +17,7 @@ export class Root implements AppObject {
     private ctl: Controller,
     private create: {
       JsedDocument: (root: HTMLElement) => JsedDocument;
-      JsedEditDocumentUI: (params: { document: JsedDocument }) => JsedUI;
+      EditorUI: (params: { document: JsedDocument }) => EditorUI;
     }
   ) {}
 
@@ -43,7 +36,7 @@ export class Root implements AppObject {
       action: () => {
         const docRoot = document.querySelector('#test-doc') as HTMLElement;
         this.ctl.app.run(
-          this.create.JsedEditDocumentUI({
+          this.create.EditorUI({
             document: this.create.JsedDocument(docRoot)
           })
         );

@@ -1,12 +1,12 @@
-import type { Controller } from '@oneput/oneput';
+import type { Controller, FlexParams } from '@oneput/oneput';
 import {
   StandardLayout,
   type StandardLayoutIcons,
   type StandardLayoutParams
 } from '@oneput/oneput/shared/ui/layout/StandardLayout.js';
-import { icons } from '@oneput/jsed';
+import { icons } from './icons.js';
 
-/** StandardLayout slots (roles) mapped to jsed's icons. */
+/** StandardLayout slots (roles) mapped to this app's icons. */
 const layoutIcons: StandardLayoutIcons = {
   Close: icons.X,
   Accept: icons.Check,
@@ -17,15 +17,25 @@ const layoutIcons: StandardLayoutIcons = {
   Busy: icons.RotateCcw
 };
 
-/**
- * Host layout params (shared {@link StandardLayout} + jsed icons).
- */
 export type LayoutSettings = StandardLayoutParams;
 
-/**
- * Demo host layout — {@link StandardLayout} with jsed’s registered icons.
- */
+/** {@link StandardLayout} with an optional widget in the inner slot. */
+class DemoLayout extends StandardLayout {
+  constructor(
+    ctl: Controller,
+    params: LayoutSettings,
+    private inner?: () => FlexParams
+  ) {
+    super(ctl, params, layoutIcons);
+  }
+
+  get innerUI() {
+    return this.inner?.();
+  }
+}
+
+/** Demo host layout. */
 export const Layout = {
-  create: (ctl: Controller, params: LayoutSettings = {}) =>
-    StandardLayout.create(ctl, params, layoutIcons)
+  create: (ctl: Controller, params: LayoutSettings = {}, inner?: () => FlexParams) =>
+    new DemoLayout(ctl, params, inner)
 };

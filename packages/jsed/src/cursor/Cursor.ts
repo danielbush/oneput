@@ -13,6 +13,7 @@ import { InsertTextBefore } from './lib/ops/InsertTextBefore.js';
 import { SplitAtToken } from './lib/ops/SplitAtToken.js';
 import { Wrap } from './lib/ops/Wrap.js';
 import { KeepInsertSpace } from './lib/ops/KeepInsertSpace.js';
+import { PasteAtCursor } from './lib/ops/PasteAtCursor.js';
 
 /**
  * Public CURSOR facade for the editing session.
@@ -98,6 +99,9 @@ export class Cursor {
     this._unselected(() => InsertTextAfter.run(this.state, text, opts));
   insertTextBefore = (text: string, opts?: UserInputOpts) =>
     this._unselected(() => InsertTextBefore.run(this.state, text, opts));
+  // Not _unselected: a refused paste keeps the selection, so the op cancels it itself.
+  pasteInline = (content: HTMLElement, position: 'before' | 'after') =>
+    this._undo(PasteAtCursor.run(this.state, content, position));
   splitAtToken = () => this._unselected(() => SplitAtToken.run(this.state));
   wrap = (tagName: string, attributes?: Readonly<Record<string, string>>) =>
     this._undo(Wrap.run(this.state, tagName, attributes));

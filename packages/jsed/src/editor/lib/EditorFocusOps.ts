@@ -250,6 +250,9 @@ export class EditorFocusOps {
   }
 
   convert(tagName: string): boolean {
+    if (this.state.readOnly) {
+      return false;
+    }
     return !!this._run(() => ConvertElement.run(this.state, tagName));
   }
 

@@ -1,6 +1,7 @@
 import type { EditorState } from '../EditorState.js';
 import {
   convertElement,
+  getConversionCandidates,
   redoConvertElement,
   undoConvertElement,
   type ConvertElement as ConvertOperation
@@ -18,9 +19,12 @@ export class ConvertElement implements UndoRecord {
   readonly mode = 'focus';
 
   static run(state: EditorState, tagName: string): ConvertElement | undefined {
+    if (state.isEditing()) return;
     const focus = state.nav.getFocus();
-    if (!focus || focus === state.document.root) return;
-    if (focus.tagName.toLowerCase() === tagName.toLowerCase()) return;
+    if (!focus) return;
+    // Candidates exclude root, the current tag and tags that would be invalid HTML here.
+    const candidates = getConversionCandidates(focus, state.document.root);
+    if (!candidates.includes(tagName.toLowerCase())) return;
 
     const operation = convertElement(focus, tagName);
     if (!operation) return;

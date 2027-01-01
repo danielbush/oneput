@@ -58,20 +58,15 @@ export interface AppActionProvider<
  * Then `getMenuItems([...])` asks for menu rows by action id, in the order the AppObject wants them:
  *
  * ```ts
- * const provider = JsedActionProvider.create(ctl, editor).filter([
- *   JsedAction.PASTE_BEFORE,
- *   JsedAction.PASTE_AFTER,
- *   JsedAction.PASTE_APPEND
+ * const provider = OneputActionProvider.create(ctl).filter([
+ *   OneputAction.BACK,
+ *   OneputAction.EXIT
  * ]);
  *
  * actions = () => provider.getActions();
  *
  * menu = () => ({
- *   items: provider.getMenuItems([
- *     JsedAction.PASTE_BEFORE,
- *     JsedAction.PASTE_AFTER,
- *     JsedAction.PASTE_APPEND
- *   ])
+ *   items: provider.getMenuItems([OneputAction.BACK, OneputAction.EXIT])
  * });
  * ```
  *

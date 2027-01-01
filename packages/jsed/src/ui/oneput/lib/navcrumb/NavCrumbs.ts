@@ -1,8 +1,8 @@
 /**
  * FOCUS-chain nav crumbs: widget for the layout plus pure FlexParams builder.
  *
- * {@link NavCrumbs} owns nav wiring; {@link JsedUILayout} places {@link NavCrumbs.getUI}
- * in `innerUI`. {@link navCrumbsInner} stays a pure view builder.
+ * {@link NavCrumbs} owns nav wiring; the app's layout places {@link NavCrumbs.getUI}.
+ * {@link navCrumbsInner} stays a pure view builder.
  */
 
 import type { FChildParams, FlexChildren, FlexParams } from '@oneput/oneput';

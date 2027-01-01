@@ -20,7 +20,7 @@
   - To specify whether the menu is available
     - `ActionProviderEntry` defines `canShowMenuItem`
   - TBD: specify whether actions are available
-  - see `OneputActionProvider` and `JsedActionProvider` as examples
+  - see `OneputActionProvider` as an example
 
 ### PROVIDER_WHEN - When to add a PROVIDER / use the PROVIDER_PATTERN
 
@@ -52,12 +52,12 @@ Add a PROVIDER when one or more of these is true:
 - More than one AppObject or mode shows a different subset of the same actions
   (`filter()`).
 
-Example where a PROVIDER is justified: `JsedActionProvider`. It has about 50
-editor actions. Most of them have a key binding and a menu row, and many show
-only in some states (`canShowMenuItem: () => editor.isEditing()`). The model is
-`Editor`, and the provider only points into it ("the ui shouldn't decide
-anything for the editor"). `JsedUI` then builds its menu as a list of action
-ids: `provider.getMenuItems([JsedAction.UNDO, JsedAction.REDO])`.
+Example where a PROVIDER is justified: `OneputActionProvider`. It collates
+Oneput's core actions, many with a key binding and a menu row, and some shown
+only in some states (`canShowMenuItem: () => ctl.app.canGoBack()`).
+`KeysController` takes all its bindings as the defaults, while an AppObject
+exposes only a subset:
+`provider.filter([OneputAction.FOCUS_INPUT]).getActions()`.
 
 Example where a PROVIDER is not justified: `KatexDemo.ts` (apps/oneput-demo).
 It has two actions and one AppObject, so `AppObject.actions` is enough. It

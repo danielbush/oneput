@@ -1,6 +1,12 @@
 // https://developer.mozilla.org/en-US/docs/Web/HTML/Content_categories
 export const LEAF = ['br', 'hr', 'img'];
 
+// https://html.spec.whatwg.org/multipage/syntax.html#void-elements
+const VOID_ELEMENTS = new Set([
+  ...['area', 'base', 'br', 'col', 'embed', 'hr', 'img'],
+  ...['input', 'link', 'meta', 'source', 'track', 'wbr']
+]);
+
 export const PHRASING_CONTENT = [
   'b',
   'i',
@@ -92,8 +98,9 @@ const ALLOWED_CHILD_TAGS: { [tagName: string]: string[] } = {
   td: [...PHRASING_CONTENT, ...FLOW_CONTENT]
 };
 
+/** Can `tagName` never have children: an HTML void element. */
 export function isLeaf(tagName: string): boolean {
-  return LEAF.includes(tagName);
+  return VOID_ELEMENTS.has(tagName.toLowerCase());
 }
 
 const LISTED_TAGS = [

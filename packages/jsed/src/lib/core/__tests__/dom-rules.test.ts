@@ -6,7 +6,8 @@ import {
   getAllowableInsertAfterTags,
   getAllowableInsertAfterOptions,
   getAllowableInsertBeforeTags,
-  getConversionCandidates
+  getConversionCandidates,
+  isLeaf
 } from '../dom-rules';
 
 function ids(items: Array<{ id: string }>): string[] {
@@ -281,5 +282,31 @@ describe('getConversionCandidates', () => {
     // assert
     expect(result).toContain('tfoot');
     expect(result).not.toContain('thead');
+  });
+});
+
+describe('isLeaf', () => {
+  test.each([
+    'area',
+    'base',
+    'br',
+    'col',
+    'embed',
+    'hr',
+    'img',
+    'input',
+    'link',
+    'meta',
+    'source',
+    'track',
+    'wbr',
+    'IMG',
+    'BR'
+  ])('void element %s: true', (tag) => {
+    expect(isLeaf(tag)).toBe(true);
+  });
+
+  test.each(['p', 'em', 'span', 'div', 'a', 'DIV'])('non-void element %s: false', (tag) => {
+    expect(isLeaf(tag)).toBe(false);
   });
 });

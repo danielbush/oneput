@@ -46,6 +46,7 @@ function fuzzParameters<T>(examples: T[]): fc.Parameters<T> {
 const textArb = fc.constantFrom('one', 'two', 'one two', 'three four five', 'foo.bar', 'a-b');
 const inlineArb = fc.oneof(
   textArb,
+  fc.constantFrom('<img alt="x">', '<br>'),
   fc
     .tuple(fc.constantFrom('em', 'strong', 'code'), textArb)
     .map(([tag, text]) => `<${tag}>${text}</${tag}>`)
@@ -157,7 +158,7 @@ let inlineStyle: HTMLStyleElement;
 beforeAll(() => {
   // See INLINE_COMPUTED_STYLE for happy-dom's missing inline defaults.
   inlineStyle = document.createElement('style');
-  inlineStyle.textContent = 'em, strong { display: inline; }';
+  inlineStyle.textContent = 'em, strong, img, br { display: inline; }';
   document.head.append(inlineStyle);
 });
 afterAll(() => inlineStyle.remove());
@@ -190,7 +191,7 @@ test('undo and redo restore document content and focus through mixed edits', tes
             focus,
             elements: [
               ...doc.root.querySelectorAll<HTMLElement>(
-                `p, h2, ul, li, em, strong, code, blockquote, .${JSED_IMPLICIT_CLASS}`
+                `p, h2, ul, li, em, strong, code, img, br, blockquote, .${JSED_IMPLICIT_CLASS}`
               )
             ]
           };
@@ -456,7 +457,12 @@ test('undo and redo restore document content and focus through mixed edits', tes
               break;
             case 'unwrap':
               // Explicit FOCUS on undo (wrapper) and redo (unwrapped child).
-              if (!cursor && editor.focusOps.unwrap()) edit = { kind: 'insert' };
+              if (!cursor) {
+                const voids = [...doc.root.querySelectorAll('img, br')];
+                if (editor.focusOps.unwrap()) edit = { kind: 'insert' };
+                // Unwrap must never delete a void element.
+                expect([...doc.root.querySelectorAll('img, br')], action).toEqual(voids);
+              }
               break;
             case 'convert':
               if (!cursor) {
@@ -570,7 +576,10 @@ test('undo and redo restore document content and focus through mixed edits', tes
         ['delete', 'enterEditing', 'undo', 'insertAfterLetter']
       ],
       // moveElement refuses an IMPLICIT_LINE, so moving the empty one is a no-op (seed 22).
-      ['<ul><li></li></ul>', ['appendInside', 'moveUp', 'moveElementAfterNext', 'insertBefore']]
+      ['<ul><li></li></ul>', ['appendInside', 'moveUp', 'moveElementAfterNext', 'insertBefore']],
+      // Unwrap with FOCUS on a void element.
+      ['<p><img alt="x"></p>', ['moveDown', 'moveNext', 'unwrap']],
+      ['<p><br></p>', ['moveDown', 'moveNext', 'unwrap']]
     ])
   );
   expect(totalEdits).toBeGreaterThan(0);

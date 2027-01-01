@@ -253,6 +253,24 @@ describe('UnwrapElement.run', () => {
     state.destroy();
   });
 
+  test.each(['img', 'br', 'hr', 'wbr'])('void %s is a no-op', (tag) => {
+    // arrange
+    const doc = makeRoot(`<p id="p1">a <${tag} id="v" style="${inlineStyleHack.style}"> c</p>`);
+    const el = byId(doc, 'v');
+    const state = start(doc);
+    state.nav.FOCUS(el);
+    const before = doc.root.innerHTML;
+
+    // act
+    const record = UnwrapElement.run(state);
+
+    // assert
+    expect(record).toBeUndefined();
+    expect(el.isConnected).toBe(true);
+    expect(doc.root.innerHTML).toBe(before);
+    state.destroy();
+  });
+
   test('root focus is a no-op', () => {
     // arrange
     const doc = makeRoot(frag(p({ id: 'p1' }, 'a')));

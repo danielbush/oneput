@@ -5,7 +5,7 @@
   import Anchor from '@oneput/oneput/shared/components/Anchor.svelte';
   import OneputController from '@oneput/oneput/shared/components/OneputController.svelte';
   import OneputCornerButton from '@oneput/oneput/shared/components/OneputCornerButton.svelte';
-  import { icons } from '@oneput/jsed';
+  import { icons } from '../lib/oneput/app/icons.js';
   import { init } from '../lib/oneput/app/_init.js';
 
   let { children } = $props();

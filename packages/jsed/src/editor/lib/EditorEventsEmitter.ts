@@ -20,6 +20,8 @@ export interface EditorSubscription {
   onElementChange?: (event: EditorElementChangeEvent) => void;
   onDocumentChange?: () => void;
   onReadOnlyChange?: (readOnly: boolean) => void;
+  /** Fires when a pending cut or copy is set or cleared. */
+  onClipboardChange?: (hasClipboard: boolean) => void;
 }
 
 /**
@@ -57,6 +59,12 @@ export class EditorEventsEmitter {
   emitReadOnlyChange(readOnly: boolean) {
     for (const subscriber of [...this.subscribers]) {
       subscriber.onReadOnlyChange?.(readOnly);
+    }
+  }
+
+  emitClipboardChange(hasClipboard: boolean) {
+    for (const subscriber of [...this.subscribers]) {
+      subscriber.onClipboardChange?.(hasClipboard);
     }
   }
 

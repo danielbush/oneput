@@ -13,7 +13,7 @@ describe('PasteElementUI', () => {
       ctl.ui.setLayout({ configure: () => {} });
       const editorUI = JsedUI.createNull(ctl, { document });
       ctl.simulateStart(() => editorUI);
-      editorUI.editor.nav.REQUEST_FOCUS(byId(document, 'p1'));
+      editorUI.editor.nav.FOCUS(byId(document, 'p1'));
       await ctl.simulateOpenMenu();
       ctl.simulateMenuItemClick('COPY_ELEMENT');
       if (menuOpen) await ctl.simulateOpenMenu();
@@ -35,7 +35,7 @@ describe('PasteElementUI', () => {
     ctl.ui.setLayout({ configure: () => {} });
     const editorUI = JsedUI.createNull(ctl, { document });
     ctl.simulateStart(() => editorUI);
-    editorUI.editor.nav.REQUEST_FOCUS(byId(document, 'p1'));
+    editorUI.editor.nav.FOCUS(byId(document, 'p1'));
     await ctl.simulateOpenMenu();
     ctl.simulateMenuItemClick('COPY_ELEMENT');
     await ctl.simulateOpenMenu();

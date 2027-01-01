@@ -302,20 +302,23 @@ export class EditorFocusOps {
     }
     removeMarchingAnts(this.cutElement);
     this.cutElement = null;
+    this.state.eventsEmitter.emitClipboardChange(false);
   }
 
   private markClipboard(isCopy: boolean): boolean {
-    this.clearClipboard();
-    this.isCopy = isCopy;
-    this.cutElement = this.state.nav.getFocus();
-    if (!this.cutElement) {
+    const focus = this.state.nav.getFocus();
+    if (!focus || !this.canCopy()) {
       return false;
     }
+    this.clearClipboard();
+    this.isCopy = isCopy;
+    this.cutElement = focus;
     this.cutElement.classList.add(JSED_MARCHING_ANTS_CLASS);
     this.unsubscribeEvents = this.state.eventsEmitter.subscribe({
       onTextChange: (event) => this.onTextChange(event),
       onElementChange: (event) => this.onElementChange(event)
     });
+    this.state.eventsEmitter.emitClipboardChange(true);
     return true;
   }
 
@@ -388,23 +391,36 @@ export class EditorFocusOps {
     }
   }
 
-  private prePaste(): { cutElement: HTMLElement; focus: HTMLElement } | null {
-    if (!this.cutElement) {
+  private prePaste(): { cutElement: HTMLElement; focus: HTMLElement; isCopy: boolean } | null {
+    // Refuse before clearing, so a refused paste keeps the clipboard.
+    if (!this.canPaste()) {
       return null;
     }
-    const focus = this.state.nav.getFocus();
-    if (!focus) {
-      return null;
-    }
-    const cutElement = this.cutElement;
+    const cutElement = this.cutElement!;
+    const focus = this.state.nav.getFocus()!;
+    const isCopy = this.isCopy;
     this.clearClipboard();
-    return { cutElement, focus };
+    return { cutElement, focus, isCopy };
   }
 
   canCopy = (): boolean => {
-    return !!this.state.nav.getFocus();
+    if (this.state.isEditing() || this.state.readOnly) {
+      return false;
+    }
+    const focus = this.state.nav.getFocus();
+    return !!focus && focus !== this.state.document.root;
   };
   canCut = this.canCopy;
+
+  canPaste(): boolean {
+    return (
+      !this.state.isEditing() &&
+      !this.state.readOnly &&
+      !!this.cutElement &&
+      this.state.document.root.contains(this.cutElement) &&
+      !!this.state.nav.getFocus()
+    );
+  }
 
   cut(): boolean {
     return this.markClipboard(false);
@@ -415,34 +431,40 @@ export class EditorFocusOps {
   }
 
   pasteBefore(): boolean {
-    const { cutElement, focus } = this.prePaste() ?? {};
-    if (!cutElement || !focus) {
+    const prep = this.prePaste();
+    if (!prep) {
       return false;
     }
     return !!this._run(() =>
-      PasteElement.run(this.state, cutElement, focus, 'before', this.isCopy)
+      PasteElement.run(this.state, prep.cutElement, prep.focus, 'before', prep.isCopy)
     );
   }
 
   pasteAfter(): boolean {
-    const { cutElement, focus } = this.prePaste() ?? {};
-    if (!cutElement || !focus) {
-      return false;
-    }
-    return !!this._run(() => PasteElement.run(this.state, cutElement, focus, 'after', this.isCopy));
-  }
-
-  pasteAppend(): boolean {
-    const { cutElement, focus } = this.prePaste() ?? {};
-    if (!cutElement || !focus) {
+    const prep = this.prePaste();
+    if (!prep) {
       return false;
     }
     return !!this._run(() =>
-      PasteElement.run(this.state, cutElement, focus, 'within', this.isCopy)
+      PasteElement.run(this.state, prep.cutElement, prep.focus, 'after', prep.isCopy)
     );
   }
 
+  pasteAppend(): boolean {
+    const prep = this.prePaste();
+    if (!prep) {
+      return false;
+    }
+    return !!this._run(() =>
+      PasteElement.run(this.state, prep.cutElement, prep.focus, 'within', prep.isCopy)
+    );
+  }
+
+  /** Return false when there was nothing to cancel. */
   cancelPaste(): boolean {
+    if (!this.cutElement) {
+      return false;
+    }
     this.clearClipboard();
     return true;
   }

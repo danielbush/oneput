@@ -5,7 +5,6 @@
  * anything holding a reference to a descendant (FOCUS, CURSOR) survives.
  */
 import { checkDocumentNodes, isDocumentTagAllowed } from '@oneput/safe-html';
-import * as domRules from '../../core/dom-rules.js';
 import { JSED_IMPLICIT_CLASS } from '../../core/taxonomy.js';
 import { removeFocus, removeSiblingFocus } from '../focus.js';
 import { removeMarchingAnts } from '../marchingAnts.js';
@@ -64,11 +63,4 @@ function childNodesOf(element: Element): ChildNode[] {
 
 export function convert(el: HTMLElement, toTagName: string): HTMLElement | null {
   return convertElement(el, toTagName)?.newElement ?? null;
-}
-
-export function getConversionCandidates(el: HTMLElement | null, root: HTMLElement): string[] {
-  if (!el || el === root || !root.contains(el)) {
-    return [];
-  }
-  return domRules.getConversionCandidates(el);
 }

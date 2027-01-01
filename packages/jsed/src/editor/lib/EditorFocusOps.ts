@@ -5,8 +5,7 @@ import type {
 } from './EditorState.js';
 import * as insert from '../../lib/ops/focusable/insert.js';
 import { PasteElement } from './ops/PasteElement.js';
-import { canDelete, isLeaf } from '../../lib/core/dom-rules.js';
-import { getConversionCandidates } from '../../lib/ops/focusable/convert.js';
+import { canDelete, getConversionCandidates, isLeaf } from '../../lib/core/dom-rules.js';
 import { isInlineFlow, JSED_MARCHING_ANTS_CLASS } from '../../lib/core/taxonomy.js';
 import { removeMarchingAnts } from '../../lib/ops/marchingAnts.js';
 import { EditorFocusSpaceOps } from './EditorFocusSpaceOps.js';
@@ -238,7 +237,11 @@ export class EditorFocusOps {
 
   getConversionCandidates(): string[] {
     const focus = this.state.nav.getFocus();
-    return getConversionCandidates(focus, this.state.document.root);
+    const root = this.state.document.root;
+    if (!focus || focus === root || !root.contains(focus)) {
+      return [];
+    }
+    return getConversionCandidates(focus);
   }
 
   canConvert(): boolean {

@@ -18,14 +18,15 @@ import {
   ensureSeparatorBefore,
   getSeparatorAfter,
   getSeparatorBefore,
-  isNeededAfter,
-  isNeededBefore,
   removeSeparatorAfter,
   removeSeparatorBefore,
   removeSeparator,
+  removeSeparatorsAround,
   undoRemoveSeparator,
+  undoRemoveSeparatorsAround,
+  redoRemoveSeparatorsAround,
   type RemoveSeparator,
-  redoRemoveSeparator,
+  type RemoveSeparatorsAround,
   type InsertSeparatorAfter
 } from './space.js';
 import { isLastText } from '../core/lineSegment.js';
@@ -248,11 +249,9 @@ function applyReplaceText(op: ReplaceText) {
 
 export type RemoveTokenAll = RemoveToken | AnchorizeToken;
 
-export type RemoveToken = {
+export type RemoveToken = RemoveSeparatorsAround & {
   action: 'delete-token';
   token: HTMLElement;
-  nextSeparator: false | RemoveSeparator;
-  previousSeparator: false | RemoveSeparator;
 };
 
 export type AnchorizeToken = {
@@ -324,34 +323,14 @@ export function redoRemove(op: RemoveTokenAll) {
 function removeToken(token: HTMLElement, removeSeparators: boolean = true): RemoveToken {
   token.classList.add(JSED_DELETED_CLASS);
   token.classList.add(JSED_IGNORE_CLASS);
-  let nextSeparator: RemoveSeparator | false = false;
-  let previousSeparator: RemoveSeparator | false = false;
-
-  if (removeSeparators) {
-    // Scan space nodes
-    const separatorBefore = getSeparatorBefore(token);
-    const separatorAfter = getSeparatorAfter(token);
-    // The SEPARATOR after goes when it would be one of a pair, or leading, or
-    // trailing. With no SEPARATOR before (a SYNTACTIC_SPLIT boundary, such as
-    // `.` in "abc. def") it is the only gap between the neighbours: it stays,
-    // giving "abc def", not "abcdef". Leading and trailing look past
-    // IMPLICIT_LINE and INLINE_FLOW boundaries.
-    const removeNextSeparator =
-      !!separatorAfter &&
-      (!!separatorBefore || !isNeededBefore(token) || !isNeededAfter(separatorAfter));
-    const removePreviousSeparator =
-      !!separatorBefore && (!isNeededAfter(separatorBefore) || !isNeededBefore(separatorBefore));
-
-    // Collapse paired separators down to one.
-    nextSeparator = removeNextSeparator && removeSeparator(separatorAfter);
-    previousSeparator = removePreviousSeparator && removeSeparator(separatorBefore);
-  }
+  const separators = removeSeparators
+    ? removeSeparatorsAround(token)
+    : { nextSeparator: false as const, previousSeparator: false as const };
 
   return {
     action: 'delete-token',
     token,
-    nextSeparator,
-    previousSeparator
+    ...separators
   };
 }
 
@@ -359,12 +338,7 @@ function undoRemoveToken(op: RemoveToken) {
   const { token } = op;
   token.classList.remove(JSED_DELETED_CLASS);
   token.classList.remove(JSED_IGNORE_CLASS);
-  if (op.nextSeparator) {
-    undoRemoveSeparator(op.nextSeparator);
-  }
-  if (op.previousSeparator) {
-    undoRemoveSeparator(op.previousSeparator);
-  }
+  undoRemoveSeparatorsAround(op);
 }
 
 /**
@@ -374,12 +348,7 @@ function redoRemoveToken(op: RemoveToken) {
   const { token } = op;
   token.classList.add(JSED_DELETED_CLASS);
   token.classList.add(JSED_IGNORE_CLASS);
-  if (op.nextSeparator) {
-    redoRemoveSeparator(op.nextSeparator);
-  }
-  if (op.previousSeparator) {
-    redoRemoveSeparator(op.previousSeparator);
-  }
+  redoRemoveSeparatorsAround(op);
 }
 
 // #endregion

@@ -19,6 +19,8 @@ The editor is broken up into subsystems: src/editor , src/cursor, src/undo, src/
     - work below the tokenization and cursor and above the core modules;
     - lib/ops/token operations worry about managing tokens and their related separators (whitespace).
     - lib/ops/space modules
+  - lib/ops/inlineOpaque
+    - removes an INLINE_OPAQUE or void element whole (DOM_RETENTION), with the same SEPARATOR cleanup as a TOKEN.
 
 - `src/editor`
   - represents the whole of jsed; draws on the other subsystems; routes events to the write subsystems etc

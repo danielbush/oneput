@@ -7,6 +7,8 @@
  * See docs/vocabulary.md for the full taxonomy.
  */
 
+import { isLeaf } from './dom-rules/html-content.js';
+
 /**
  * CSS class for SIB_HIGHLIGHT.
  */
@@ -352,6 +354,15 @@ export function isOpaque(el: Node | null): boolean {
  */
 export function isInlineOpaque(el: Node | null): boolean {
   return isOpaque(el) && isInline(el ?? null);
+}
+
+/**
+ * Detect content that is removed whole: an INLINE_OPAQUE or a void element such
+ * as `<img>` or `<br>`.
+ */
+export function isInlineOpaqueOrVoid(el: Node | null): boolean {
+  if (isInlineOpaque(el)) return true;
+  return el instanceof window.Element && !isIgnorableNode(el) && isLeaf(el.localName);
 }
 
 /**

@@ -12,6 +12,8 @@ import {
   isImplicitLine,
   isInlineFlow,
   isInlineOpaque,
+  isInlineOpaqueOrVoid,
+  isOpaque,
   isLine,
   isToken,
   isWhitespaceTextNode,
@@ -65,6 +67,54 @@ export function redoRemoveSeparator(op: RemoveSeparator) {
   container.appendChild(separator);
 }
 
+export type RemoveSeparatorsAround = {
+  nextSeparator: false | RemoveSeparator;
+  previousSeparator: false | RemoveSeparator;
+};
+
+/**
+ * Collapse the SEPARATORs left around `removed`, which must already be
+ * IGNORABLE: a removed TOKEN or the DELETE_MARKER of a removed element.
+ */
+export function removeSeparatorsAround(removed: HTMLElement): RemoveSeparatorsAround {
+  const separatorBefore = getSeparatorBefore(removed);
+  const separatorAfter = getSeparatorAfter(removed);
+  // The SEPARATOR after goes when it would be one of a pair, or leading, or
+  // trailing. With no SEPARATOR before (a SYNTACTIC_SPLIT boundary, such as
+  // `.` in "abc. def") it is the only gap between the neighbours: it stays,
+  // giving "abc def", not "abcdef". Leading and trailing look past
+  // IMPLICIT_LINE and INLINE_FLOW boundaries.
+  const removeNextSeparator =
+    !!separatorAfter &&
+    (!!separatorBefore || !isNeededBefore(removed) || !isNeededAfter(separatorAfter));
+  const removePreviousSeparator =
+    !!separatorBefore && (!isNeededAfter(separatorBefore) || !isNeededBefore(separatorBefore));
+
+  // Collapse paired separators down to one.
+  return {
+    nextSeparator: removeNextSeparator && removeSeparator(separatorAfter),
+    previousSeparator: removePreviousSeparator && removeSeparator(separatorBefore)
+  };
+}
+
+export function undoRemoveSeparatorsAround(op: RemoveSeparatorsAround) {
+  if (op.nextSeparator) {
+    undoRemoveSeparator(op.nextSeparator);
+  }
+  if (op.previousSeparator) {
+    undoRemoveSeparator(op.previousSeparator);
+  }
+}
+
+export function redoRemoveSeparatorsAround(op: RemoveSeparatorsAround) {
+  if (op.nextSeparator) {
+    redoRemoveSeparator(op.nextSeparator);
+  }
+  if (op.previousSeparator) {
+    redoRemoveSeparator(op.previousSeparator);
+  }
+}
+
 export function getSeparatorBefore(token: HTMLElement): Text | null {
   const prev = getPreviousNodeSibling(token);
   return isWhitespaceTextNode(prev) ? prev : null;
@@ -116,13 +166,15 @@ export function getSeparatorsBetween(token: HTMLElement, next: HTMLElement): Tex
   const separators: Text[] = [];
   const stop = findNextNode(token, {
     ceiling: token.getRootNode(),
-    shouldDescend: (node) => !isToken(node) && !isIgnorable(node),
+    shouldDescend: (node) => !isToken(node) && !isOpaque(node) && !isIgnorable(node),
     pre: (node) => {
       if (isWhitespaceTextNode(node)) {
         separators.push(node as Text);
         return null;
       }
-      return isRendered(node) && !(node instanceof Element && continuesText(node)) ? node : null;
+      const passable =
+        node instanceof Element && continuesText(node) && !isInlineOpaqueOrVoid(node);
+      return isRendered(node) && !passable ? node : null;
     },
     // Leaving a block ends the run of text.
     post: (node) =>

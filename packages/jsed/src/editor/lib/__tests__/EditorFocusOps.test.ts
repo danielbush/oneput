@@ -1,6 +1,7 @@
 import { describe, expect, it, test } from 'vitest';
 import {
   byId,
+  div,
   em,
   findTokenByText,
   frag,
@@ -590,7 +591,7 @@ describe('cut/paste in place (orchestration)', () => {
     editor.destroy();
   });
 
-  it('clears the cut state on a no-op paste', () => {
+  it('keeps the cut state on a no-op paste', () => {
     // arrange
     const { doc, editor } = setup();
     editor.state.nav.FOCUS(byId(doc, 'p1'));
@@ -599,11 +600,11 @@ describe('cut/paste in place (orchestration)', () => {
     editor.focusOps.pasteBefore();
 
     // act
-    const pastedAgain = editor.focusOps.pasteAfter();
+    const canPaste = editor.focusOps.canPaste();
 
     // assert
-    expect(pastedAgain).toBe(false);
-    expect(byId(doc, 'p1').className).not.toContain('marching');
+    expect(canPaste).toBe(true);
+    expect(byId(doc, 'p1').className).toContain('marching');
 
     editor.destroy();
   });
@@ -1463,6 +1464,126 @@ describe('clipboard lifecycle', () => {
     expect(pasted).toBe(true);
     expect(doc.root.contains(p1)).toBe(true);
     expect(doc.root.querySelectorAll('p')).toHaveLength(3);
+    editor.destroy();
+  });
+
+  test.each(['pasteBefore', 'pasteAfter', 'pasteAppend'] as const)(
+    '%s onto the cut element: clipboard kept',
+    (paste) => {
+      // arrange
+      const doc = makeRoot(frag(p({ id: 'p1' }, 'a'), p({ id: 'p2' }, 'b'), p({ id: 'p3' }, 'c')));
+      const editor = createNullEditor(doc);
+      editor.start();
+      editor.nav.FOCUS(byId(doc, 'p1'));
+      const changes: boolean[] = [];
+      editor.eventsEmitter.subscribe({ onClipboardChange: (has) => changes.push(has) });
+      const p1 = byId(doc, 'p1');
+      editor.focusOps.cut();
+
+      // act
+      const pasted = editor.focusOps[paste]();
+
+      // assert
+      expect(pasted).toBe(false);
+      expect(editor.focusOps.canPaste()).toBe(true);
+      expect(p1.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
+      expect(changes).toEqual([true]);
+      expect(editor.canUndo()).toBe(false);
+
+      // act
+      editor.nav.FOCUS(byId(doc, 'p3'));
+      const retried = editor.focusOps[paste]();
+
+      // assert
+      expect(retried).toBe(true);
+      expect(editor.focusOps.canPaste()).toBe(false);
+      expect(p1.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(false);
+      expect(changes).toEqual([true, false]);
+      editor.destroy();
+    }
+  );
+
+  test.each(['pasteBefore', 'pasteAfter', 'pasteAppend'] as const)(
+    '%s inside the cut element: clipboard kept',
+    (paste) => {
+      // arrange
+      const doc = makeRoot(div({ id: 'd1' }, p({ id: 'p1' }, 'a')));
+      const editor = createNullEditor(doc);
+      editor.start();
+      const parent = byId(doc, 'd1');
+      editor.nav.FOCUS(parent);
+      editor.focusOps.cut();
+      editor.nav.FOCUS(byId(doc, 'p1'));
+      const changes: boolean[] = [];
+      editor.eventsEmitter.subscribe({ onClipboardChange: (has) => changes.push(has) });
+
+      // act
+      const pasted = editor.focusOps[paste]();
+
+      // assert
+      expect(pasted).toBe(false);
+      expect(editor.focusOps.canPaste()).toBe(true);
+      expect(parent.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
+      expect(changes).toEqual([]);
+      editor.destroy();
+    }
+  );
+
+  test('refused paste: later mutation still cancels the cut', () => {
+    // arrange
+    const { editor, changes } = setup();
+    editor.focusOps.cut();
+    editor.focusOps.pasteAfter();
+
+    // act
+    editor.focusOps.delete();
+
+    // assert
+    expect(editor.focusOps.canPaste()).toBe(false);
+    expect(changes).toEqual([true, false]);
+    editor.destroy();
+  });
+
+  test.each(['pasteBefore', 'pasteAfter', 'pasteAppend'] as const)(
+    '%s of a copy: no marching ants left',
+    (paste) => {
+      // arrange
+      const { doc, editor, changes } = setup();
+      editor.focusOps.copy();
+      editor.nav.FOCUS(byId(doc, 'p2'));
+
+      // act
+      const pasted = editor.focusOps[paste]();
+
+      // assert
+      expect(pasted).toBe(true);
+      expect(doc.root.querySelectorAll('p')).toHaveLength(3);
+      expect(doc.root.querySelectorAll(`.${JSED_MARCHING_ANTS_CLASS}`)).toHaveLength(0);
+      expect(changes).toEqual([true, false]);
+      editor.destroy();
+    }
+  );
+
+  test('listener copying during paste keeps the new clipboard', () => {
+    // arrange
+    const { doc, editor } = setup();
+    editor.focusOps.cut();
+    editor.nav.FOCUS(byId(doc, 'p2'));
+    const p2 = byId(doc, 'p2');
+    editor.eventsEmitter.subscribe({
+      onElementChange: () => {
+        editor.nav.FOCUS(p2);
+        editor.focusOps.copy();
+      }
+    });
+
+    // act
+    const pasted = editor.focusOps.pasteAfter();
+
+    // assert
+    expect(pasted).toBe(true);
+    expect(editor.focusOps.canPaste()).toBe(true);
+    expect(p2.classList.contains(JSED_MARCHING_ANTS_CLASS)).toBe(true);
     editor.destroy();
   });
 });

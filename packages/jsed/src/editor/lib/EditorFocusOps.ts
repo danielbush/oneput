@@ -291,12 +291,12 @@ export class EditorFocusOps {
 
   private cutElement: HTMLElement | null = null;
   private isCopy: boolean = false;
+  private clipboardVersion = 0;
   private unsubscribeEvents?: () => void;
 
   /** Strip the marching-ants marker and clear any pending cut/copy target. */
   clearClipboard(): void {
-    this.unsubscribeEvents?.();
-    this.unsubscribeEvents = undefined;
+    this.unwatchClipboard();
     if (!this.cutElement) {
       return;
     }
@@ -311,15 +311,26 @@ export class EditorFocusOps {
       return false;
     }
     this.clearClipboard();
+    this.clipboardVersion++;
     this.isCopy = isCopy;
     this.cutElement = focus;
     this.cutElement.classList.add(JSED_MARCHING_ANTS_CLASS);
+    this.watchClipboard();
+    this.state.eventsEmitter.emitClipboardChange(true);
+    return true;
+  }
+
+  /** Cancel the pending cut/copy if its target is later changed. */
+  private watchClipboard(): void {
     this.unsubscribeEvents = this.state.eventsEmitter.subscribe({
       onTextChange: (event) => this.onTextChange(event),
       onElementChange: (event) => this.onElementChange(event)
     });
-    this.state.eventsEmitter.emitClipboardChange(true);
-    return true;
+  }
+
+  private unwatchClipboard(): void {
+    this.unsubscribeEvents?.();
+    this.unsubscribeEvents = undefined;
   }
 
   private onTextChange(event: EditorTextChangeEvent): void {
@@ -391,18 +402,6 @@ export class EditorFocusOps {
     }
   }
 
-  private prePaste(): { cutElement: HTMLElement; focus: HTMLElement; isCopy: boolean } | null {
-    // Refuse before clearing, so a refused paste keeps the clipboard.
-    if (!this.canPaste()) {
-      return null;
-    }
-    const cutElement = this.cutElement!;
-    const focus = this.state.nav.getFocus()!;
-    const isCopy = this.isCopy;
-    this.clearClipboard();
-    return { cutElement, focus, isCopy };
-  }
-
   canCopy = (): boolean => {
     if (this.state.isEditing() || this.state.readOnly) {
       return false;
@@ -431,38 +430,45 @@ export class EditorFocusOps {
   }
 
   pasteBefore(): boolean {
-    const prep = this.prePaste();
-    if (!prep) {
-      return false;
-    }
-    return !!this._run(() =>
-      PasteElement.run(this.state, prep.cutElement, prep.focus, 'before', prep.isCopy)
-    );
+    return this.paste('before');
   }
 
   pasteAfter(): boolean {
-    const prep = this.prePaste();
-    if (!prep) {
-      return false;
-    }
-    return !!this._run(() =>
-      PasteElement.run(this.state, prep.cutElement, prep.focus, 'after', prep.isCopy)
-    );
+    return this.paste('after');
   }
 
   pasteAppend(): boolean {
-    // Refuse before clearing, so a refused paste keeps the clipboard.
-    const focus = this.state.nav.getFocus();
-    if (focus && isLeaf(focus.localName)) {
+    return this.paste('within');
+  }
+
+  /** Paste the pending cut/copy at FOCUS; a refused paste keeps it pending. */
+  private paste(position: 'before' | 'after' | 'within'): boolean {
+    if (!this.canPaste()) {
       return false;
     }
-    const prep = this.prePaste();
-    if (!prep) {
+    const source = this.cutElement!;
+    const target = this.state.nav.getFocus()!;
+    const isCopy = this.isCopy;
+    const version = this.clipboardVersion;
+
+    // The paste's own insert must not count as a change to the cut/copy target.
+    this.unwatchClipboard();
+    let result: PasteElement | undefined;
+    try {
+      result = this._run(() => PasteElement.run(this.state, source, target, position, isCopy));
+    } finally {
+      if (!result && this.clipboardVersion === version && this.cutElement) {
+        this.watchClipboard();
+      }
+    }
+    if (!result) {
       return false;
     }
-    return !!this._run(() =>
-      PasteElement.run(this.state, prep.cutElement, prep.focus, 'within', prep.isCopy)
-    );
+    // A listener may have cut/copied during the paste (even the same element).
+    if (this.clipboardVersion === version) {
+      this.clearClipboard();
+    }
+    return true;
   }
 
   /** Return false when there was nothing to cancel. */

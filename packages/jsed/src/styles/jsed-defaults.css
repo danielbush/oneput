@@ -58,7 +58,11 @@
     --jsed-selection-text: var(--theme-selection-foreground, white);
 
     /* The tag indicator that shows on the currently focused tag. */
-    --jsed-tag-indicator-bg: var(--theme-foreground, #1a202c);
+    --jsed-tag-indicator-bg: color-mix(
+      in srgb,
+      var(--theme-foreground, #3f3f46) 78%,
+      var(--theme-background, white)
+    );
     --jsed-tag-indicator-text: var(--theme-background, white);
     --jsed-tag-indicator-font-family: var(--theme-font-family, sans-serif);
     --jsed-tag-indicator-radius: var(--theme-radius, 5px);

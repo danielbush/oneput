@@ -25,6 +25,7 @@ import {
 } from '../../../../test/util.js';
 import { CursorState } from '../../CursorState.js';
 import { DeleteAtCursor } from '../DeleteAtCursor.js';
+import { ReplaceWithText } from '../ReplaceWithText.js';
 
 const katex = '<span class="katex" style="display:inline;">x²</span>';
 
@@ -115,7 +116,7 @@ describe('DeleteAtCursor.run', () => {
 
     // assert
     expect(getValue(state.getPlace())).toBe('aaa');
-    expect(identifyChildren(doc.root)).toEqual(['aaa']);
+    expect(identifyChildren(doc.root)).toEqual(['[deleted-element]', 'aaa']);
 
     // act
     record.redo(editorState(state));
@@ -291,27 +292,35 @@ describe('DeleteAtCursor.run', () => {
       'INLINE_OPAQUE - between words',
       p(t('aaa'), s(), katex, s(), t('bbb')),
       'aaa',
-      ['aaa', '[nodeType=3:" "]', '[deleted-element]', '[deleted-space]', 'bbb']
+      ['aaa', '[nodeType=3:" "]', '[deleted-element]', '[deleted-space]', 'bbb'],
+      ['aaa', '[nodeType=3:" "]', '[opaque:span]', '[nodeType=3:" "]', 'bbb']
     ],
     [
       'INLINE_OPAQUE - first',
       p(katex, s(), t('bbb')),
       'bbb',
-      ['[deleted-element]', '[deleted-space]', 'bbb']
+      ['[deleted-element]', '[deleted-space]', 'bbb'],
+      ['[opaque:span]', '[nodeType=3:" "]', 'bbb']
     ],
-    ['INLINE_OPAQUE - only content', p(katex), '[anchor]', ['[anchor]', '[deleted-element]']],
+    [
+      'INLINE_OPAQUE - only content',
+      p(katex),
+      '[anchor]',
+      ['[anchor]', '[deleted-element]'],
+      ['[deleted-element]', '[opaque:span]']
+    ],
     [
       'opaque img',
       p(t('aaa'), s(), img({ class: 'jsed-opaque', style: inlineStyleHackVal })),
       'aaa',
-      ['aaa', '[deleted-space]', '[deleted-element]']
+      ['aaa', '[deleted-space]', '[deleted-element]'],
+      ['aaa', '[nodeType=3:" "]', '[opaque:img]']
     ]
-  ])('delete %s', (_, html, seated, expected) => {
+  ])('delete %s', (_, html, seated, expected, undone) => {
     // arrange
     const doc = makeRoot(html);
     const line = doc.root.firstChild as HTMLElement;
     const opaque = line.querySelector('.katex, img') as HTMLElement;
-    const before = identifyChildren(line);
     const state = createState(doc, opaque);
 
     // act
@@ -326,7 +335,7 @@ describe('DeleteAtCursor.run', () => {
 
     // assert
     expect(state.getPlace()).toBe(opaque);
-    expect(identifyChildren(line)).toEqual(before);
+    expect(identifyChildren(line)).toEqual(undone);
 
     // act
     record.redo(editorState(state));
@@ -376,6 +385,31 @@ describe('DeleteAtCursor on an isolated INLINE_OPAQUE', () => {
     expect(Array.from(line.querySelectorAll(`.${JSED_ANCHOR_CLASS}`))).toEqual([first]);
     expect(opaque.isConnected).toBe(false);
     expect(cursor.getPlace()).toBe(first);
+  });
+});
+
+describe('DeleteAtCursor replay around later tombstones', () => {
+  test.each([
+    ['TOKEN', p({ id: 'p1' }, t('one'))],
+    ['INLINE_OPAQUE', p({ id: 'p1' }, katex)]
+  ])('%s: ANCHOR keeps its seat', (_, html) => {
+    // arrange: type two words into the ANCHOR, then undo both records
+    const doc = makeRoot(html);
+    const seat = doc.root.querySelector<HTMLElement>(`.${JSED_TOKEN_CLASS}, .katex`)!;
+    const state = createState(doc, seat);
+    const deletion = DeleteAtCursor.run(state)!;
+    const typing = ReplaceWithText.run(state, 'x yy')!;
+    const typed = identifyChildren(byId(doc, 'p1'));
+    typing.undo(editorState(state));
+    deletion.undo(editorState(state));
+
+    // act
+    deletion.redo(editorState(state));
+    typing.redo(editorState(state));
+
+    // assert
+    expect(identifyChildren(byId(doc, 'p1'))).toEqual(typed);
+    expect(getValue(state.getPlace())).toBe('yy');
   });
 });
 

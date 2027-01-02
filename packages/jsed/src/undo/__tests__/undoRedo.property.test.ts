@@ -603,6 +603,8 @@ test('undo and redo restore document content and focus through mixed edits', tes
       }
     }),
     fuzzParameters([
+      // Redo of a cut puts its ANCHOR back ahead of the tombstones later typing left.
+      ['<p>one</p>', ['enterEditing', 'cutText', 'typeWords', 'insertBefore']],
       // Undoing a move removes the ANCHOR under the CURSOR.
       [
         '<ul><li><ul><li>one <code>one</code></li></ul></li><li></li></ul>',

@@ -1,4 +1,8 @@
-import { createElementDeleteMarker } from './focusable/retention.js';
+import {
+  createElementDeleteMarker,
+  restoreRetainedElement,
+  retainElementPosition
+} from './focusable/retention.js';
 import { canWrapNodeWith } from '../core/dom-rules.js';
 import {
   isToken,
@@ -258,6 +262,8 @@ export type AnchorizeToken = {
   action: 'anchorize-token';
   removedToken: RemoveToken;
   anchor: HTMLElement;
+  /** Holds the ANCHOR's seat while undone. */
+  anchorMarker: HTMLElement;
 };
 
 /** The TOKENs that undoing or redoing a removal uses. */
@@ -286,7 +292,8 @@ export function remove(token: HTMLElement, anchorize = true): RemoveTokenAll {
     return {
       action: 'anchorize-token',
       removedToken: result,
-      anchor
+      anchor,
+      anchorMarker: createElementDeleteMarker(anchor.ownerDocument)
     };
   }
 
@@ -296,8 +303,8 @@ export function remove(token: HTMLElement, anchorize = true): RemoveTokenAll {
 export function undoRemove(op: RemoveTokenAll) {
   if (op.action === 'anchorize-token') {
     // Convert anchor back to token.
-    const { anchor, removedToken } = op;
-    anchor.remove();
+    const { anchor, anchorMarker, removedToken } = op;
+    retainElementPosition(anchor, anchorMarker);
     undoRemoveToken(removedToken);
     return;
   }
@@ -309,8 +316,8 @@ export function undoRemove(op: RemoveTokenAll) {
  */
 export function redoRemove(op: RemoveTokenAll) {
   if (op.action === 'anchorize-token') {
-    const { anchor, removedToken } = op;
-    removedToken.token.before(anchor);
+    const { anchor, anchorMarker, removedToken } = op;
+    restoreRetainedElement(anchor, anchorMarker);
     redoRemoveToken(removedToken);
     return;
   }

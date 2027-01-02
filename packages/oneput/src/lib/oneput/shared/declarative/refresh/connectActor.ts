@@ -20,7 +20,7 @@ export type AttachedViewActor<Snapshot, Event extends { type: string }> = {
     status?: string;
     output?: unknown;
   };
-  subscribe(onChange: () => void): { unsubscribe(): void };
+  subscribe(onChange: () => void, onError?: (error: unknown) => void): { unsubscribe(): void };
 };
 
 /** What differs between an owned and an attached actor. */
@@ -29,6 +29,8 @@ export type ActorLifecycle = {
   onExit(): void;
   onBack(): void;
   onDone(output: unknown): void;
+  /** Hears the actor's errors, when its owner handles them (see `watchRefreshes`). */
+  onActorError?(error: unknown): void;
 };
 
 /**
@@ -143,7 +145,13 @@ export function connectActor<
     watch: () =>
       watchRefreshes(
         ctl,
-        { actor, rowCommandSent, commandSent, readables: gatherReadables(sources) },
+        {
+          actor,
+          rowCommandSent,
+          commandSent,
+          readables: gatherReadables(sources),
+          onActorError: lifecycle.onActorError
+        },
         refresher
       ),
     onRefresh() {

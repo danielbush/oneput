@@ -199,6 +199,11 @@ router.start(ctl);
 - If `start` fails, it stops the router and throws the error.
 - Routed AppObjects send events and do not call `exit()`.
 
+`routeApp` and `routeByState` (the layers under `createActorRouter`) take
+`{ onError: (error) => appObject }` as a last argument. It shows that AppObject
+when the route cannot be made (or `routeByState`'s actor fails), and routing
+resumes when a route can be made again.
+
 ### Declarative UI from a state machine
 
 Instead of writing an AppObject by hand, describe the screen in the states of an

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createActor, createMachine } from 'xstate';
 import { Controller } from '../../../controllers/controller.js';
 import type { AppObject } from '../../../types.js';
 import {
@@ -376,5 +377,232 @@ describe('routeByState: last menu action', () => {
     // assert
     expect(focusedInProviders).toBe('three');
     expect(ctl.menu.focusedMenuItem?.id).toBe('two');
+  });
+});
+
+describe('routeByState: onError', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const home: AppObject = {};
+  const failed: AppObject = {};
+
+  it('shows the error AppObject when a factory throws, and recovers', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const actor = stubActor({ value: 'broken' });
+    const apps = {
+      home: () => home,
+      broken: (): AppObject => {
+        throw new Error('factory failed');
+      }
+    };
+
+    // act
+    routeByState(ctl, actor, apps, { onError: () => failed });
+
+    // assert
+    expect(ctl.app.isCurrent(failed)).toBe(true);
+
+    // act
+    actor.set({ value: 'home' });
+
+    // assert
+    expect(ctl.app.isCurrent(home)).toBe(true);
+  });
+
+  it('shows the error AppObject for an unmapped state, and recovers', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const actor = stubActor({ value: 'home' });
+    const errors: unknown[] = [];
+    routeByState(
+      ctl,
+      actor,
+      { home: () => home },
+      {
+        onError: (error) => {
+          errors.push(error);
+          return failed;
+        }
+      }
+    );
+
+    // act
+    actor.set({ value: 'nowhere' });
+
+    // assert
+    expect(ctl.app.isCurrent(failed)).toBe(true);
+    expect(errors).toEqual([new Error("routeByState: no AppObject for state 'nowhere'")]);
+
+    // act
+    actor.set({ value: 'home' });
+
+    // assert
+    expect(ctl.app.isCurrent(home)).toBe(true);
+  });
+
+  it('stays on the error AppObject when the next state is not settled', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const shown: AppObject[] = [];
+    ctl.events.on('app-change', (change) => {
+      if (change.current) shown.push(change.current);
+    });
+    const actor = stubActor({ value: 'home' });
+    routeByState(ctl, actor, { home: () => home }, { onError: () => failed });
+
+    // act
+    actor.set({ value: 'nowhere' });
+    actor.set({ value: 'home', status: 'done' });
+
+    // assert
+    expect(shown).toHaveLength(2);
+    expect(shown[0]).toBe(home);
+    expect(shown[1]).toBe(failed);
+  });
+
+  it('follows a child that fails to route at the start, so that it recovers', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const child = stubActor({ value: 'nowhere' });
+    const parent = stubActor({ value: 'setup', children: { flow: child } });
+
+    // act
+    routeByState(
+      ctl,
+      parent,
+      { setup: fromChild<StubActor>('flow', { providers: () => home }) },
+      { onError: () => failed }
+    );
+
+    // assert
+    expect(ctl.app.isCurrent(failed)).toBe(true);
+
+    // act
+    child.set({ value: 'providers' });
+
+    // assert
+    expect(ctl.app.isCurrent(home)).toBe(true);
+  });
+
+  /** A real actor that fails on FAIL, and the errors that its host hears. */
+  function failingActor() {
+    const failure = new Error('action failed');
+    const actor = createActor(
+      createMachine({
+        initial: 'home',
+        states: {
+          home: {
+            on: {
+              FAIL: {
+                actions: () => {
+                  throw failure;
+                }
+              }
+            }
+          }
+        }
+      })
+    ).start();
+    const heard: unknown[] = [];
+    actor.subscribe({ error: (error) => heard.push(error) });
+    return { actor, failure, heard };
+  }
+
+  it('shows the error AppObject for a failed actor, with no uncaught rethrow', () => {
+    // arrange
+    vi.useFakeTimers();
+    const ctl = Controller.createNull();
+    const { actor, failure, heard } = failingActor();
+    const errors: unknown[] = [];
+    routeByState(
+      ctl,
+      actor,
+      { home: () => home },
+      {
+        onError: (error) => {
+          errors.push(error);
+          return failed;
+        }
+      }
+    );
+
+    // act
+    actor.send({ type: 'FAIL' });
+
+    // assert
+    // XState rethrows an unhandled actor error from a timer.
+    expect(() => vi.runAllTimers()).not.toThrow();
+    expect(ctl.app.isCurrent(failed)).toBe(true);
+    expect(errors).toEqual([failure]);
+    expect(heard).toEqual([failure]);
+  });
+
+  it('without onError, keeps the AppObject of a failed actor, and does not swallow its error', () => {
+    // arrange
+    vi.useFakeTimers();
+    const ctl = Controller.createNull();
+    const { actor, failure, heard } = failingActor();
+    routeByState(ctl, actor, { home: () => home });
+
+    // act
+    actor.send({ type: 'FAIL' });
+
+    // assert
+    expect(() => vi.runAllTimers()).toThrow('action failed');
+    expect(ctl.app.isCurrent(home)).toBe(true);
+    expect(heard).toEqual([failure]);
+  });
+
+  it("leaves a followed child's error to its parent, with no uncaught rethrow", () => {
+    // arrange
+    vi.useFakeTimers();
+    const ctl = Controller.createNull();
+    const child = createMachine({
+      initial: 'work',
+      states: {
+        work: {
+          on: {
+            FAIL: {
+              actions: () => {
+                throw new Error('child failed');
+              }
+            }
+          }
+        }
+      }
+    });
+    const actor = createActor(
+      createMachine({
+        initial: 'setup',
+        states: {
+          setup: { invoke: { id: 'flow', src: child, onError: 'home' } },
+          home: {}
+        }
+      })
+    ).start();
+    const work: AppObject = {};
+    const errors: unknown[] = [];
+    routeByState(
+      ctl,
+      actor,
+      { setup: fromChild('flow', { work: () => work }), home: () => home },
+      {
+        onError: (error) => {
+          errors.push(error);
+          return failed;
+        }
+      }
+    );
+
+    // act
+    actor.getSnapshot().children.flow?.send({ type: 'FAIL' });
+
+    // assert
+    expect(() => vi.runAllTimers()).not.toThrow();
+    expect(ctl.app.isCurrent(home)).toBe(true);
+    expect(errors).toEqual([]);
   });
 });

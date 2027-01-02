@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { Controller } from '@oneput/oneput';
 import { byId, em, findTokenByText, makeRoot, p } from '../../../test/util.js';
 import { Editor } from '../../Editor.js';
-import { JSED_MARCHING_ANTS_CLASS } from '../../../lib/core/taxonomy.js';
+import { JSED_MARCHING_ANTS_CLASS, JSED_PASTE_READY_CLASS } from '../../../lib/core/taxonomy.js';
 
 function setup(html: string) {
   const doc = makeRoot(html);
@@ -178,6 +178,147 @@ describe('copy and paste inline (orchestration)', () => {
     expect(editor.cursorOps.canPaste()).toBe(false);
     expect(pasted).toBe(false);
     expect(editor.canUndo()).toBe(false);
+    editor.destroy();
+  });
+});
+
+describe('getClipboardPreview', () => {
+  test('empty', () => {
+    // arrange
+    const { editor } = setup(p({ id: 'p1' }, 'a b'));
+
+    // act
+    const preview = editor.cursorOps.getClipboardPreview();
+
+    // assert
+    expect(preview).toBeNull();
+    editor.destroy();
+  });
+
+  test('element copy', () => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a b'));
+    editor.state.clipboard.set({ kind: 'element', source: byId(doc, 'p1'), isCopy: true });
+
+    // act
+    const preview = editor.cursorOps.getClipboardPreview();
+
+    // assert
+    expect(preview).toBeNull();
+    editor.destroy();
+  });
+
+  test.each(['copy', 'cut'] as const)('%s', (op) => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a b c'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.extendNext();
+    editor.cursorOps[op]();
+
+    // act
+    const preview = editor.cursorOps.getClipboardPreview();
+
+    // assert
+    expect(preview).toBe('a b');
+    editor.destroy();
+  });
+
+  test.each([
+    ['at the limit', 'abcde', 'abcde'],
+    ['over the limit', 'abcdef', 'abcd…'],
+    ['surrogate pairs', '😀😀😀😀😀😀', '😀😀😀😀…']
+  ])('truncation: %s', (_, text, expected) => {
+    // arrange
+    const { editor } = setup(p({ id: 'p1' }, 'a'));
+    const content = document.createElement('div');
+    content.textContent = text;
+    editor.state.clipboard.set({ kind: 'inline', content });
+
+    // act
+    const preview = editor.cursorOps.getClipboardPreview(5);
+
+    // assert
+    expect(preview).toBe(expected);
+    editor.destroy();
+  });
+
+  test('<img> only', () => {
+    // arrange
+    const { doc, editor } = setup(
+      '<p id="p1">a <span class="jsed-opaque" style="display:inline"><img></span></p>'
+    );
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.getCursor()!.place(doc.root.querySelector<HTMLElement>('.jsed-opaque')!);
+    editor.cursorOps.copy();
+
+    // act
+    const preview = editor.cursorOps.getClipboardPreview();
+
+    // assert
+    expect(preview).toBe('image');
+    editor.destroy();
+  });
+
+  test('element without text', () => {
+    // arrange
+    const { editor } = setup(p({ id: 'p1' }, 'a'));
+    const content = document.createElement('div');
+    content.append(document.createElement('br'));
+    editor.state.clipboard.set({ kind: 'inline', content });
+
+    // act
+    const preview = editor.cursorOps.getClipboardPreview();
+
+    // assert
+    expect(preview).toBe('br');
+    editor.destroy();
+  });
+});
+
+describe('paste-ready cue', () => {
+  test.each(['copy', 'cut'] as const)('%s, then the CURSOR moves', (op) => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a b c'));
+    editor.enterEditing(byId(doc, 'p1'));
+
+    // act
+    editor.cursorOps[op]();
+    editor.moveNext();
+
+    // assert
+    expect(doc.root.classList.contains(JSED_PASTE_READY_CLASS)).toBe(true);
+    editor.destroy();
+  });
+
+  test.each(['cancelPaste', 'element copy', 'destroy'])('removed: %s', (by) => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a b'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.cursorOps.copy();
+
+    // act
+    if (by === 'cancelPaste') editor.cursorOps.cancelPaste();
+    if (by === 'element copy') {
+      editor.state.clipboard.set({ kind: 'element', source: byId(doc, 'p1'), isCopy: true });
+    }
+    if (by === 'destroy') editor.destroy();
+
+    // assert
+    expect(doc.root.classList.contains(JSED_PASTE_READY_CLASS)).toBe(false);
+    if (by !== 'destroy') editor.destroy();
+  });
+
+  test('not serialized', () => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a b'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.cursorOps.copy();
+
+    // act
+    const html = editor.serialize();
+
+    // assert
+    expect(html).not.toContain(JSED_PASTE_READY_CLASS);
     editor.destroy();
   });
 });

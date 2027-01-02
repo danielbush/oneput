@@ -25,6 +25,10 @@ export const JSED_FOCUS_CLASS = 'jsed-focus';
  * CSS class for an element marked for cut/copy (marching ants border).
  */
 export const JSED_MARCHING_ANTS_CLASS = 'jsed-marching-ants';
+/**
+ * CSS class on the document root while an inline copy is pending paste.
+ */
+export const JSED_PASTE_READY_CLASS = 'jsed-paste-ready';
 
 /**
  * Elements with this class will not respond to FOCUS .

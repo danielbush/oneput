@@ -1,6 +1,7 @@
 <script lang="ts">
   import '$lib/jsed/styles/oneput-defaults.css';
   import '@oneput/jsed/styles/jsed-defaults.css';
+  import '$lib/oneput/apps/editor/clipboardChip.css';
   import { JSED_APP_ROOT_ID } from '@oneput/jsed';
   import Anchor from '@oneput/oneput/shared/components/Anchor.svelte';
   import OneputController from '@oneput/oneput/shared/components/OneputController.svelte';

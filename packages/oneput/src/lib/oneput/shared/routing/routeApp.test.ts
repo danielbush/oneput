@@ -382,6 +382,177 @@ describe('routeApp', () => {
   });
 });
 
+describe('routeApp: onError', () => {
+  type Value = 'a' | 'b' | 'bad' | 'worse';
+  const a: AppObject = {};
+  const b: AppObject = {};
+  const appFor = (value: Value) => {
+    if (value === 'a') return a;
+    if (value === 'b') return b;
+    throw new Error(`no screen for ${value}`);
+  };
+
+  it('shows the error AppObject at the start, and recovers', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const source = cell<Value>('bad');
+    const failed: AppObject = {};
+    const errors: unknown[] = [];
+
+    // act
+    routeApp(ctl, source, appFor, undefined, {
+      onError: (error) => {
+        errors.push(error);
+        return failed;
+      }
+    });
+
+    // assert
+    expect(ctl.app.isCurrent(failed)).toBe(true);
+    expect(errors).toEqual([new Error('no screen for bad')]);
+
+    // act
+    source.set('a');
+
+    // assert
+    expect(ctl.app.isCurrent(a)).toBe(true);
+    expect(ctl.app.contains(failed)).toBe(false);
+  });
+
+  it('shows one error AppObject across failing values, and recovers to the same key', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const source = cell<Value>('a');
+    const shown: AppObject[] = [];
+    ctl.events.on('app-change', (change) => {
+      if (change.current) shown.push(change.current);
+    });
+    const failed: AppObject = {};
+    routeApp(ctl, source, appFor, undefined, { onError: () => failed });
+
+    // act
+    source.set('bad');
+    source.set('worse');
+    source.set('a');
+
+    // assert
+    expect(shown).toHaveLength(3);
+    expect(shown[0]).toBe(a);
+    expect(shown[1]).toBe(failed);
+    expect(shown[2]).toBe(a);
+  });
+
+  it('tries a failed route again only on a new source notification', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const source = cell({ screen: 'a' });
+    const shown: AppObject[] = [];
+    ctl.events.on('app-change', (change) => {
+      if (change.current) shown.push(change.current);
+    });
+    const failed: AppObject = {};
+    const child: AppObject = {};
+    let thrown = false;
+    const flaky = ({ screen }: { screen: string }) => {
+      if (screen === 'a') return a;
+      if (thrown) return b;
+      thrown = true;
+      throw new Error('factory failed once');
+    };
+    routeApp(ctl, source, flaky, (value) => value.screen, { onError: () => failed });
+
+    // act
+    source.set({ screen: 'b' });
+    ctl.app.run(child);
+    ctl.app.exit();
+
+    // assert
+    expect(shown).toHaveLength(4);
+    expect(shown[0]).toBe(a);
+    expect(shown[1]).toBe(failed);
+    expect(shown[2]).toBe(child);
+    expect(shown[3]).toBe(failed);
+
+    // act
+    source.set({ screen: 'b' });
+
+    // assert
+    expect(ctl.app.isCurrent(b)).toBe(true);
+  });
+
+  it('does not try a route that failed at the start again by itself', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const failed: AppObject = {};
+    let thrown = false;
+    const flaky = () => {
+      if (thrown) return a;
+      thrown = true;
+      throw new Error('factory failed once');
+    };
+
+    // act
+    routeApp(ctl, trackedSource('a'), flaky, undefined, { onError: () => failed });
+
+    // assert
+    expect(ctl.app.isCurrent(failed)).toBe(true);
+  });
+
+  it('shows the error AppObject when the source throws', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const source = cell<Value>('a');
+    const failed: AppObject = {};
+    const get = () => {
+      if (source.get() === 'bad') throw new Error('no value');
+      return source.get();
+    };
+    routeApp(ctl, { get, subscribe: source.subscribe }, appFor, undefined, {
+      onError: () => failed
+    });
+
+    // act
+    source.set('bad');
+
+    // assert
+    expect(ctl.app.isCurrent(failed)).toBe(true);
+
+    // act
+    source.set('b');
+
+    // assert
+    expect(ctl.app.isCurrent(b)).toBe(true);
+  });
+
+  it('detaches and throws when onError throws', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const source = trackedSource<Value>('a');
+    routeApp(ctl, source, appFor, undefined, {
+      onError: () => {
+        throw new Error('no error screen');
+      }
+    });
+
+    // act & assert
+    expect(() => source.set('bad')).toThrow('no error screen');
+    expect(source.active.size).toBe(0);
+    expect(ctl.app.isCurrent(a)).toBe(true);
+  });
+
+  it('without onError, throws at the start and on a change', () => {
+    // arrange
+    const ctl = Controller.createNull();
+    const source = trackedSource<Value>('a');
+
+    // act & assert
+    expect(() => routeApp(ctl, cell<Value>('bad'), appFor)).toThrow('no screen for bad');
+    routeApp(ctl, source, appFor);
+    expect(() => source.set('bad')).toThrow('no screen for bad');
+    expect(ctl.app.isCurrent(a)).toBe(true);
+  });
+});
+
 describe('routeApp: last menu action', () => {
   it('restores the last pick when a route shows again with a new AppObject', async () => {
     // arrange

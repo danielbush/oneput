@@ -7,7 +7,7 @@ import type { Refresher } from './Refresher.js';
 
 type SnapshotActor = {
   getSnapshot(): unknown;
-  subscribe(onChange: () => void): { unsubscribe(): void };
+  subscribe(onChange: () => void, onError?: (error: unknown) => void): { unsubscribe(): void };
 };
 
 /**
@@ -20,12 +20,15 @@ export function watchRefreshes<Event extends ViewEvent>(
     actor,
     rowCommandSent,
     commandSent,
-    readables
+    readables,
+    onActorError
   }: {
     actor: SnapshotActor;
     rowCommandSent: Subscribable;
     commandSent: Subscribable;
     readables: readonly ReadableSource<unknown>[];
+    /** Give it when the actor's owner handles its errors; without it XState throws them. */
+    onActorError?: (error: unknown) => void;
   },
   refresher: Refresher<Event>
 ): Subscribable[] {
@@ -42,7 +45,7 @@ export function watchRefreshes<Event extends ViewEvent>(
           if (next === previous) return;
           previous = next;
           refresher.requestFull(onChange);
-        });
+        }, onActorError);
         return () => subscription.unsubscribe();
       }
     },

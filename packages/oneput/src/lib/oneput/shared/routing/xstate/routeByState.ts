@@ -1,6 +1,6 @@
 import type { Controller } from '../../../controllers/controller.js';
 import type { AppObject } from '../../../types.js';
-import { routeApp } from '../routeApp.js';
+import { routeApp, type RouteOptions } from '../routeApp.js';
 
 /**
  * An XState state value, declared here so that Oneput does not depend on
@@ -11,12 +11,13 @@ export type StateValue = string | { [state: string]: StateValue | undefined };
 
 /**
  * The part of an XState snapshot that routeByState reads: the state value,
- * the status (`done` once the machine reached a final state), and the
- * invoked children by invoke id.
+ * the status (`done` once the machine reached a final state, `error` once it
+ * failed, with the `error`), and the invoked children by invoke id.
  */
 export type MachineSnapshot = {
   value: StateValue;
   status?: string;
+  error?: unknown;
   children?: { [id: string]: unknown };
 };
 
@@ -26,7 +27,8 @@ export type MachineSnapshot = {
  */
 export type MachineActor<S extends MachineSnapshot> = {
   getSnapshot(): S;
-  subscribe(onChange: () => void): { unsubscribe(): void };
+  // With no error listener, XState throws an actor's error as uncaught.
+  subscribe(onChange: () => void, onError?: (error: unknown) => void): { unsubscribe(): void };
 };
 
 /**
@@ -138,11 +140,15 @@ function actorId(actor: object) {
  *
  * Returns `undefined` while unsettled (`actor` or a followed child is `done`, or
  * `snapshot.children[id]` is missing).
+ *
+ * `visited` collects the actors that it reads, also when it throws.
  */
 export function resolveRoute(
   actor: MachineActor<MachineSnapshot>,
-  apps: AppMap<never, never>
+  apps: AppMap<never, never>,
+  visited: MachineActor<MachineSnapshot>[] = []
 ): Route | undefined {
+  visited.push(actor);
   const snapshot = actor.getSnapshot();
   if (snapshot.status === 'done') return undefined;
   const found = findApp(snapshot.value, apps);
@@ -155,6 +161,7 @@ export function resolveRoute(
   }
   const child = snapshot.children?.[found.child.id] as MachineActor<MachineSnapshot> | undefined;
   if (!child) return undefined;
+  if (typeof found.child.target === 'function') visited.push(child);
   const childSegment = `${found.child.id}#${actorId(child)}`;
   if (typeof found.child.target === 'function') {
     const childSnapshot = child.getSnapshot();
@@ -166,7 +173,7 @@ export function resolveRoute(
       actors: [actor, child]
     };
   }
-  const inner = resolveRoute(child, found.child.target);
+  const inner = resolveRoute(child, found.child.target, visited);
   if (!inner) return undefined;
   return {
     key: `${found.path}/${childSegment}:${inner.key}`,
@@ -183,29 +190,62 @@ export function resolveRoute(
  * the invoked child, and it subscribes to the child as well as the parent.
  * A route that is not settled (see {@link resolveRoute}) keeps the AppObject
  * that is shown.
+ *
+ * `options.onError` is as for routeApp, and also gets a route that is not
+ * settled at the start, and the error of `actor` when it fails. Routing
+ * cannot recover from a failed actor.
+ *
+ * Without `onError`, XState throws the error of `actor` as uncaught. A child's
+ * error is ignored here, because its parent gets it: the parent handles it or
+ * fails.
  */
 export function routeByState<A extends MachineActor<MachineSnapshot>>(
   ctl: Controller,
   actor: A,
-  apps: AppMap<ReturnType<A['getSnapshot']>, A>
+  apps: AppMap<ReturnType<A['getSnapshot']>, A>,
+  options: RouteOptions = {}
 ) {
   const root = actor as MachineActor<MachineSnapshot>;
   const map = apps as AppMap<never, never>;
-  const first = resolveRoute(root, map);
-  if (!first) throw new Error('routeByState: the route is not settled at the start');
-  let current = first;
+  let current: Route | undefined;
+  /** The route now, or the last one while unsettled. With `onError`, a throw forgets it. */
+  const resolve = (visited?: MachineActor<MachineSnapshot>[]) => {
+    try {
+      return (current = resolveRoute(root, map, visited) ?? current);
+    } catch (error) {
+      // So that an unsettled route does not bring back the one from before the error.
+      if (options.onError) current = undefined;
+      throw error;
+    }
+  };
   const get = () => {
-    current = resolveRoute(root, map) ?? current;
-    return current;
+    const snapshot = root.getSnapshot();
+    if (options.onError && snapshot.status === 'error') throw snapshot.error;
+    const route = resolve();
+    if (!route) throw new Error('routeByState: the route is not settled');
+    return route;
+  };
+  /** The actors to subscribe to, which can change the route. */
+  const actorsOnRoute = () => {
+    const visited: MachineActor<MachineSnapshot>[] = [];
+    try {
+      return resolve(visited)?.actors ?? visited;
+    } catch (error) {
+      if (!options.onError) throw error;
+      // routeApp gets the error from `get`; follow these so that it can recover.
+      return visited;
+    }
   };
   return routeApp<Route, string>(
     ctl,
     {
       get,
-      subscribe: (onChange) => followActors(root, get, onChange)
+      subscribe: (onChange) =>
+        followActors(root, actorsOnRoute, onChange, options.onError && onChange)
     },
     (route) => route.make(),
-    (route) => route.key
+    (route) => route.key,
+    options
   );
 }
 
@@ -216,19 +256,23 @@ export function routeByState<A extends MachineActor<MachineSnapshot>>(
  */
 function followActors(
   root: MachineActor<MachineSnapshot>,
-  route: () => Route,
-  onChange: () => void
+  actorsOnRoute: () => MachineActor<MachineSnapshot>[],
+  onChange: () => void,
+  onRootError: (() => void) | undefined
 ) {
   const followed = new Map<MachineActor<MachineSnapshot>, { unsubscribe(): void }>();
   const follow = () => {
-    const actors = new Set([root, ...route().actors]);
+    const actors = new Set([root, ...actorsOnRoute()]);
     for (const [actor, subscription] of followed) {
       if (actors.has(actor)) continue;
       subscription.unsubscribe();
       followed.delete(actor);
     }
     for (const actor of actors) {
-      if (!followed.has(actor)) followed.set(actor, actor.subscribe(changed));
+      if (followed.has(actor)) continue;
+      // A child's parent gets its error. With no listener, XState throws the root's.
+      const onError = actor === root ? onRootError : () => {};
+      followed.set(actor, actor.subscribe(changed, onError));
     }
   };
   const changed = () => {

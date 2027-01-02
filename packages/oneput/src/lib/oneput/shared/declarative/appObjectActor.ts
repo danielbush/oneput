@@ -106,7 +106,9 @@ export function attachAppObjectActor<
         actor.send({ type: 'BACK' });
       }
     },
-    onDone() {}
+    onDone() {},
+    // The parent machine owns the actor and gets its errors.
+    onActorError() {}
   });
   return app;
 }

@@ -21,7 +21,7 @@ import {
   t
 } from '../../../test/util.js';
 import { createElementDeleteMarker, retainElementPosition } from '../focusable/retention.js';
-import { extractInline } from '../fragment.js';
+import { conformInlinePaste, extractInline } from '../fragment.js';
 
 const emphasis = (...children: string[]) => em(inlineStyleHack, ...children);
 
@@ -249,5 +249,19 @@ describe('extractInline', () => {
 
     // assert
     expect(root.isEqualNode(before)).toBe(true);
+  });
+});
+
+describe('conformInlinePaste', () => {
+  test('inline div into p', () => {
+    // arrange
+    const parent = makeRawRoot('<p></p>').querySelector('p')!;
+    const run = makeRawRoot('<div style="display:inline">X</div>');
+
+    // act
+    const conformed = conformInlinePaste(run, parent);
+
+    // assert
+    expect(conformed).toBe(false);
   });
 });

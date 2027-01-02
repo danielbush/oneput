@@ -1,5 +1,5 @@
 import { sanitiseDocumentNodes } from '@oneput/safe-html';
-import { conformInlinePaste } from '../../lib/core/dom-rules.js';
+import { conformInlinePaste } from '../../lib/ops/fragment.js';
 import { isLineSibling, isOpaque } from '../../lib/core/taxonomy.js';
 import { cloneElement } from '../../lib/ops/focusable/paste.js';
 import {

@@ -137,6 +137,22 @@ function getOpaquesBetween(from: HTMLElement, to: HTMLElement): HTMLElement[] {
   return found;
 }
 
+function pickRemovable(children: readonly Node[], between: readonly HTMLElement[]): HTMLElement[] {
+  const inside = children.filter((child) => isToken(child) || isInlineOpaqueOrVoid(child));
+  return [...(inside as HTMLElement[]), ...between];
+}
+
+/** What {@link removeWrappers} would delete from `wrappers`, ANCHORs included, in document order. */
+export function getRemovalTargets(wrappers: readonly HTMLElement[]): HTMLElement[] {
+  return wrappers.flatMap((wrapper, i) => {
+    const next = wrappers[i + 1];
+    return pickRemovable(
+      Array.from(wrapper.childNodes),
+      next ? getOpaquesBetween(wrapper, next) : []
+    );
+  });
+}
+
 /**
  * Remove the TOKENs, INLINE_OPAQUEs and void elements in `wrappers` and unwrap them. A `<br>`,
  * `<img>` or INLINE_OPAQUE between two wrappers goes too.
@@ -166,10 +182,7 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
   for (const wrapper of wrappers) {
     removeSelectionWrapper(wrapper);
   }
-  const selected = wrapped.flatMap((children, i) => [
-    ...(children.filter((child) => isToken(child) || isInlineOpaqueOrVoid(child)) as HTMLElement[]),
-    ...between[i]
-  ]);
+  const selected = wrapped.flatMap((children, i) => pickRemovable(children, between[i]));
   // Partition now: a removed TOKEN is IGNORABLE and no longer answers `isToken`.
   const tokens = selected.filter(isToken);
   const opaques = selected.filter(isInlineOpaqueOrVoid);

@@ -228,6 +228,17 @@ describe('extractInline', () => {
     expect(result?.innerHTML).toBe('one two');
   });
 
+  test('focus-off void element inside range: kept', () => {
+    // arrange
+    const root = makeRawRoot(p(t('one'), '<br data-jsed-focus="off">', t('two')));
+
+    // act
+    const result = extractInline(tokens(root, 'one', 'two'), ['id']);
+
+    // assert
+    expect(result?.innerHTML).toBe('one<br data-jsed-focus="off">two');
+  });
+
   test('source: unchanged', () => {
     // arrange
     const root = makeRawRoot(p({ id: 'line' }, sel(t('one'), s()), emphasis(sel(t('two')))));

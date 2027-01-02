@@ -107,6 +107,7 @@ const actionsArb = fc.array(
     'pasteAfter',
     'pasteAppend',
     'copyText',
+    'cutText',
     'pasteTextBefore',
     'pasteTextAfter',
     'pasteTextOver',
@@ -495,6 +496,9 @@ test('undo and redo restore document content and focus through mixed edits', tes
             case 'copyText':
               editor.cursorOps.copy();
               break;
+            case 'cutText':
+              if (editor.cursorOps.cut()) edit = { kind: 'cursor' };
+              break;
             case 'pasteTextBefore':
               if (editor.cursorOps.pasteBefore()) edit = { kind: 'cursor' };
               break;
@@ -674,5 +678,69 @@ test.each([
   expect(pasted).toBe(true);
   expect(content()).toContain(expected);
   expect(content()).not.toBe(before);
+  editor.destroy();
+});
+
+test.each([
+  [
+    'TOKEN',
+    '<p>one two three</p>',
+    ['moveNext'],
+    'moveNext',
+    '<p>one three</p>',
+    '<p>one three two</p>'
+  ],
+  [
+    'SELECTION',
+    '<p>one <em>two three</em> four</p>',
+    ['moveNext', 'extendNext'],
+    'moveNext',
+    '<p>one  four</p>',
+    '<p>one  four <em>two three</em></p>'
+  ],
+  [
+    'all cut content restored',
+    '<p>one two<img alt="x"></p>',
+    ['moveNext', 'extendNext'],
+    undefined,
+    '<p>one</p>',
+    '<p>one two<img alt="x"></p>'
+  ]
+] as const)('cut and paste replay: %s', (_, html, steps, move, afterCut, afterPaste) => {
+  // arrange
+  const doc = makeRoot(html);
+  const editor = Editor.createNull({ document: doc, userInput: Controller.createNull().input });
+  editor.start();
+  editor.handleEnter();
+  for (const step of steps) editor[step]();
+  const content = () =>
+    editor
+      .serializeElement(doc.root)
+      ._unsafeUnwrap()
+      .replace(/ class=""/g, '');
+  const initial = content();
+
+  // act
+  const cut = editor.cursorOps.cut();
+  const cutContent = content();
+  editor.undo();
+  const cutUndone = content();
+  editor.redo();
+  if (move) editor[move]();
+  const pasted = editor.cursorOps.paste();
+  const pastedContent = content();
+  editor.undo();
+  editor.undo();
+  const allUndone = content();
+  editor.redo();
+  editor.redo();
+
+  // assert
+  expect([cut, pasted]).toEqual([true, true]);
+  expect(cutContent).toBe(afterCut);
+  expect(cutUndone).toBe(initial);
+  expect(pastedContent).toBe(afterPaste);
+  expect(allUndone).toBe(initial);
+  expect(content()).toBe(pastedContent);
   editor.destroy();
 });

@@ -13,7 +13,7 @@ import { removeArtifacts } from './document.js';
 import { cloneShell } from './focusable/cloneShell.js';
 
 /**
- * Copy a run of LINE_SIBLINGs, in document order, as one detached inline run
+ * Copy a run of LINE_SIBLINGs and void elements, in document order, as one detached inline run
  * that keeps its INLINE_FLOW formatting, for pasting elsewhere.
  *
  * Returns a holder whose children are the run, or null when there is nothing
@@ -32,9 +32,10 @@ export function extractInline(
     holder.append(cloneRun(line, first, last, uniqueAttributes));
   });
 
-  // Drop focus-off subtrees that Range.cloneContents() pulled in between endpoints.
+  // Drop focus-off subtrees that Range.cloneContents() pulled in between endpoints. A void element
+  // stays, as deleting a SELECTION removes it too.
   for (const skipped of Array.from(holder.querySelectorAll('[data-jsed-focus="off"]'))) {
-    skipped.remove();
+    if (!isLeaf(skipped.localName)) skipped.remove();
   }
   removeArtifacts(holder);
   stripAttributes(holder, uniqueAttributes);

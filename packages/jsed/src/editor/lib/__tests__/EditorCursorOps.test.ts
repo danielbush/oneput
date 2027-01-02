@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { Controller } from '@oneput/oneput';
-import { byId, findTokenByText, makeRoot, p } from '../../../test/util.js';
+import { byId, em, findTokenByText, makeRoot, p } from '../../../test/util.js';
 import { Editor } from '../../Editor.js';
 import { JSED_MARCHING_ANTS_CLASS } from '../../../lib/core/taxonomy.js';
 
@@ -177,6 +177,143 @@ describe('copy and paste inline (orchestration)', () => {
     // assert
     expect(editor.cursorOps.canPaste()).toBe(false);
     expect(pasted).toBe(false);
+    expect(editor.canUndo()).toBe(false);
+    editor.destroy();
+  });
+});
+
+describe('cut inline (orchestration)', () => {
+  let inlineStyle: HTMLStyleElement;
+  beforeAll(() => {
+    // See INLINE_COMPUTED_STYLE for happy-dom's missing inline defaults.
+    inlineStyle = document.createElement('style');
+    inlineStyle.textContent = 'em { display: inline; }';
+    document.head.append(inlineStyle);
+  });
+  afterAll(() => inlineStyle.remove());
+
+  test.each([
+    ['TOKEN', 'c', 0, 'a <em>b</em> d', 'c', []],
+    ['SELECTION leaving an element', 'b', 1, 'a  d', 'b c', ['b']]
+  ] as const)('%s: one undo step, and the copy stays', (_, from, extend, expected, text, ems) => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a ', em('b'), ' c d'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.getCursor()!.place(findTokenByText(doc.root, from));
+    for (let i = 0; i < extend; i++) editor.extendNext();
+    const html = () =>
+      editor
+        .serializeElement(byId(doc, 'p1'))
+        ._unsafeUnwrap()
+        .replace(/ class=""/g, '');
+    const before = html();
+
+    // act
+    const cut = editor.cursorOps.cut();
+    const after = html();
+    editor.undo();
+
+    // assert
+    expect(cut).toBe(true);
+    expect(after).toBe(expected);
+    expect(html()).toBe(before);
+    expect(editor.canUndo()).toBe(false);
+    const entry = editor.state.clipboard.entry;
+    const copy = entry?.kind === 'inline' ? entry.content : undefined;
+    expect(copy?.textContent).toBe(text);
+    expect(Array.from(copy!.querySelectorAll('em'), (el) => el.textContent)).toEqual(ems);
+    editor.destroy();
+  });
+
+  test('cut then paste duplicates no ids or elements, through undo and redo', () => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a ', em({ id: 'e1' }, 'b c'), ' d'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.getCursor()!.place(findTokenByText(doc.root, 'b'));
+    editor.extendNext();
+    const html = () =>
+      editor
+        .serializeElement(byId(doc, 'p1'))
+        ._unsafeUnwrap()
+        .replace(/ class=""/g, '');
+    const before = html();
+
+    // act
+    const cut = editor.cursorOps.cut();
+    const pasted = editor.cursorOps.paste();
+    const after = html();
+    const emCount = doc.root.querySelectorAll('em').length;
+    editor.undo();
+    editor.undo();
+    const undone = html();
+    editor.redo();
+    editor.redo();
+
+    // assert
+    expect([cut, pasted]).toEqual([true, true]);
+    expect(emCount).toBe(1);
+    expect(doc.root.querySelectorAll('[id="e1"]')).toHaveLength(0);
+    expect(undone).toBe(before);
+    expect(html()).toBe(after);
+    editor.destroy();
+  });
+
+  const img = '<img style="display:inline">';
+  const br = '<br style="display:inline">';
+  test.each([
+    ['cut', 'trailing <img>', `a${img}`, 'a', 1],
+    ['cut', 'trailing <br>', `a${br}`, 'a', 1],
+    ['cut', '<br> between TOKENs', `a${br}b`, 'a', 2],
+    ['cut', '<br> before the first selected TOKEN', `<em></em>${br}b`, '', 4],
+    ['copy', 'trailing <img>', `a${img}`, 'a', 1],
+    ['copy', 'trailing <br>', `a${br}`, 'a', 1],
+    ['copy', '<br> between TOKENs', `a${br}b`, 'a', 2]
+  ] as const)('%s then paste restores a %s', (op, _, inner, from, extend) => {
+    // arrange
+    const { doc, editor } = setup(`<p id="p1">${inner}</p>`);
+    editor.enterEditing(byId(doc, 'p1'));
+    if (from) editor.getCursor()!.place(findTokenByText(doc.root, from));
+    for (let i = 0; i < extend; i++) editor.extendNext();
+    const voids = () => doc.root.querySelectorAll('img, br').length;
+
+    // act
+    const taken = editor.cursorOps[op]();
+    const left = voids();
+    const pasted = editor.cursorOps.paste();
+
+    // assert
+    expect([taken, pasted]).toEqual([true, true]);
+    expect(left).toBe(op === 'cut' ? 0 : 1);
+    expect(voids()).toBe(1);
+    const entry = editor.state.clipboard.entry;
+    const copy = entry?.kind === 'inline' ? entry.content : undefined;
+    expect(copy?.querySelectorAll('img, br')).toHaveLength(1);
+    editor.destroy();
+  });
+
+  test('readOnly refuses', () => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'a b'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.cursorOps.copy();
+    editor.getCursor()!.place(findTokenByText(doc.root, 'b'));
+    editor.setReadOnly(true);
+    const entry = editor.state.clipboard.entry;
+    const html = () =>
+      editor
+        .serializeElement(byId(doc, 'p1'))
+        ._unsafeUnwrap()
+        .replace(/ class=""/g, '');
+    const before = html();
+
+    // act
+    const cut = editor.cursorOps.cut();
+
+    // assert
+    expect(editor.cursorOps.canCut()).toBe(false);
+    expect(cut).toBe(false);
+    expect(html()).toBe(before);
+    expect(editor.state.clipboard.entry).toBe(entry);
     expect(editor.canUndo()).toBe(false);
     editor.destroy();
   });

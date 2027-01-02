@@ -176,6 +176,8 @@ export class EditorState {
       onRequestFocus: (evt) => this.controller.onFocusRequest(evt),
       onFocusChange: (focus) => this.controller.onFocusChange(focus)
     });
+    // An element can change under an unmoved FOCUS, eg a patched attribute.
+    this.eventsEmitter.subscribe({ onElementChange: () => this.focusIndicator.refresh() });
     this.focusIndicator.showIndicator(true);
     this.nav.FOCUS(
       findNextRenderedEditableLine(this.document.root, this.document.root) ?? this.document.root

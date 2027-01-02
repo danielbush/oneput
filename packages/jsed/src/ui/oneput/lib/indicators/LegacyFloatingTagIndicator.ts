@@ -58,7 +58,7 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
 
   /** The element we're indicating on. */
   #element: HTMLElement | null = null;
-  #label = '';
+  #label: string | Node = '';
   #showIndicator = false;
   #observer: MinimalObserver | null = null;
   #isVisible = true;
@@ -66,7 +66,6 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
   /** The badge span itself. Created lazily on first show. */
   #span: HTMLElement | null = null;
   #cachedSize: { w: number; h: number } | null = null;
-  #cachedLabel: string | null = null;
 
   /** Non-null while the debounce is pending. */
   #scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -99,6 +98,7 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
   }
 
   setTarget(el: HTMLElement | null): void {
+    if (el === this.#element) return;
     if (!el) {
       this.#clearScrollIdleTimer();
       this.#element = null;
@@ -114,9 +114,11 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
     }
   }
 
-  setLabel(label: string): void {
-    if (label === this.#label) return;
+  setLabel(label: string | Node): void {
+    // A node may have changed in place, so only an equal string is skipped.
+    if (typeof label === 'string' && label === this.#label) return;
     this.#label = label;
+    this.#cachedSize = null;
     if (this.#showIndicator) {
       this.#render();
     }
@@ -190,9 +192,11 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
 
     this.#span.style.display = '';
 
-    if (this.#cachedLabel !== this.#label || this.#cachedSize === null) {
-      this.#span.innerText = this.#label;
-      this.#cachedLabel = this.#label;
+    if (this.#cachedSize === null) {
+      // Mount a copy: appending the caller's node would move it, or empty a fragment.
+      this.#span.replaceChildren(
+        typeof this.#label === 'string' ? this.#label : this.#label.cloneNode(true)
+      );
       // Forced layout to measure — only when the label changes, not per frame.
       this.#cachedSize = { w: this.#span.offsetWidth, h: this.#span.offsetHeight };
     }
@@ -252,6 +256,5 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
       this.#span = null;
     }
     this.#cachedSize = null;
-    this.#cachedLabel = null;
   }
 }

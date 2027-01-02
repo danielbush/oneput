@@ -43,9 +43,8 @@ export class CSSFloatingTagIndicator implements FloatingTagIndicator {
 
   #element: HTMLElement | null = null;
   #span: HTMLElement | null = null;
-  #label = '';
+  #label: string | Node = '';
   #showIndicator = false;
-  #cachedLabel: string | null = null;
 
   constructor(private deps: Deps) {}
 
@@ -54,7 +53,6 @@ export class CSSFloatingTagIndicator implements FloatingTagIndicator {
     this.#element = null;
     this.#span?.remove();
     this.#span = null;
-    this.#cachedLabel = null;
     this.#showIndicator = false;
   }
 
@@ -66,17 +64,18 @@ export class CSSFloatingTagIndicator implements FloatingTagIndicator {
     if (this.#showIndicator) this.#refreshLabel();
   }
 
-  setLabel(label: string): void {
-    if (label === this.#label) return;
+  setLabel(label: string | Node): void {
     this.#label = label;
     if (this.#showIndicator) this.#refreshLabel();
   }
 
   showIndicator(bool: boolean): void {
+    const wasShown = this.#showIndicator;
     this.#showIndicator = bool;
     if (bool) {
       this.#ensureSpan();
-      this.#refreshLabel();
+      // While shown, `setTarget` and `setLabel` keep the label current.
+      if (!wasShown) this.#refreshLabel();
       if (this.#span) this.#span.style.display = '';
     } else if (this.#span) {
       this.#span.style.display = 'none';
@@ -96,10 +95,10 @@ export class CSSFloatingTagIndicator implements FloatingTagIndicator {
 
   #refreshLabel() {
     if (!this.#span || !this.#element) return;
-    if (this.#cachedLabel !== this.#label) {
-      this.#span.innerText = this.#label;
-      this.#cachedLabel = this.#label;
-    }
+    // Mount a copy: appending the caller's node would move it, or empty a fragment.
+    this.#span.replaceChildren(
+      typeof this.#label === 'string' ? this.#label : this.#label.cloneNode(true)
+    );
   }
 
   #applyAnchor(el: HTMLElement) {

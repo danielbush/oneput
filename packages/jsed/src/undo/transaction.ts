@@ -51,4 +51,6 @@ function rollbackTransaction(state: EditorState): void {
     record.undo(state);
     state.tokenizer.trackTokens(tokens);
   }
+  // Rollback emits no element change, and FOCUS may not have moved.
+  state.focusIndicator.refresh();
 }

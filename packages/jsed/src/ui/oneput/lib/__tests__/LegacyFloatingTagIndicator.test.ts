@@ -104,6 +104,32 @@ describe('LegacyFloatingTagIndicator', () => {
     }
   });
 
+  test('same node, changed in place, is measured again', () => {
+    // arrange
+    const label = document.createElement('b');
+    let width = 10;
+    const indicator = new LegacyFloatingTagIndicator(
+      { getHeight: () => 768 },
+      (tagName) => {
+        const el = document.createElement(tagName);
+        Object.defineProperty(el, 'offsetWidth', { get: () => width });
+        return el;
+      },
+      () => new NullObserver()
+    );
+    indicator.setLabel(label);
+    indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 5, right: 20 }));
+    indicator.showIndicator(true);
+    width = 40;
+
+    // act
+    indicator.setLabel(label);
+
+    // assert
+    expect(parseTransform(indicator.element?.style.transform).rightAligned).toBe(false);
+    indicator.destroy();
+  });
+
   describe('positioning', () => {
     it('sits above and right-aligned to a small element with space above', () => {
       // arrange

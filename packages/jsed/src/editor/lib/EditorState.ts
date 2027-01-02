@@ -180,7 +180,6 @@ export class EditorState {
     });
     // An element can change under an unmoved FOCUS, eg a patched attribute.
     this.eventsEmitter.subscribe({ onElementChange: () => this.focusIndicator.refresh() });
-    this.focusIndicator.showIndicator(true);
     this.nav.FOCUS(
       findNextRenderedEditableLine(this.document.root, this.document.root) ?? this.document.root
     );
@@ -196,7 +195,6 @@ export class EditorState {
     }
     if (this.cursor) {
       this.enterEditing(this.cursor?.getPlace());
-      this.focusIndicator.showIndicator(true);
     }
   }
 
@@ -504,12 +502,10 @@ export class EditorState {
 
   enableLegacyElementIndicator(bool: boolean) {
     this.focusIndicator.setMode(bool ? 'legacy' : 'none');
-    this.focusIndicator.showIndicator(!!this.nav.getFocus());
   }
 
   enableElementIndicator(bool: boolean) {
     this.focusIndicator.setMode(bool ? 'css' : 'none');
-    this.focusIndicator.showIndicator(!!this.nav.getFocus());
   }
 
   get legacyElementIndicatorEnabled() {

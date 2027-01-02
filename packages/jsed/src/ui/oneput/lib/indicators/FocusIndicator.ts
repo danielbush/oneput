@@ -42,7 +42,6 @@ export class FocusIndicator {
 
   /** The FOCUSABLE we're indicating on. */
   #element: HTMLElement | null = null;
-  #showIndicator = false;
   #mode: FocusIndicatorMode = 'legacy';
   #labelRenderer: FocusIndicatorLabelRenderer | null = null;
 
@@ -87,17 +86,10 @@ export class FocusIndicator {
     this.#sync();
   }
 
-  showIndicator(bool: boolean): void {
-    if (bool === this.#showIndicator) return;
-    this.#showIndicator = bool;
-    this.#sync();
-  }
-
   destroy(): void {
     this.legacy.destroy();
     this.css.destroy();
     this.#element = null;
-    this.#showIndicator = false;
   }
 
   get #active(): FloatingTagIndicator | null {
@@ -136,6 +128,6 @@ export class FocusIndicator {
       const defaultLabel = isImplicitLine(this.#element) ? 'implicit line' : this.#element.tagName;
       active.setLabel(this.#resolveLabel(this.#element, defaultLabel));
     }
-    active.showIndicator(this.#showIndicator && !!this.#element);
+    active.showIndicator(!!this.#element);
   }
 }

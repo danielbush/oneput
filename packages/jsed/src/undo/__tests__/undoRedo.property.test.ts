@@ -12,9 +12,10 @@ import {
 } from '../../lib/core/sibling.js';
 import {
   isAnchor,
+  isIgnorable,
   isToken,
-  JSED_IMPLICIT_CLASS,
-  JSED_OPAQUE_CLASS
+  JSED_OPAQUE_CLASS,
+  JSED_SELECTION_CLASS
 } from '../../lib/core/taxonomy.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 import { isEmpty } from '../../lib/ops/focusable/empty.js';
@@ -204,11 +205,10 @@ test('undo and redo restore document content and focus through mixed edits', tes
           return {
             html: content.innerHTML,
             focus,
-            elements: [
-              ...doc.root.querySelectorAll<HTMLElement>(
-                `p, h2, ul, li, a, em, strong, code, img, br, blockquote, .${JSED_IMPLICIT_CLASS}, .${JSED_OPAQUE_CLASS}`
-              )
-            ]
+            elements: [...doc.root.querySelectorAll<HTMLElement>('*')].filter(
+              (el) =>
+                !isIgnorable(el) && !isToken(el) && !el.classList.contains(JSED_SELECTION_CLASS)
+            )
           };
         };
 

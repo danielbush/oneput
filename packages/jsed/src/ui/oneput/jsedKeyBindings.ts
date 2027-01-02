@@ -5,6 +5,8 @@ import { JsedAction } from './JsedAction.js';
 /**
  * Pure editor keybindings for a Oneput app: navigation, selection, editing,
  * undo/redo, and copy-empty. Never pushes screens or exits the app stack.
+ *
+ * Some shortcuts depend on the mode, so re-read these when editing starts or stops.
  */
 export function jsedKeyBindings(ctl: Controller, editor: Editor): AppActions {
   const navigation: AppActions = {
@@ -177,6 +179,13 @@ export function jsedKeyBindings(ctl: Controller, editor: Editor): AppActions {
         description: 'Redo'
       }
     },
+    // Control+c is copy on Windows and Linux, so no Control+c prefix while editing.
+    ...(editor.isEditing() ? {} : copyEmpty(editor))
+  };
+}
+
+function copyEmpty(editor: Editor): AppActions {
+  return {
     [JsedAction.COPY_EMPTY_PREVIOUS]: {
       action: () => {
         editor.focusOps.copyEmptyPrevious();

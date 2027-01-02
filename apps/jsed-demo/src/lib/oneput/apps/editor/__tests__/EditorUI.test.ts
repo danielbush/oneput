@@ -269,3 +269,179 @@ describe('EditorUI', () => {
     expect(editorUI.editor.nav.getFocus()).toBeNull();
   });
 });
+
+/** Edit a paragraph of `text`, with the CURSOR on its first TOKEN and the menu closed. */
+async function editText(text: string) {
+  const editorUI = await startEditing(element('p', text));
+  const closed = menuClosed();
+  ctl.simulateMenuItemClick('EDIT_TEXT');
+  await closed;
+  return editorUI;
+}
+
+async function clickCommand(commandId: string) {
+  await ctl.simulateOpenMenu();
+  const closed = menuClosed();
+  ctl.simulateMenuItemClick(commandId);
+  await closed;
+}
+
+/** The paragraph as saved, without retained deletion markers. */
+const saved = (editorUI: EditorUI) =>
+  editorUI.editor.serializeElement(root.querySelector('p')!)._unsafeUnwrap();
+
+const shortcut = (key: string) => ctl.simulateKey(key, { ctrlKey: true });
+
+describe('EditorUI CURSOR clipboard', () => {
+  it('lists paste rows only once something is copied', async () => {
+    // arrange
+    await editText('foo bar');
+    await ctl.simulateOpenMenu();
+    const before = rowIds();
+    const closed = menuClosed();
+    ctl.simulateMenuItemClick('COPY');
+    await closed;
+
+    // act
+    await ctl.simulateOpenMenu();
+
+    // assert
+    const pasteRows = ['PASTE_BEFORE', 'PASTE_AFTER', 'PASTE_OVER', 'CANCEL_PASTE'];
+    expect(before).toEqual(expect.arrayContaining(['CUT', 'COPY']));
+    expect(before.filter((id) => pasteRows.includes(id!))).toEqual([]);
+    expect(rowIds()).toEqual(expect.arrayContaining(['CUT', 'COPY', ...pasteRows]));
+  });
+
+  it.each([
+    ['PASTE_BEFORE', 'foo foo bar'],
+    ['PASTE_AFTER', 'foo bar foo'],
+    ['PASTE_OVER', 'foo foo']
+  ])('copies, then applies %s from the menu', async (commandId, expected) => {
+    // arrange
+    const editorUI = await editText('foo bar');
+    await clickCommand('COPY');
+    await ctl.simulateKey('l', { ctrlKey: true });
+
+    // act
+    await clickCommand(commandId);
+
+    // assert
+    expect(saved(editorUI)).toBe(expected);
+  });
+
+  it('cuts a SELECTION from the menu', async () => {
+    // arrange
+    const editorUI = await editText('foo bar baz');
+    await ctl.simulateKey('l', { ctrlKey: true, shiftKey: true });
+
+    // act
+    await clickCommand('CUT');
+
+    // assert
+    expect(saved(editorUI)).toBe('baz');
+  });
+
+  it('cancels a pending paste from the menu', async () => {
+    // arrange
+    const editorUI = await editText('foo');
+    await clickCommand('COPY');
+
+    // act
+    await clickCommand('CANCEL_PASTE');
+
+    // assert
+    expect(editorUI.editor.cursorOps.canPaste()).toBe(false);
+  });
+
+  it('copies with a shortcut, then pastes after', async () => {
+    // arrange
+    const editorUI = await editText('foo bar');
+    await shortcut('c');
+
+    // act
+    await shortcut('v');
+
+    // assert
+    expect(saved(editorUI)).toBe('foo foo bar');
+  });
+
+  it('pastes over a SELECTION with a shortcut', async () => {
+    // arrange
+    const editorUI = await editText('foo bar baz');
+    await shortcut('c');
+    await ctl.simulateKey('l', { ctrlKey: true });
+    await ctl.simulateKey('l', { ctrlKey: true, shiftKey: true });
+
+    // act
+    await shortcut('v');
+
+    // assert
+    expect(saved(editorUI)).toBe('foo foo');
+  });
+
+  it('cuts with a shortcut', async () => {
+    // arrange
+    const editorUI = await editText('foo bar');
+
+    // act
+    await shortcut('x');
+
+    // assert
+    expect(saved(editorUI)).toBe('bar');
+    expect(editorUI.editor.cursorOps.canPaste()).toBe(true);
+  });
+
+  it.each(['c', 'x'])('leaves a partial highlight to the browser: %s', async (key) => {
+    // arrange
+    const editorUI = await editText('foo');
+    editorUI.editor.cursorOps.copy();
+    expect(editorUI.editor.cursorOps.canPaste()).toBe(true);
+    await ctl.input.selectRange(0, 2);
+
+    // act
+    const event = await shortcut(key);
+    const pasteEvent = await shortcut('v');
+
+    // assert
+    expect(event.defaultPrevented).toBe(false);
+    expect(editorUI.editor.cursorOps.canPaste()).toBe(false);
+    expect(pasteEvent.defaultPrevented).toBe(false);
+    expect(paragraphs()).toEqual(['foo']);
+  });
+
+  it('leaves paste to the browser with nothing copied', async () => {
+    // arrange
+    await editText('foo');
+
+    // act
+    const event = await shortcut('v');
+
+    // assert
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('Escape cancels a pending paste and keeps editing', async () => {
+    // arrange
+    const editorUI = await editText('foo');
+    await shortcut('c');
+
+    // act
+    await ctl.simulateKey('Escape');
+
+    // assert
+    expect(editorUI.editor.cursorOps.canPaste()).toBe(false);
+    expect(editorUI.editor.isEditing()).toBe(true);
+  });
+
+  it('restores the FOCUS shortcuts after Stop editing', async () => {
+    // arrange
+    const editorUI = await editText('foo');
+
+    // act
+    await clickCommand('STOP_EDITING');
+    await shortcut('c');
+
+    // assert
+    expect(editorUI.editor.focusOps.canPaste()).toBe(true);
+  });
+});

@@ -24,7 +24,6 @@ describe('FocusIndicator', () => {
     const indicator = FocusIndicator.createNull();
     const p = document.createElement('p');
     p.className = className;
-    indicator.showIndicator(true);
 
     // act
     indicator.setTarget(p);
@@ -42,7 +41,6 @@ describe('FocusIndicator', () => {
     });
     const indicator = new FocusIndicator(LegacyFloatingTagIndicator.createNull(), css);
     indicator.setMode(mode);
-    indicator.showIndicator(true);
     indicator.setTarget(document.createElement('p'));
     const icon = document.createElement('i');
 
@@ -61,7 +59,6 @@ describe('FocusIndicator', () => {
     // arrange
     const indicator = FocusIndicator.createNull();
     const p = document.createElement('p');
-    indicator.showIndicator(true);
     indicator.setTarget(p);
     indicator.setLabelRenderer((el, label) => el.dataset.idable ?? label);
     p.dataset.idable = 'u1';
@@ -83,14 +80,14 @@ describe('FocusIndicator', () => {
     const indicator = new FocusIndicator(LegacyFloatingTagIndicator.createNull(), css);
     const fragment = document.createDocumentFragment();
     fragment.append('named');
+    const p = document.createElement('p');
     indicator.setMode(mode);
-    indicator.showIndicator(true);
-    indicator.setTarget(document.createElement('p'));
+    indicator.setTarget(p);
     indicator.setLabelRenderer(() => fragment);
 
     // act
-    indicator.showIndicator(false);
-    indicator.showIndicator(true);
+    indicator.setTarget(null);
+    indicator.setTarget(p);
     indicator.setMode(mode === 'css' ? 'legacy' : 'css');
     indicator.setMode(mode);
 
@@ -113,7 +110,6 @@ describe('FocusIndicator', () => {
     const title = authored.appendChild(document.createElement('b'));
     title.textContent = 'title';
     indicator.setMode(mode);
-    indicator.showIndicator(true);
     indicator.setTarget(authored);
 
     // act
@@ -137,11 +133,10 @@ describe('FocusIndicator', () => {
   ])('failing renderer, %s: default label', (_, renderer) => {
     // arrange
     const indicator = FocusIndicator.createNull();
-    indicator.setTarget(document.createElement('p'));
     indicator.setLabelRenderer(renderer);
 
     // act
-    indicator.showIndicator(true);
+    indicator.setTarget(document.createElement('p'));
 
     // assert
     expect(badge()?.innerText).toBe('P');

@@ -67,7 +67,8 @@ export class EditorUI implements AppObject {
     ...jsedKeyBindings(this.ctl, this.editor),
     ESCAPE: {
       action: () => {
-        if (!this.editor.handleExit()) {
+        // A pending inline paste is cancelled before anything is exited.
+        if (!this.editor.cursorOps.cancelPaste() && !this.editor.handleExit()) {
           this.editor.focusOps.cancelPaste();
         }
         // Leaving edit mode changes which shortcuts and rows apply.
@@ -79,7 +80,7 @@ export class EditorUI implements AppObject {
         when: { menuOpen: false }
       }
     },
-    ...this.clipboardActions()
+    ...(this.editor.isEditing() ? this.cursorClipboardActions() : this.clipboardActions())
   });
 
   menu = () => ({
@@ -92,7 +93,7 @@ export class EditorUI implements AppObject {
     ]
   });
 
-  /** Clipboard shortcuts exist only while they can act, so native copy and paste still work. */
+  /** Clipboard shortcuts at FOCUS exist only while they can act, so native copy and paste still work. */
   private clipboardActions(): AppActions {
     const { focusOps } = this.editor;
     const actions: AppActions = {};
@@ -118,6 +119,45 @@ export class EditorUI implements AppObject {
     }
 
     return actions;
+  }
+
+  /** Clipboard shortcuts at CURSOR; declining leaves the key to the browser. */
+  private cursorClipboardActions(): AppActions {
+    const { cursorOps } = this.editor;
+    // A highlight of part of the input is the browser's to copy or cut.
+    const isPartialHighlight = () => this.ctl.input.getSelectionState() === 'SELECT_PARTIAL';
+
+    return {
+      CUT: {
+        action: () => {
+          if (isPartialHighlight()) {
+            cursorOps.cancelPaste();
+            return false;
+          }
+          cursorOps.cut();
+        },
+        binding: { bindings: ['$mod+x'], description: 'Cut', when: { menuOpen: false } }
+      },
+      COPY: {
+        action: () => {
+          if (isPartialHighlight()) {
+            cursorOps.cancelPaste();
+            return false;
+          }
+          cursorOps.copy();
+        },
+        binding: { bindings: ['$mod+c'], description: 'Copy', when: { menuOpen: false } }
+      },
+      PASTE: {
+        action: () => {
+          if (!cursorOps.canPaste()) return false;
+          if (!cursorOps.paste()) {
+            this.ctl.notify('Could not paste here', { duration: 3000 });
+          }
+        },
+        binding: { bindings: ['$mod+v'], description: 'Paste', when: { menuOpen: false } }
+      }
+    };
   }
 
   /** Release the editor once, on exit or when the controller is destroyed. */

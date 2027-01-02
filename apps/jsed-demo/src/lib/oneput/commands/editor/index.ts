@@ -15,13 +15,14 @@ const paste = (
   id: string,
   text: string,
   icon: string,
+  canRun: (editor: Editor) => boolean,
   run: (editor: Editor) => boolean
 ): EditorCommand =>
   closing({
     id,
     text,
     icon,
-    canRun: (editor) => editor.focusOps.canPaste(),
+    canRun,
     run: (ctl, editor) => {
       if (!run(editor)) {
         ctl.notify('Could not paste here', { duration: 3000 });
@@ -106,14 +107,26 @@ export const editorCommands: readonly EditorCommand[] = [
       editor.focusOps.copy();
     }
   }),
-  paste('PASTE_BEFORE', 'Paste before', icons.ArrowLeftToLine, (editor) =>
-    editor.focusOps.pasteBefore()
+  paste(
+    'PASTE_BEFORE',
+    'Paste before',
+    icons.ArrowLeftToLine,
+    (editor) => editor.focusOps.canPaste(),
+    (editor) => editor.focusOps.pasteBefore()
   ),
-  paste('PASTE_AFTER', 'Paste after', icons.ArrowRightToLine, (editor) =>
-    editor.focusOps.pasteAfter()
+  paste(
+    'PASTE_AFTER',
+    'Paste after',
+    icons.ArrowRightToLine,
+    (editor) => editor.focusOps.canPaste(),
+    (editor) => editor.focusOps.pasteAfter()
   ),
-  paste('PASTE_WITHIN', 'Paste within', icons.ArrowDownToLine, (editor) =>
-    editor.focusOps.pasteAppend()
+  paste(
+    'PASTE_WITHIN',
+    'Paste within',
+    icons.ArrowDownToLine,
+    (editor) => editor.focusOps.canPaste(),
+    (editor) => editor.focusOps.pasteAppend()
   ),
   closing({
     id: 'CANCEL_PASTE',
@@ -122,6 +135,54 @@ export const editorCommands: readonly EditorCommand[] = [
     canRun: (editor) => editor.focusOps.canPaste(),
     run: (_ctl, editor) => {
       editor.focusOps.cancelPaste();
+    }
+  }),
+  closing({
+    id: 'CUT',
+    text: 'Cut',
+    icon: icons.Scissors,
+    canRun: (editor) => editor.cursorOps.canCut(),
+    run: (_ctl, editor) => {
+      editor.cursorOps.cut();
+    }
+  }),
+  closing({
+    id: 'COPY',
+    text: 'Copy',
+    icon: icons.Copy,
+    canRun: (editor) => editor.cursorOps.canCopy(),
+    run: (_ctl, editor) => {
+      editor.cursorOps.copy();
+    }
+  }),
+  paste(
+    'PASTE_BEFORE',
+    'Paste before',
+    icons.ArrowLeftToLine,
+    (editor) => editor.cursorOps.canPaste(),
+    (editor) => editor.cursorOps.pasteBefore()
+  ),
+  paste(
+    'PASTE_AFTER',
+    'Paste after',
+    icons.ArrowRightToLine,
+    (editor) => editor.cursorOps.canPaste(),
+    (editor) => editor.cursorOps.pasteAfter()
+  ),
+  paste(
+    'PASTE_OVER',
+    'Paste over',
+    icons.ArrowDownToLine,
+    (editor) => editor.cursorOps.canPaste(),
+    (editor) => editor.cursorOps.pasteOver()
+  ),
+  closing({
+    id: 'CANCEL_PASTE',
+    text: 'Cancel paste',
+    icon: icons.CircleX,
+    canRun: (editor) => editor.cursorOps.canPaste(),
+    run: (_ctl, editor) => {
+      editor.cursorOps.cancelPaste();
     }
   })
 ];

@@ -75,6 +75,19 @@ describe('jsedKeyBindings', () => {
     expect(editor.isEditing()).toBe(true);
   });
 
+  test('editing: no Control+c prefix shortcuts', () => {
+    // arrange
+    const { ctl, editor } = start('<p>one two</p>');
+    editor.enterEditing();
+
+    // act
+    const actions = jsedKeyBindings(ctl, editor);
+
+    // assert
+    expect(actions[JsedAction.COPY_EMPTY_PREVIOUS]).toBeUndefined();
+    expect(actions[JsedAction.COPY_EMPTY_NEXT]).toBeUndefined();
+  });
+
   test('read-only: Enter does not start CURSOR mode', async () => {
     // arrange
     const { ctl, editor } = start('<p>one two</p>', true);

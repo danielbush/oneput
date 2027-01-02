@@ -152,7 +152,6 @@ export class EditorController {
 
   onFocusChange(focus: HTMLElement | null) {
     this.state.focusIndicator.setTarget(focus);
-    this.state.focusIndicator.showIndicator(!!focus);
     // Pre-tokenize line
     // If focus IS a TOKEN, then we handled it in onFocusRequest already.
     if (!this.state.cursor && focus && !isToken(focus)) {

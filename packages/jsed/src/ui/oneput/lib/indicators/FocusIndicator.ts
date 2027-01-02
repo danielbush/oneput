@@ -88,6 +88,7 @@ export class FocusIndicator {
   }
 
   showIndicator(bool: boolean): void {
+    if (bool === this.#showIndicator) return;
     this.#showIndicator = bool;
     this.#sync();
   }

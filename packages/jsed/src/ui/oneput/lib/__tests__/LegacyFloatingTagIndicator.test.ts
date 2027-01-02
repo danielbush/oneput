@@ -10,10 +10,7 @@ class NullObserver {
  * Builds an indicator with a label already set, ready to be pointed at a
  * target. The label drives the measured size, so it must precede the target.
  */
-function makeIndicator(
-  label: string,
-  opts: { offsetHeight?: number; offsetWidth?: number }
-): LegacyFloatingTagIndicator {
+function makeIndicator(label: string, opts: { offsetHeight?: number }): LegacyFloatingTagIndicator {
   const indicator = new LegacyFloatingTagIndicator(
     { getHeight: () => 768 },
     patchedCreateElement(opts),
@@ -51,37 +48,36 @@ function fakeElement(
 }
 
 /**
- * Creates a createElement that monkey-patches offsetHeight/offsetWidth
+ * Creates a createElement that monkey-patches offsetHeight
  * on the returned element (happy-dom returns 0 for layout measurements).
  */
-function patchedCreateElement(opts?: { offsetHeight?: number; offsetWidth?: number }) {
+function patchedCreateElement(opts?: { offsetHeight?: number }) {
   return (tagName: string) => {
     const el = document.createElement(tagName);
     Object.defineProperty(el, 'offsetHeight', { value: opts?.offsetHeight ?? 0 });
-    Object.defineProperty(el, 'offsetWidth', { value: opts?.offsetWidth ?? 0 });
     return el;
   };
 }
 
 /**
- * Parses the indicator's `transform` style into anchor coordinates and
- * directional modifiers, so tests can assert intent rather than the exact
- * string layout. The indicator writes `translate(<x>px, <y>px) [extras]`.
+ * Parses the indicator's `transform` style into anchor coordinates. The
+ * indicator writes `translate(<x>px, <y>px) [translateY(-100%)]`.
  */
 function parseTransform(transform: string | undefined): {
   x: number;
   y: number;
-  rightAligned: boolean;
   above: boolean;
 } {
   const match = transform?.match(
     /translate\(\s*(-?\d+(?:\.\d+)?)px\s*,\s*(-?\d+(?:\.\d+)?)px\s*\)/
   );
   if (!match) throw new Error(`expected translate(...) in transform, got: ${transform}`);
+  if (transform!.includes('translateX')) {
+    throw new Error(`unexpected translateX in LHS transform: ${transform}`);
+  }
   return {
     x: Number(match[1]),
     y: Number(match[2]),
-    rightAligned: transform!.includes('translateX(-100%)'),
     above: transform!.includes('translateY(-100%)')
   };
 }
@@ -107,31 +103,31 @@ describe('LegacyFloatingTagIndicator', () => {
   test('same node, changed in place, is measured again', () => {
     // arrange
     const label = document.createElement('b');
-    let width = 10;
+    let height = 10;
     const indicator = new LegacyFloatingTagIndicator(
       { getHeight: () => 768 },
       (tagName) => {
         const el = document.createElement(tagName);
-        Object.defineProperty(el, 'offsetWidth', { get: () => width });
+        Object.defineProperty(el, 'offsetHeight', { get: () => height });
         return el;
       },
       () => new NullObserver()
     );
     indicator.setLabel(label);
-    indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 5, right: 20 }));
+    indicator.setTarget(fakeElement('DIV', { top: 20, bottom: 100, left: 5, right: 20 }));
     indicator.showIndicator(true);
-    width = 40;
+    height = 40;
 
     // act
     indicator.setLabel(label);
 
     // assert
-    expect(parseTransform(indicator.element?.style.transform).rightAligned).toBe(false);
+    expect(parseTransform(indicator.element?.style.transform).above).toBe(false);
     indicator.destroy();
   });
 
   describe('positioning', () => {
-    it('sits above and right-aligned to a small element with space above', () => {
+    it('sits flush above the top-left of a small element with space above', () => {
       // arrange
       const target = fakeElement('DIV', { top: 200, bottom: 300, left: 50, right: 400 });
       const indicator = makeIndicator(target.tagName, { offsetHeight: 20 });
@@ -142,13 +138,24 @@ describe('LegacyFloatingTagIndicator', () => {
 
       // assert
       const t = parseTransform(indicator.element?.style?.transform);
-      expect(t.above).toBe(true);
-      expect(t.rightAligned).toBe(true);
-      expect(t.y).toBeLessThan(200); // above target.top
-      expect(t.x).toBe(400); // anchored to target.right
+      expect(t).toEqual({ x: 50, y: 200, above: true });
     });
 
-    it('drops below the element when there is no space above', () => {
+    it('sits above when the space above is exactly its height', () => {
+      // arrange
+      const target = fakeElement('DIV', { top: 20, bottom: 100, left: 50, right: 400 });
+      const indicator = makeIndicator(target.tagName, { offsetHeight: 20 });
+
+      // act
+      indicator.setTarget(target);
+      indicator.showIndicator(true);
+
+      // assert
+      const t = parseTransform(indicator.element?.style?.transform);
+      expect(t).toEqual({ x: 50, y: 20, above: true });
+    });
+
+    it('drops flush below the element when there is no space above', () => {
       // arrange
       const target = fakeElement('P', { top: 10, bottom: 60, left: 50, right: 400 });
       const indicator = makeIndicator(target.tagName, { offsetHeight: 20 });
@@ -159,13 +166,10 @@ describe('LegacyFloatingTagIndicator', () => {
 
       // assert
       const t = parseTransform(indicator.element?.style?.transform);
-      expect(t.above).toBe(false);
-      expect(t.rightAligned).toBe(true);
-      expect(t.y).toBeGreaterThan(60); // below target.bottom
-      expect(t.x).toBe(400);
+      expect(t).toEqual({ x: 50, y: 60, above: false });
     });
 
-    it('anchors inside the top-right corner of a tall element with top visible', () => {
+    it('anchors inside the top-left corner of a tall element with top visible', () => {
       // arrange
       const target = fakeElement('SECTION', { top: 100, bottom: 2000, left: 50, right: 800 });
       const indicator = makeIndicator(target.tagName, { offsetHeight: 20 });
@@ -176,11 +180,7 @@ describe('LegacyFloatingTagIndicator', () => {
 
       // assert
       const t = parseTransform(indicator.element?.style?.transform);
-      expect(t.above).toBe(false);
-      expect(t.rightAligned).toBe(true);
-      expect(t.y).toBeGreaterThanOrEqual(100); // inside the element, near the top
-      expect(t.y).toBeLessThan(200);
-      expect(t.x).toBe(800);
+      expect(t).toEqual({ x: 50, y: 100, above: false });
     });
 
     it('pins to the viewport top when the element top has scrolled past', () => {
@@ -194,16 +194,13 @@ describe('LegacyFloatingTagIndicator', () => {
 
       // assert
       const t = parseTransform(indicator.element?.style?.transform);
-      expect(t.above).toBe(false);
-      expect(t.rightAligned).toBe(true);
-      expect(t.y).toBeGreaterThanOrEqual(0); // visible
-      expect(t.y).toBeLessThan(50); // near the viewport top, not scrolled with the element
+      expect(t).toEqual({ x: 50, y: 0, above: false });
     });
 
-    it('flips to left-aligned when the element is too narrow for a right anchor', () => {
+    it('stays on screen when the element starts left of the viewport', () => {
       // arrange
-      const target = fakeElement('SPAN', { top: 200, bottom: 300, left: 5, right: 20 });
-      const indicator = makeIndicator(target.tagName, { offsetHeight: 20, offsetWidth: 40 });
+      const target = fakeElement('DIV', { top: 200, bottom: 300, left: -30, right: 400 });
+      const indicator = makeIndicator(target.tagName, { offsetHeight: 20 });
 
       // act
       indicator.setTarget(target);
@@ -211,8 +208,7 @@ describe('LegacyFloatingTagIndicator', () => {
 
       // assert
       const t = parseTransform(indicator.element?.style?.transform);
-      expect(t.rightAligned).toBe(false);
-      expect(t.x).toBe(5); // anchored to target.left
+      expect(t).toEqual({ x: 0, y: 200, above: true });
     });
   });
 
@@ -252,12 +248,12 @@ describe('LegacyFloatingTagIndicator', () => {
       indicator.showIndicator(true);
 
       // act & assert
-      rect.right = 300;
+      rect.left = 80;
       window.dispatchEvent(new Event('resize'));
       expect(indicator.element?.style.display).toBe('none');
       vi.advanceTimersByTime(100);
       expect(indicator.element?.style.display).toBe('');
-      expect(parseTransform(indicator.element?.style.transform).x).toBe(300);
+      expect(parseTransform(indicator.element?.style.transform).x).toBe(80);
 
       indicator.destroy();
     });
@@ -298,11 +294,11 @@ describe('LegacyFloatingTagIndicator', () => {
       document.dispatchEvent(new Event('scroll'));
 
       // act & assert
-      indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 50, right: 600 }));
+      indicator.setTarget(fakeElement('DIV', { top: 200, bottom: 300, left: 90, right: 600 }));
       expect(indicator.element?.style.display).toBe('none');
       vi.advanceTimersByTime(100);
       expect(indicator.element?.style.display).toBe('');
-      expect(parseTransform(indicator.element?.style.transform).x).toBe(600);
+      expect(parseTransform(indicator.element?.style.transform).x).toBe(90);
 
       indicator.destroy();
     });

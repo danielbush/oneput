@@ -65,7 +65,7 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
 
   /** The badge span itself. Created lazily on first show. */
   #span: HTMLElement | null = null;
-  #cachedSize: { w: number; h: number } | null = null;
+  #cachedHeight: number | null = null;
 
   /** Non-null while the debounce is pending. */
   #scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -118,7 +118,7 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
     // A node may have changed in place, so only an equal string is skipped.
     if (typeof label === 'string' && label === this.#label) return;
     this.#label = label;
-    this.#cachedSize = null;
+    this.#cachedHeight = null;
     if (this.#showIndicator) {
       this.#render();
     }
@@ -192,13 +192,13 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
 
     this.#span.style.display = '';
 
-    if (this.#cachedSize === null) {
+    if (this.#cachedHeight === null) {
       // Mount a copy: appending the caller's node would move it, or empty a fragment.
       this.#span.replaceChildren(
         typeof this.#label === 'string' ? this.#label : this.#label.cloneNode(true)
       );
       // Forced layout to measure — only when the label changes, not per frame.
-      this.#cachedSize = { w: this.#span.offsetWidth, h: this.#span.offsetHeight };
+      this.#cachedHeight = this.#span.offsetHeight;
     }
 
     this.#position(target);
@@ -209,40 +209,42 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
    * write. Safe to call on every animation frame.
    */
   #position(target: HTMLElement): void {
-    if (!this.#span || !this.#cachedSize) return;
+    if (!this.#span || this.#cachedHeight === null) return;
 
     const rect = target.getBoundingClientRect();
     const viewportHeight = this.viewport.getHeight();
-    const { w: indicatorWidth, h: indicatorHeight } = this.#cachedSize;
 
-    const leftAligned = rect.right - indicatorWidth < 0;
-    const x = leftAligned ? rect.left : rect.right;
+    // Keeps the badge on screen when the target starts left of the viewport.
+    const x = Math.max(0, rect.left);
 
     const topVisible = rect.top >= 0;
     const fitsInViewport = rect.bottom <= viewportHeight;
-    const canFitAbove = rect.top - 5 >= indicatorHeight;
+    const canFitAbove = rect.top >= this.#cachedHeight;
 
     let y: number;
     let extra = '';
+    let placement: 'above' | 'below' | 'inside';
 
     if (topVisible && fitsInViewport && canFitAbove) {
       // Case 1: Small element fully in viewport with space above — position above
-      y = rect.top - 5;
-      extra = leftAligned ? 'translateY(-100%)' : 'translateY(-100%) translateX(-100%)';
+      y = rect.top;
+      extra = 'translateY(-100%)';
+      placement = 'above';
     } else if (topVisible && fitsInViewport) {
       // Case 1b: Small element, not enough space above — position below
-      y = rect.bottom + 5;
-      extra = leftAligned ? '' : 'translateX(-100%)';
+      y = rect.bottom;
+      placement = 'below';
     } else if (topVisible) {
-      // Case 2: Large element, top visible — anchor inside top-right corner
-      y = rect.top + 5;
-      extra = leftAligned ? '' : 'translateX(-100%)';
+      // Case 2: Large element, top visible — anchor inside top-left corner
+      y = rect.top;
+      placement = 'inside';
     } else {
       // Case 3: Top scrolled past viewport — pin to viewport top
-      y = 5;
-      extra = leftAligned ? '' : 'translateX(-100%)';
+      y = 0;
+      placement = 'inside';
     }
 
+    this.#span.dataset.placement = placement;
     this.#span.style.transform = `translate(${x}px, ${y}px) ${extra}`;
   }
 
@@ -255,6 +257,6 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
       this.#span.remove();
       this.#span = null;
     }
-    this.#cachedSize = null;
+    this.#cachedHeight = null;
   }
 }

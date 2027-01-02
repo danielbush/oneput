@@ -202,6 +202,14 @@ Caret pulsing underline indicator
 }
 /* #endregion */
 
+/* #region paste-ready */
+/* An inline paste is pending: mark wherever the CURSOR is. */
+.jsed-paste-ready .jsed-token-focus {
+  outline: 1.5px dashed var(--jsed-paste-ready-outline-color, var(--jsed-token-focus-bg));
+  outline-offset: 2px;
+}
+/* #endregion */
+
 /* #region selection */
 .jsed-selection {
   background-color: var(--jsed-selection-bg);

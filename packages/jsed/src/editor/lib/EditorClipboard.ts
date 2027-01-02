@@ -5,6 +5,7 @@ import type {
 } from './EditorState.js';
 import { JSED_MARCHING_ANTS_CLASS } from '../../lib/core/taxonomy.js';
 import { removeMarchingAnts } from '../../lib/ops/marchingAnts.js';
+import { addPasteReady, removePasteReady } from '../../lib/ops/pasteReady.js';
 
 export type ElementClipboardEntry = { kind: 'element'; source: HTMLElement; isCopy: boolean };
 export type ClipboardEntry =
@@ -19,7 +20,8 @@ type ClipboardHost = Pick<EditorState, 'document' | 'nav' | 'cursor' | 'eventsEm
  * Holds the pending cut/copy.
  *
  * An element entry points into the document: it is marked, pasted once, and cancelled if its source
- * changes first. An inline entry is a detached copy: it stays until replaced or cleared.
+ * changes first. An inline entry is a detached copy: it stays until replaced or cleared, and the
+ * document root is marked paste-ready meanwhile.
  */
 export class EditorClipboard {
   static create(host: ClipboardHost) {
@@ -36,7 +38,10 @@ export class EditorClipboard {
     return this.pending;
   }
 
-  /** Replace the pending entry. An element entry's source gets marching ants. */
+  /**
+   * Replace the pending entry. An element entry's source gets marching ants; an inline entry marks
+   * the document root paste-ready.
+   */
   set(entry: ClipboardEntry): void {
     this.clear();
     this.version++;
@@ -44,6 +49,8 @@ export class EditorClipboard {
     if (entry.kind === 'element') {
       entry.source.classList.add(JSED_MARCHING_ANTS_CLASS);
       this.watch();
+    } else {
+      addPasteReady(this.host.document.root);
     }
     this.host.eventsEmitter.emitClipboardChange(true);
   }
@@ -56,6 +63,8 @@ export class EditorClipboard {
     }
     if (this.pending.kind === 'element') {
       removeMarchingAnts(this.pending.source);
+    } else {
+      removePasteReady(this.host.document.root);
     }
     this.pending = null;
     this.host.eventsEmitter.emitClipboardChange(false);

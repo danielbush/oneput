@@ -127,6 +127,25 @@ export class EditorCursorOps {
     return true;
   }
 
+  /** A short plain-text label for the pending inline copy, or null when there is none. */
+  getClipboardPreview(maxLength = 30): string | null {
+    const entry = this.state.clipboard.entry;
+    if (entry?.kind !== 'inline') {
+      return null;
+    }
+    if (maxLength <= 0) {
+      return '';
+    }
+    const text = entry.content.textContent!.replace(/\s+/g, ' ').trim();
+    // Without text, an inline copy holds at least one element: see `extractInline`.
+    const label =
+      text ||
+      (entry.content.querySelector('img') ? 'image' : entry.content.firstElementChild!.localName);
+    // By code point, so a surrogate pair is never cut in half.
+    const chars = Array.from(label);
+    return chars.length > maxLength ? `${chars.slice(0, maxLength - 1).join('')}…` : label;
+  }
+
   canCut(): boolean {
     return !this.state.readOnly && this.canCopy();
   }

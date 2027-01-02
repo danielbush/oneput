@@ -314,7 +314,7 @@ Tokens and Text and whitespace
 jsed's CSS is in two groups. A theme changes both of them by setting variables: `--theme-*` from Oneput's theme, or the `--jsed-*` variables made from them (in the `jsed.defaults` layer of `src/styles/jsed-defaults.css`). The groups differ in how a consumer can restyle their rules.
 
 - **JSED_EDIT_CSS**
-  — what jsed draws on or over the document to show what the user edits: the FOCUS outline, the TOKEN focus, the CURSOR_STATE markers, CURSOR_GAP, the selection, the marching ants and the tag indicator. The elements are IGNORABLE's or classes on the document's own elements.
+  — what jsed draws on or over the document to show what the user edits: the FOCUS outline, the TOKEN focus, the CURSOR_STATE markers, CURSOR_GAP, the selection, the marching ants, the paste-ready cue and the tag indicator. The elements are IGNORABLE's or classes on the document's own elements.
   - The rules are not in a layer, so a document's own CSS (e.g. `* { outline: none }`) cannot remove them.
   - Source of truth: the unlayered rules in `src/styles/jsed-defaults.css`.
 - **JSED_CHROME_CSS**

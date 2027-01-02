@@ -17,6 +17,7 @@ import {
 } from '../../../test/util.js';
 import {
   convertWrapper,
+  getRemovalTargets,
   redoConvertWrapper,
   redoRemoveWrappers,
   removeSelectionWrappers,
@@ -29,6 +30,25 @@ import { removeArtifacts } from '../document.js';
 function getWrapper(root: HTMLElement): HTMLElement {
   return root.querySelector(`.${JSED_SELECTION_CLASS}`) as HTMLElement;
 }
+
+describe('getRemovalTargets', () => {
+  test.each([
+    ['TOKENs and ANCHORs', p(sel(t('a'), s(), a())), ['SPAN', 'SPAN']],
+    ['void in a wrapper', p(sel(t('a'), '<br>')), ['SPAN', 'BR']],
+    ['void between wrappers', p(sel(t('a')), '<br>', sel(t('b'))), ['SPAN', 'BR', 'SPAN']],
+    ['void outside the wrappers', p('<br>', sel(t('a')), '<br>'), ['SPAN']]
+  ])('%s', (_, html, expected) => {
+    // arrange
+    const root = makeRawRoot(html);
+    const wrappers = Array.from(root.querySelectorAll<HTMLElement>(`.${JSED_SELECTION_CLASS}`));
+
+    // act
+    const targets = getRemovalTargets(wrappers);
+
+    // assert
+    expect(targets.map((el) => el.tagName)).toEqual(expected);
+  });
+});
 
 describe('removeWrappers', () => {
   test('partially encloses an element content', () => {

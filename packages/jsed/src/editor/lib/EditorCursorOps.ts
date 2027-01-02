@@ -3,6 +3,7 @@ import type { Cursor } from '../../cursor/Cursor.js';
 import * as space from '../../lib/ops/space.js';
 import { isAnchor } from '../../lib/core/taxonomy.js';
 import { extractInline } from '../../lib/ops/fragment.js';
+import { getRemovalTargets } from '../../lib/ops/selection.js';
 
 /**
  * Ops perfomed "at" the CURSOR.
@@ -100,16 +101,17 @@ export class EditorCursorOps {
     return false;
   }
 
-  // #region copy/paste inline
+  // #region cut/copy/paste inline
 
-  /** The authored LINE_SIBLINGs of the SELECTION, or the one under the CURSOR. */
+  /** What deleting the SELECTION, or what is under the CURSOR, would take out, bar ANCHORs. */
   private getCopyTargets(): HTMLElement[] {
     const cursor = this.state.cursor;
     if (!cursor) {
       return [];
     }
-    const siblings = cursor.getSelection()?.getLineSiblings() ?? [cursor.getPlace()];
-    return siblings.filter((el) => !isAnchor(el));
+    const selection = cursor.getSelection();
+    const targets = selection ? getRemovalTargets(selection.getWrappers()) : [cursor.getPlace()];
+    return targets.filter((el) => !isAnchor(el));
   }
 
   canCopy(): boolean {
@@ -122,6 +124,29 @@ export class EditorCursorOps {
       return false;
     }
     this.state.clipboard.set({ kind: 'inline', content });
+    return true;
+  }
+
+  canCut(): boolean {
+    return !this.state.readOnly && this.canCopy();
+  }
+
+  /** Copy, then delete the SELECTION or what is under the CURSOR in one undo step. */
+  cut(): boolean {
+    if (!this.canCut()) {
+      return false;
+    }
+    // Extract before the delete takes the content out of the document.
+    const content = extractInline(this.getCopyTargets(), this.state.uniqueAttributes);
+    const cursor = this.state.cursor!;
+    if (!content || !cursor.delete()) {
+      return false;
+    }
+    this.state.clipboard.set({ kind: 'inline', content });
+    this.state.eventsEmitter.emitTextChange({
+      type: 'token-text-change',
+      token: cursor.getPlace()
+    });
     return true;
   }
 

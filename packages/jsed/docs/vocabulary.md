@@ -113,7 +113,8 @@ Both the CURSOR and FOCUS represent 2 different ways of navigating the DOM. We c
 
 - **UNIQUE_ATTRIBUTES**
   — attributes that uniquely identify a single element: `id`, plus any extra names the host configures via `uniqueAttributes` (e.g. `data-idable`).
-  - **Cut-paste** keeps them (the element is moved, not duplicated); **copy-paste** strips them from the pasted copy.
+  - **FOCUS cut-paste** keeps them (the element is moved, not duplicated); **FOCUS copy-paste** strips them from the pasted copy.
+  - **Inline cut** and **inline copy** (CURSOR) both strip them: the EditorClipboard holds a detached copy. Inline cut removes the SELECTION or TOKEN immediately, in 1 undo step; undo leaves the copy in place. Inline paste can be repeated.
   - **Convert** preserves them (along with other authored attributes) on the converted element.
   - **Split** strips them from the newly created peer — except when splitting before the first content of an element (e.g. pressing Enter before `hello` in `<p data-idable="u1">hello</p>`), which leaves the original element empty and moves its content into the new peer after it; in that case the attributes move to the peer that holds the content.
 

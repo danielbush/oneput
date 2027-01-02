@@ -223,22 +223,28 @@ export class LegacyFloatingTagIndicator implements FloatingTagIndicator {
 
     let y: number;
     let extra = '';
+    let placement: 'above' | 'below' | 'inside';
 
     if (topVisible && fitsInViewport && canFitAbove) {
       // Case 1: Small element fully in viewport with space above — position above
       y = rect.top;
       extra = 'translateY(-100%)';
+      placement = 'above';
     } else if (topVisible && fitsInViewport) {
       // Case 1b: Small element, not enough space above — position below
       y = rect.bottom;
+      placement = 'below';
     } else if (topVisible) {
       // Case 2: Large element, top visible — anchor inside top-left corner
       y = rect.top;
+      placement = 'inside';
     } else {
       // Case 3: Top scrolled past viewport — pin to viewport top
       y = 0;
+      placement = 'inside';
     }
 
+    this.#span.dataset.placement = placement;
     this.#span.style.transform = `translate(${x}px, ${y}px) ${extra}`;
   }
 

@@ -103,6 +103,23 @@
   border-radius: var(--jsed-tag-indicator-radius);
 }
 
+.jsed-tag-indicator[data-placement='above'],
+.jsed-tag-indicator-css {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.jsed-tag-indicator[data-placement='below'] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.jsed-tag-indicator[data-placement='inside'] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 .jsed-tag-indicator-css {
   position: fixed;
   position-anchor: --jsed-element-indicator;

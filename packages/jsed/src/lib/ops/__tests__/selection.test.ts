@@ -359,6 +359,29 @@ describe('removeWrappers INLINE_OPAQUE and void elements', () => {
 });
 
 describe('removeWrappers markers', () => {
+  test('seeded from what was removed, not the parent', () => {
+    // arrange
+    const root = makeRawRoot(p(t('x'), s(), sel(t('a'), s(), t('b')), s(), t('d')));
+
+    // act
+    const op = removeWrappers([getWrapper(root)], root);
+
+    // assert
+    expect([op.firstMarker?.textContent, op.lastMarker?.textContent]).toEqual(['a', 'b']);
+  });
+
+  test('a removed void leaves its DELETE_MARKER', () => {
+    // arrange
+    const root = makeRawRoot(p(t('x'), sel('<br>'), t('d')));
+
+    // act
+    const op = removeWrappers([getWrapper(root)], root);
+
+    // assert
+    const marker = op.removedInlineOpaques[0].deleted.marker;
+    expect([op.firstMarker, op.lastMarker]).toEqual([marker, marker]);
+  });
+
   test('nested deletions: markers resolve to the surviving outermost marker', () => {
     // arrange
     const root = makeRawRoot(

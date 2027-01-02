@@ -9,5 +9,10 @@ export { type EditorError, type SerializeElementError } from './editor/index.js'
 export type { TransactionOptions } from './undo/transaction.js';
 export { tokenizeLineAt } from './lib/ops/tokenize.js';
 export { NavCrumbs } from './ui/oneput/lib/navcrumb/NavCrumbs.js';
-export { type JsedActionId, JsedAction, jsedKeyBindings } from './ui/index.js';
+export {
+  type FocusIndicatorLabelRenderer,
+  type JsedActionId,
+  JsedAction,
+  jsedKeyBindings
+} from './ui/index.js';
 export { icons, iconData } from './ui/oneput/lib/icons.js';

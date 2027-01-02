@@ -16,7 +16,12 @@ import {
 } from '../../../test/util.js';
 import { getValue } from '../../../lib/ops/token.js';
 import { Tokenizer } from '../../../lib/ops/Tokenizer.js';
-import { isOpaque, isToken, JSED_IGNORE_CLASS } from '../../../lib/core/taxonomy.js';
+import {
+  isOpaque,
+  isToken,
+  JSED_ELEMENT_INDICATOR,
+  JSED_IGNORE_CLASS
+} from '../../../lib/core/taxonomy.js';
 import type { JsedDocument } from '../../../JsedDocument.js';
 import { Controller } from '@oneput/oneput';
 
@@ -28,6 +33,62 @@ function createNullEditor(doc: JsedDocument): Editor {
 }
 
 describe('Editor', () => {
+  test('indicator label follows a patched attribute', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'one'));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.setIndicatorLabelRenderer((el, label) => el.getAttribute('title') ?? label);
+
+    // act
+    editor.focusOps.patchElement(byId(doc, 'p1'), { attributes: { title: 'named' } });
+
+    // assert
+    const badge = document.querySelector<HTMLElement>(`.${JSED_ELEMENT_INDICATOR}`);
+    expect(badge?.innerText).toBe('named');
+    editor.destroy();
+  });
+
+  test('throwing label renderer keeps the patch undoable', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'one'));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.setIndicatorLabelRenderer(() => {
+      throw new Error('renderer');
+    });
+
+    // act
+    editor.focusOps.patchElement(byId(doc, 'p1'), { attributes: { title: 'named' } });
+
+    // assert
+    const badge = document.querySelector<HTMLElement>(`.${JSED_ELEMENT_INDICATOR}`);
+    expect(badge?.innerText).toBe('P');
+    expect(editor.canUndo()).toBe(true);
+    editor.undo();
+    expect(byId(doc, 'p1').hasAttribute('title')).toBe(false);
+    editor.destroy();
+  });
+
+  test('indicator label follows a rolled back transaction', () => {
+    // arrange
+    const doc = makeRoot(p({ id: 'p1' }, 'one'));
+    const editor = createNullEditor(doc);
+    editor.start();
+    editor.setIndicatorLabelRenderer((el, label) => el.getAttribute('title') ?? label);
+
+    // act
+    editor.transaction({ undoable: true }, () => {
+      editor.focusOps.patchElement(byId(doc, 'p1'), { attributes: { title: 'named' } });
+      return false;
+    });
+
+    // assert
+    const badge = document.querySelector<HTMLElement>(`.${JSED_ELEMENT_INDICATOR}`);
+    expect(badge?.innerText).toBe('P');
+    editor.destroy();
+  });
+
   describe('transaction', () => {
     it('commits several operations as one undo and redo', () => {
       // arrange

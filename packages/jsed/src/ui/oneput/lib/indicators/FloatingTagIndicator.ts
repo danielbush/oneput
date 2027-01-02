@@ -13,8 +13,8 @@ export interface FloatingTagIndicator {
   /** Element the badge tracks. `null` detaches it. */
   setTarget(el: HTMLElement | null): void;
 
-  /** Text the badge renders. */
-  setLabel(label: string): void;
+  /** Text, or a node the badge renders a copy of. Strings are never parsed as HTML. */
+  setLabel(label: string | Node): void;
 
   /** Show or hide the badge. */
   showIndicator(bool: boolean): void;

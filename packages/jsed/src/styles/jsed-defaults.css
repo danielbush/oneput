@@ -90,6 +90,9 @@
  */
 
 .jsed-tag-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   background-color: var(--jsed-tag-indicator-bg);
   padding: var(--jsed-tag-indicator-padding);
   font-size: var(--jsed-tag-indicator--fontsize);

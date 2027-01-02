@@ -11,11 +11,17 @@ import { LegacyFloatingTagIndicator } from './LegacyFloatingTagIndicator.js';
 export type FocusIndicatorMode = 'none' | 'legacy' | 'css';
 
 /**
+ * Lets the host app choose what the badge shows for a FOCUSABLE; `defaultLabel`
+ * is what jsed would show.
+ */
+export type FocusIndicatorLabelRenderer = (el: HTMLElement, defaultLabel: string) => string | Node;
+
+/**
  * Shows the user where FOCUS is, as a badge floating over the focused element.
  *
  * This is the only layer that knows what the badge *means*. It resolves a TOKEN
  * to its parent FOCUSABLE, decides the label (the tag name, or `implicit line`
- * for an IMPLICIT_LINE), and picks which {@link FloatingTagIndicator} renders
+ * for an IMPLICIT_LINE, unless the host renders its own), and picks which {@link FloatingTagIndicator} renders
  * it. The renderers know nothing about FOCUS or the jsed taxonomy — they just
  * glue a label to an element.
  */
@@ -38,6 +44,7 @@ export class FocusIndicator {
   #element: HTMLElement | null = null;
   #showIndicator = false;
   #mode: FocusIndicatorMode = 'legacy';
+  #labelRenderer: FocusIndicatorLabelRenderer | null = null;
 
   constructor(
     private legacy: FloatingTagIndicator,
@@ -69,6 +76,17 @@ export class FocusIndicator {
     this.#sync();
   }
 
+  /** Use a host label; `null` restores the default. */
+  setLabelRenderer(renderer: FocusIndicatorLabelRenderer | null): void {
+    this.#labelRenderer = renderer;
+    this.#sync();
+  }
+
+  /** Redraw the badge after something its label depends on has changed. */
+  refresh(): void {
+    this.#sync();
+  }
+
   showIndicator(bool: boolean): void {
     this.#showIndicator = bool;
     this.#sync();
@@ -92,13 +110,30 @@ export class FocusIndicator {
     }
   }
 
+  /** The host's label, or `defaultLabel` so that a failing renderer never interrupts an edit. */
+  #resolveLabel(el: HTMLElement, defaultLabel: string): string | Node {
+    if (!this.#labelRenderer) return defaultLabel;
+    try {
+      const label = this.#labelRenderer(el, defaultLabel);
+      // Try the mount now: a hidden badge would only fail later, outside this guard.
+      document
+        .createElement('span')
+        .append(typeof label === 'string' ? label : label.cloneNode(true));
+      return label;
+    } catch (error) {
+      console.error(error);
+      return defaultLabel;
+    }
+  }
+
   /** Push the current target, label, and visibility at the active renderer. */
   #sync(): void {
     const active = this.#active;
     if (!active) return;
     active.setTarget(this.#element);
     if (this.#element) {
-      active.setLabel(isImplicitLine(this.#element) ? 'implicit line' : this.#element.tagName);
+      const defaultLabel = isImplicitLine(this.#element) ? 'implicit line' : this.#element.tagName;
+      active.setLabel(this.#resolveLabel(this.#element, defaultLabel));
     }
     active.showIndicator(this.#showIndicator && !!this.#element);
   }

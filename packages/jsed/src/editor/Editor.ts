@@ -1,4 +1,5 @@
 import { Nav } from '../focus/Nav.js';
+import type { FocusIndicatorLabelRenderer } from '../ui/index.js';
 import type { JsedDocument } from '../types.js';
 import type { UserInput } from '../input/UserInput.js';
 import { EditorFocusOps } from './lib/EditorFocusOps.js';
@@ -143,6 +144,11 @@ export class Editor {
   undo = () => this.state.ops.undo();
   redo = () => this.state.ops.redo();
   scrollActiveTargetIntoView = () => this.state.ops.scrollActiveTargetIntoView();
+  /** Let the host choose the FOCUS badge content; `null` restores the default. */
+  setIndicatorLabelRenderer = (renderer: FocusIndicatorLabelRenderer | null) =>
+    this.state.focusIndicator.setLabelRenderer(renderer);
+  /** Redraw the FOCUS badge after changing, outside the editor, what its label depends on. */
+  refreshIndicator = () => this.state.focusIndicator.refresh();
   enableElementIndicator = (bool: boolean) => this.state.enableElementIndicator(bool);
   get elementIndicatorEnabled() {
     return this.state.elementIndicatorEnabled;

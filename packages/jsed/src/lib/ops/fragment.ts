@@ -1,10 +1,11 @@
 import { sanitiseDocumentNodes } from '@oneput/safe-html';
-import { isLeaf } from '../core/dom-rules.js';
+import { canHoldContent, isLeaf } from '../core/dom-rules/html-content.js';
 import { getLine } from '../core/line.js';
 import {
   isAnchor,
   isImplicitLine,
   isInlineFlow,
+  isLine,
   isOpaque,
   isSelectionWrapper
 } from '../core/taxonomy.js';
@@ -86,4 +87,47 @@ function hasContent(holder: HTMLElement): boolean {
   return Array.from(holder.querySelectorAll('*')).some(
     (el) => isOpaque(el) || isLeaf(el.localName)
   );
+}
+
+/**
+ * Adapt the detached inline `run` for pasting inside `parent`, which must be in the document: no
+ * link inside a link, no outer element that repeats an inline ancestor (`<em><em>`), and no outer
+ * element that `parent` cannot hold.
+ *
+ * Returns false when the run cannot legally go there.
+ */
+export function conformInlinePaste(run: Element, parent: Element): boolean {
+  if (Element.prototype.closest.call(parent, 'a')) {
+    for (const link of run.querySelectorAll('a')) {
+      if (!isInOpaque(link)) link.replaceWith(...link.childNodes);
+    }
+    // jsed does not edit inside an OPAQUE, so a link left there refuses the paste.
+    if (run.querySelector('a')) return false;
+  }
+
+  const ancestorTags = new Set<string>();
+  for (let el: Element | null = parent; el && !isLine(el); el = el.parentElement) {
+    ancestorTags.add(el.localName);
+  }
+  let node = run.firstChild;
+  while (node) {
+    if (node instanceof Element && !isOpaque(node) && ancestorTags.has(node.localName)) {
+      // The unwrapped children are outer elements now, so check them too.
+      const next = node.firstChild ?? node.nextSibling;
+      node.replaceWith(...node.childNodes);
+      node = next;
+    } else {
+      node = node.nextSibling;
+    }
+  }
+  return Array.from(run.children).every((child) =>
+    canHoldContent(parent.localName, child.localName)
+  );
+}
+
+function isInOpaque(el: Element): boolean {
+  for (let p: Element | null = el; p; p = p.parentElement) {
+    if (isOpaque(p)) return true;
+  }
+  return false;
 }

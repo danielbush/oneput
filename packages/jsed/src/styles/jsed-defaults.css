@@ -24,7 +24,7 @@
     --jsed-focus-sibling-outline-style: none;
     --jsed-focus-sibling-outline-width: 0.75px;
     --jsed-focus-sibling-outline-offset: 0px;
-    --jsed-tag-indicator--fontsize: 8px;
+    --jsed-tag-indicator--fontsize: 16px;
   }
 
   /*
@@ -107,10 +107,10 @@
   position: fixed;
   position-anchor: --jsed-element-indicator;
   top: anchor(top);
-  left: anchor(right);
-  transform-origin: 100% 100%;
-  transform: translate(-100%, -100%) scale(var(--jsed-zoom, 1));
-  margin-top: -5px;
+  left: max(0px, anchor(left));
+  transform-origin: 0% 100%;
+  transform: translate(0, -100%) scale(var(--jsed-zoom, 1));
+  margin-top: 0;
   z-index: 99999;
 }
 

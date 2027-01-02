@@ -1,9 +1,10 @@
-import type { AppActions, AppObject, Controller } from '@oneput/oneput';
+import type { AppActions, AppObject, Controller, FlexParams } from '@oneput/oneput';
 import { OneputAction } from '@oneput/oneput/shared/actions/OneputAction.js';
 import { OneputActionProvider } from '@oneput/oneput/shared/actions/OneputActionProvider.js';
 import { Editor, jsedKeyBindings, NavCrumbs, type JsedDocument } from '@oneput/jsed';
 import { Layout, type LayoutSettings } from '../../layout.js';
 import { implicitLineMenuRows, tagPickerMenuRows } from '../tagPicker/menuRow.js';
+import { clipboardChip } from './clipboardChip.js';
 import { editorMenuRows } from './menu.js';
 
 /** The screen for editing one document. */
@@ -30,7 +31,7 @@ export class EditorUI implements AppObject {
 
   layout = {
     layout: (ctl: Controller, params: LayoutSettings) =>
-      Layout.create(ctl, params, () => this.navCrumbs.getUI()),
+      Layout.create(ctl, params, () => this.innerUI()),
     params: { menuTitle: 'Editing' } satisfies LayoutSettings
   };
 
@@ -92,6 +93,16 @@ export class EditorUI implements AppObject {
       ...tagPickerMenuRows(this.ctl, this.editor)
     ]
   });
+
+  /** The nav crumbs, with the clipboard chip after them while there is a copy to show. */
+  private innerUI(): FlexParams {
+    const crumbs = this.navCrumbs.getUI();
+    const preview = this.editor.cursorOps.getClipboardPreview();
+    if (preview === null) {
+      return crumbs;
+    }
+    return { ...crumbs, children: [...crumbs.children!, clipboardChip(preview)] };
+  }
 
   /** Clipboard shortcuts at FOCUS exist only while they can act, so native copy and paste still work. */
   private clipboardActions(): AppActions {
@@ -184,7 +195,11 @@ export class EditorUI implements AppObject {
       onTextChange: () => this.refresh(),
       onElementChange: () => this.refresh(),
       onReadOnlyChange: () => this.refresh(),
-      onClipboardChange: () => this.refresh()
+      onClipboardChange: () => {
+        this.refresh();
+        // The clipboard chip follows the clipboard.
+        this.ctl.ui.invalidate();
+      }
     });
   }
 

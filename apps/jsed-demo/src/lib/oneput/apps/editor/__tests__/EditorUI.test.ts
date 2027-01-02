@@ -445,3 +445,48 @@ describe('EditorUI CURSOR clipboard', () => {
     expect(editorUI.editor.focusOps.canPaste()).toBe(true);
   });
 });
+
+/** The clipboard chip's icon, text and hint, if it is showing. */
+function chip() {
+  const found = ctl.currentProps.innerUI?.children?.find(
+    (child) => child && child.id === 'clipboard-chip'
+  );
+  return found && found.type === 'hflex' ? JSON.stringify(found.children) : undefined;
+}
+
+describe('EditorUI clipboard chip', () => {
+  it('is absent with nothing copied', async () => {
+    // arrange & act
+    await editText('foo bar');
+
+    // assert
+    expect(chip()).toBeUndefined();
+  });
+
+  it.each([
+    ['copy', 'c'],
+    ['cut', 'x']
+  ])('shows the preview after %s', async (_, key) => {
+    // arrange
+    await editText('foo bar');
+
+    // act
+    await shortcut(key);
+
+    // assert
+    expect(chip()).toContain('"textContent":"foo"');
+  });
+
+  it('goes when Escape cancels the paste', async () => {
+    // arrange
+    await editText('foo bar');
+    await shortcut('c');
+    expect(chip()).toBeDefined();
+
+    // act
+    await ctl.simulateKey('Escape');
+
+    // assert
+    expect(chip()).toBeUndefined();
+  });
+});

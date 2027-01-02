@@ -10,7 +10,12 @@ import {
   getPreviousNodeSibling,
   getPreviousTokenSibling
 } from '../../lib/core/sibling.js';
-import { isAnchor, isToken, JSED_IMPLICIT_CLASS } from '../../lib/core/taxonomy.js';
+import {
+  isAnchor,
+  isToken,
+  JSED_IMPLICIT_CLASS,
+  JSED_OPAQUE_CLASS
+} from '../../lib/core/taxonomy.js';
 import { removeArtifacts } from '../../lib/ops/document.js';
 import { isEmpty } from '../../lib/ops/focusable/empty.js';
 import { containsSelection } from '../../lib/ops/selection.js';
@@ -46,7 +51,7 @@ function fuzzParameters<T>(examples: T[]): fc.Parameters<T> {
 const textArb = fc.constantFrom('one', 'two', 'one two', 'three four five', 'foo.bar', 'a-b');
 const inlineArb = fc.oneof(
   textArb,
-  fc.constantFrom('<img alt="x">', '<br>'),
+  fc.constantFrom('<img alt="x">', '<br>', `<span class="${JSED_OPAQUE_CLASS}">badge</span>`),
   fc
     .tuple(fc.constantFrom('em', 'strong', 'code'), textArb)
     .map(([tag, text]) => `<${tag}>${text}</${tag}>`),
@@ -168,7 +173,7 @@ let inlineStyle: HTMLStyleElement;
 beforeAll(() => {
   // See INLINE_COMPUTED_STYLE for happy-dom's missing inline defaults.
   inlineStyle = document.createElement('style');
-  inlineStyle.textContent = 'a, em, strong, img, br { display: inline; }';
+  inlineStyle.textContent = `a, em, strong, img, br, span.${JSED_OPAQUE_CLASS} { display: inline; }`;
   document.head.append(inlineStyle);
 });
 afterAll(() => inlineStyle.remove());
@@ -201,7 +206,7 @@ test('undo and redo restore document content and focus through mixed edits', tes
             focus,
             elements: [
               ...doc.root.querySelectorAll<HTMLElement>(
-                `p, h2, ul, li, a, em, strong, code, img, br, blockquote, .${JSED_IMPLICIT_CLASS}`
+                `p, h2, ul, li, a, em, strong, code, img, br, blockquote, .${JSED_IMPLICIT_CLASS}, .${JSED_OPAQUE_CLASS}`
               )
             ]
           };

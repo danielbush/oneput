@@ -186,6 +186,8 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
   // Partition now: a removed TOKEN is IGNORABLE and no longer answers `isToken`.
   const tokens = selected.filter(isToken);
   const opaques = selected.filter(isInlineOpaqueOrVoid);
+  // Normalization may drop a removed ANCHOR, so it cannot mark where the removal was.
+  const authored = selected.filter((el) => !isAnchor(el));
   // Removal keeps one gap between its neighbours, so gaps inside the
   // selection go first or one of them is left behind.
   const innerSeparators = selected
@@ -234,9 +236,12 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
   const [first, ...rest] = toNormalize;
   const changes = first ? normalize(first, ...rest) : new NormalizationChanges();
 
+  // A removed TOKEN stays where it was; other removed elements leave a DELETE_MARKER.
+  const leftBehind = (el: HTMLElement) =>
+    removedInlineOpaques.find((op) => op.deleted.element === el)?.deleted.marker ?? el;
   // Follow the chain: a later deletion may swallow an earlier one's marker.
-  const markerFor = (parent: HTMLElement) => {
-    let marker = parent;
+  const markerFor = (from: HTMLElement) => {
+    let marker = from;
     for (const d of deletedElements) {
       if (d.element.contains(marker)) {
         marker = d.marker;
@@ -245,6 +250,12 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
     return marker;
   };
 
+  // With nothing authored removed, all there is to go on is the wrappers' parents.
+  const firstEndpoint = authored.length ? leftBehind(authored[0]) : parents[0];
+  const lastEndpoint = authored.length
+    ? leftBehind(authored[authored.length - 1])
+    : parents[parents.length - 1];
+
   return {
     action: 'delete-selection',
     innerSeparators,
@@ -252,8 +263,8 @@ export function removeWrappers(wrappers: HTMLElement[], ceiling?: HTMLElement): 
     removedInlineOpaques,
     deletedElements,
     changes,
-    firstMarker: parents.length ? markerFor(parents[0]) : null,
-    lastMarker: parents.length ? markerFor(parents[parents.length - 1]) : null
+    firstMarker: firstEndpoint ? markerFor(firstEndpoint) : null,
+    lastMarker: lastEndpoint ? markerFor(lastEndpoint) : null
   };
 }
 

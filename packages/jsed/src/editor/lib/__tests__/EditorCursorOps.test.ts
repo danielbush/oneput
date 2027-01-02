@@ -291,6 +291,58 @@ describe('cut inline (orchestration)', () => {
     editor.destroy();
   });
 
+  // 'next' and 'back' extend the SELECTION that many times from `from`.
+  test.each([
+    ['mid-sentence forward', 'The quick brown fox', 'quick', 'next', 1, 'fox'],
+    ['mid-sentence backward', 'The quick brown fox', 'brown', 'back', 1, 'The'],
+    ['end of the last LINE', 'The quick brown fox', 'brown', 'next', 1, 'quick'],
+    ['start of the first LINE', 'The quick brown fox', 'quick', 'back', 1, 'brown'],
+    ['a whole element', 'The <em>quick brown</em> fox', 'quick', 'next', 1, 'fox'],
+    ['a whole element backward', 'The <em>quick brown</em> fox', 'brown', 'back', 1, 'The'],
+    ['a <br>', `The quick<br style="display:inline">brown fox`, 'quick', 'next', 1, 'brown'],
+    ['an <img>', `The quick <img style="display:inline"> brown fox`, 'quick', 'next', 1, 'fox']
+  ] as const)('CURSOR seat after cut: %s', (_, inner, from, direction, extend, expected) => {
+    // arrange
+    const { doc, editor } = setup(`<p id="p1">${inner}</p>`);
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.getCursor()!.place(findTokenByText(doc.root, from));
+    for (let i = 0; i < extend; i++) {
+      if (direction === 'next') editor.extendNext();
+      else editor.extendPrevious();
+    }
+    const place = () => editor.getCursor()!.getPlace();
+
+    // act
+    editor.cursorOps.cut();
+    const cut = place();
+    editor.undo();
+    editor.redo();
+
+    // assert
+    expect(cut.textContent).toBe(expected);
+    expect(place()).toBe(cut);
+    editor.destroy();
+  });
+
+  test.each([
+    ['the end of a LINE', 'brown', 'next'],
+    ['a whole LINE', 'The', 'next']
+  ])('CURSOR goes on to the next LINE after cutting %s', (_, from, expected) => {
+    // arrange
+    const { doc, editor } = setup(p({ id: 'p1' }, 'The brown fox') + p({ id: 'p2' }, 'next line'));
+    editor.enterEditing(byId(doc, 'p1'));
+    editor.getCursor()!.place(findTokenByText(doc.root, from));
+    editor.extendNext();
+    if (from === 'The') editor.extendNext();
+
+    // act
+    editor.cursorOps.cut();
+
+    // assert
+    expect(editor.getCursor()!.getPlace().textContent).toBe(expected);
+    editor.destroy();
+  });
+
   test('readOnly refuses', () => {
     // arrange
     const { doc, editor } = setup(p({ id: 'p1' }, 'a b'));
